@@ -1,0 +1,1779 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="RookLab: a free, offline-capable chess coach. Review games, train on your own mistakes, play bots and explore openings.">
+<meta name="theme-color" content="#1d5fa8">
+<title>RookLab | Free chess lab: game review, training and play</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231d5fa8'/%3E%3Ctext x='32' y='47' font-size='42' text-anchor='middle' fill='white'%3E%E2%99%9C%3C/text%3E%3C/svg%3E">
+<style>
+:root{
+  --bg:#eaeff4;--card:#ffffff;--ink:#16202c;--mute:#5d6b7a;--line:#d3dce6;--accent:#1d5fa8;--accent-ink:#fff;--amber:#e8a317;
+  --lt:#dde6ef;--dk:#6b88a6;--sel:rgba(29,95,168,.5);--last:rgba(232,163,23,.5);
+  --best:#2f9e6b;--excellent:#52a56e;--good:#8aa05a;--book:#7a6a55;--inaccuracy:#d6a21e;--mistake:#e07b2a;--blunder:#cc3b3b;
+  --shadow:0 1px 2px rgba(20,40,70,.08),0 6px 18px rgba(20,40,70,.07);
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#0f1620;--card:#18222e;--ink:#e8eef5;--mute:#95a5b7;--line:#2a3746;--accent:#5aa2ec;--accent-ink:#08121e;
+  --lt:#c9d6e4;--dk:#587593;--shadow:none;}}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background-color:var(--bg);background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);background-size:32px 32px;background-attachment:fixed;color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:var(--accent)}
+h1{font:800 28px/1.2 system-ui,sans-serif;letter-spacing:-.5px;margin:0 0 12px}
+h2{font:700 19px/1.3 system-ui,sans-serif;margin:0 0 8px}
+h3{font-size:15px;margin:14px 0 6px}
+header.top{position:sticky;top:0;z-index:20;background:var(--card);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:12px;padding:8px 16px;flex-wrap:wrap}
+.brand{font:800 22px system-ui,sans-serif;text-decoration:none;color:var(--ink);letter-spacing:-.3px;display:flex;align-items:center;gap:7px}
+.brand .logo{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:9px;background:var(--accent);color:var(--accent-ink);font-size:22px;line-height:1;font-weight:400}
+.brand span{color:var(--accent)}
+nav{display:flex;gap:2px;flex-wrap:wrap}
+nav a{padding:6px 11px;border-radius:8px;text-decoration:none;color:var(--ink);font-size:15px}
+nav a:hover{background:var(--line)}
+nav a.on{background:var(--accent);color:var(--accent-ink)}
+main{max-width:1100px;margin:0 auto;padding:20px 16px 60px}
+footer{max-width:1100px;margin:0 auto;padding:0 16px 40px;color:var(--mute);font-size:13px;display:flex;gap:14px;flex-wrap:wrap;align-items:center}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;box-shadow:var(--shadow)}
+.split{display:grid;grid-template-columns:minmax(0,560px) minmax(280px,1fr);gap:20px;align-items:start}
+@media(max-width:860px){.split{grid-template-columns:1fr}}
+.boardcol{min-width:0}
+.evalwrap{display:flex;gap:8px;align-items:stretch}
+.ebar{width:22px;border-radius:6px;overflow:hidden;background:#3b3631;position:relative;border:1px solid var(--line);flex:none}
+.ebar .w{position:absolute;left:0;right:0;bottom:0;background:#f5f1ea;transition:height .25s}
+.ebar .t{position:absolute;left:0;right:0;font-size:10px;text-align:center;font-weight:700;color:#777}
+.ebar .t.top{top:2px}.ebar .t.bot{bottom:2px}
+.board{position:relative;width:100%;aspect-ratio:1;user-select:none;-webkit-user-select:none;border-radius:8px;overflow:hidden;box-shadow:var(--shadow);flex:1;min-width:0}
+.board .grid{display:grid;grid-template-columns:repeat(8,1fr);width:100%;height:100%;touch-action:none}
+.sq{position:relative;display:flex;align-items:center;justify-content:center;container-type:size}
+.sq.lt{background:var(--lt)}.sq.dk{background:var(--dk)}
+.sq.last::before{content:"";position:absolute;inset:0;background:var(--last)}
+.sq.sel::before{content:"";position:absolute;inset:0;background:var(--sel)}
+.sq.hint::before{content:"";position:absolute;inset:0;background:rgba(80,140,230,.5)}
+.sq.chk::after{content:"";position:absolute;inset:0;background:radial-gradient(circle,rgba(220,40,40,.75) 0,rgba(220,40,40,0) 70%)}
+.sq.dot::after{content:"";position:absolute;width:28%;height:28%;border-radius:50%;background:rgba(40,40,40,.28)}
+.sq.capt::after{content:"";position:absolute;inset:4%;border-radius:50%;border:5px solid rgba(40,40,40,.28)}
+.pc{position:relative;z-index:2;font-size:78cqmin;line-height:1;cursor:grab;font-family:"Segoe UI Symbol","Noto Sans Symbols 2","DejaVu Sans","Apple Symbols",sans-serif}
+.pc.w{color:#fff;-webkit-text-stroke:1.2px #2a2118;text-shadow:0 1px 1px rgba(0,0,0,.35)}
+.pc.b{color:#2a2118;-webkit-text-stroke:.6px #000}
+.pc.ghost{position:fixed;z-index:100;pointer-events:none;display:flex;align-items:center;justify-content:center;font-size:48px}
+.co{position:absolute;font-size:10px;font-weight:700;opacity:.65;z-index:1;pointer-events:none}
+.co.r{top:2px;left:3px}.co.f{bottom:1px;right:3px}
+.sq.lt .co{color:var(--dk)}.sq.dk .co{color:var(--lt)}
+.arrows{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:5}
+.promo{position:absolute;z-index:10;left:50%;top:50%;transform:translate(-50%,-50%);background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px;display:flex;gap:6px;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.promo[hidden]{display:none}
+.promo button{font-size:44px;line-height:1;width:64px;height:64px;border-radius:10px;border:1px solid var(--line);background:var(--lt);cursor:pointer;font-family:"Segoe UI Symbol","DejaVu Sans",sans-serif}
+.promo.w button{color:#fff;-webkit-text-stroke:1.2px #2a2118}
+.promo.b button{color:#2a2118}
+.ctrls{display:flex;gap:6px;margin:10px 0;flex-wrap:wrap;align-items:center}
+button,.btn,select,input[type=text],textarea{font:inherit}
+button.b,.btn{background:var(--accent);color:var(--accent-ink);border:0;border-radius:10px;padding:8px 14px;cursor:pointer;font-weight:600;text-decoration:none;display:inline-block}
+button.b.alt,.btn.alt{background:transparent;color:var(--ink);border:1px solid var(--line)}
+button.b:disabled{opacity:.5;cursor:default}
+button.b.sm{padding:5px 10px;font-size:14px}
+select,input[type=text]{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:7px 9px}
+textarea{width:100%;min-height:150px;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:14px}
+label.f{display:block;font-size:13px;color:var(--mute);margin:10px 0 3px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.row.between{justify-content:space-between}
+.status{margin:10px 0;font-weight:600;min-height:24px}
+.muted{color:var(--mute)}.small{font-size:13px}
+.moves{display:grid;grid-template-columns:34px 1fr 1fr;gap:2px 6px;max-height:300px;overflow:auto;margin-top:10px;font-size:15px}
+.moves .n{color:var(--mute);text-align:right;padding:3px 0}
+.moves button{background:none;border:0;text-align:left;padding:3px 6px;border-radius:6px;color:var(--ink);cursor:pointer;font:inherit;display:flex;gap:5px;align-items:center}
+.moves button:hover{background:var(--line)}
+.moves button.cur{background:var(--accent);color:var(--accent-ink)}
+.dotc{display:inline-block;width:9px;height:9px;border-radius:50%;flex:none}
+.c-best{background:var(--best)}.c-excellent{background:var(--excellent)}.c-good{background:var(--good)}.c-book{background:var(--book)}
+.c-inaccuracy{background:var(--inaccuracy)}.c-mistake{background:var(--mistake)}.c-blunder{background:var(--blunder)}
+.coach{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px;margin:12px 0}
+.coach .hd{display:flex;align-items:center;gap:8px;font-weight:700;margin-bottom:4px}
+.coach p{margin:6px 0}
+.sumgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}
+.acc{font:800 30px system-ui,sans-serif}
+.cnt{display:grid;grid-template-columns:auto 1fr auto auto;gap:4px 8px;align-items:center;font-size:14px}
+.prog{height:8px;background:var(--line);border-radius:8px;overflow:hidden}
+.prog>i{display:block;height:100%;background:var(--accent);width:0;transition:width .2s}
+.graph{width:100%;height:80px;display:block;margin-top:8px;border-radius:8px;background:#3b3631;cursor:pointer}
+.grid3{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px}
+.feat{text-decoration:none;color:var(--ink);display:block}
+.feat:hover{transform:translateY(-2px)}
+.feat h2{margin-bottom:4px}
+.hero{padding:34px 0 20px}
+.hero h1{font-size:44px}
+.hero p{font-size:18px;color:var(--mute);max-width:620px}
+.list{display:flex;flex-direction:column;gap:8px}
+.item{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card)}
+.item .t{font-weight:600}
+.bar{height:10px;border-radius:6px;background:var(--line);overflow:hidden}
+.bar>i{display:block;height:100%;background:var(--mistake)}
+.tbl{width:100%;border-collapse:collapse;font-size:15px}
+.tbl td,.tbl th{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left}
+.lives{font-size:22px;letter-spacing:3px;color:var(--blunder)}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;z-index:200;max-width:90vw}
+.kbd{font-size:12px;border:1px solid var(--line);border-radius:5px;padding:0 5px}
+.tag{display:inline-block;font-size:12px;padding:1px 8px;border-radius:99px;background:var(--line);margin-right:4px}
+
+.hero{position:relative;overflow:hidden}
+.hero::after{content:"\265C\FE0E";position:absolute;right:-10px;top:-30px;font-size:260px;line-height:1;color:var(--accent);opacity:.09;pointer-events:none}
+.hero h1{font-size:46px}
+.card.feat h2::before{content:"";display:inline-block;width:8px;height:8px;background:var(--amber);border-radius:2px;margin-right:8px;vertical-align:middle}
+.tag{background:var(--accent);color:var(--accent-ink)}
+
+</style>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="#/home"><span class="logo">♜</span><span>Rook<span style="color:var(--accent)">Lab</span></span></a>
+  <nav>
+    <a href="#/analyze" data-r="analyze">Review</a>
+    <a href="#/play" data-r="play">Play</a>
+    <a href="#/train" data-r="train">Train</a>
+    <a href="#/coach" data-r="coach">Profile</a>
+    <a href="#/openings" data-r="openings">Openings</a>
+    <a href="#/glossary" data-r="glossary">Glossary</a>
+    <a href="#/account" data-r="account" hidden>Account</a>
+  </nav>
+</header>
+<main id="view"></main>
+<footer>
+  <span>RookLab runs entirely in your browser. Your games stay on this device.</span>
+  <span id="engname"></span>
+  <button class="b alt sm" id="exp">Export data</button>
+  <label class="btn alt sm" style="cursor:pointer;padding:5px 10px;font-size:14px">Import data<input id="impf" type="file" accept=".json" hidden></label>
+  <button class="b alt sm" id="wipe">Reset</button>
+</footer>
+<noscript>This app needs JavaScript.</noscript>
+<script id="core-src">
+/* Tempo core: chess rules, SAN/PGN, evaluation and search. No DOM access, so it also runs inside a Web Worker. */
+(function (G) {
+'use strict';
+var MATE = 30000;
+var VAL = [0, 100, 320, 330, 500, 900, 0];
+var PCH = ' PNBRQK';
+var START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+
+function pc(c) { var t = PCH.indexOf(c.toUpperCase()); return c === c.toUpperCase() ? t : t + 8; }
+function sqName(s) { return String.fromCharCode(97 + (s & 7)) + (8 - (s >> 3)); }
+function sqFromName(n) { return (8 - (+n[1])) * 8 + (n.charCodeAt(0) - 97); }
+
+/* ---------- attack tables ---------- */
+var DB_ = [[1, 1], [1, -1], [-1, 1], [-1, -1]], DR_ = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+var KN = [[1, 2], [2, 1], [-1, 2], [-2, 1], [1, -2], [2, -1], [-1, -2], [-2, -1]];
+var rays = { B: [], R: [], Q: [] }, knightT = [], kingT = [];
+(function () {
+  function ray(r, c, dirs) {
+    return dirs.map(function (d) {
+      var a = [], rr = r + d[0], cc = c + d[1];
+      while (rr >= 0 && rr < 8 && cc >= 0 && cc < 8) { a.push(rr * 8 + cc); rr += d[0]; cc += d[1]; }
+      return a;
+    });
+  }
+  for (var s = 0; s < 64; s++) {
+    var r = s >> 3, c = s & 7;
+    rays.B[s] = ray(r, c, DB_); rays.R[s] = ray(r, c, DR_); rays.Q[s] = rays.B[s].concat(rays.R[s]);
+    knightT[s] = []; kingT[s] = [];
+    KN.forEach(function (d) { var rr = r + d[0], cc = c + d[1]; if (rr >= 0 && rr < 8 && cc >= 0 && cc < 8) knightT[s].push(rr * 8 + cc); });
+    for (var dr = -1; dr <= 1; dr++) for (var dc = -1; dc <= 1; dc++) {
+      if (!dr && !dc) continue;
+      var r2 = r + dr, c2 = c + dc;
+      if (r2 >= 0 && r2 < 8 && c2 >= 0 && c2 < 8) kingT[s].push(r2 * 8 + c2);
+    }
+  }
+})();
+
+/* ---------- FEN ---------- */
+function parseFEN(fen) {
+  var p = fen.trim().split(/\s+/), b = new Array(64).fill(0), rows = p[0].split('/'), k = [-1, -1];
+  for (var r = 0; r < 8; r++) {
+    var c = 0;
+    for (var i = 0; i < rows[r].length; i++) {
+      var x = rows[r][i];
+      if (/\d/.test(x)) c += +x;
+      else { var q = pc(x); b[r * 8 + c] = q; if ((q & 7) === 6) k[q >> 3] = r * 8 + c; c++; }
+    }
+  }
+  var cs = p[2] || '-', castle = 0;
+  if (cs.indexOf('K') >= 0) castle |= 1; if (cs.indexOf('Q') >= 0) castle |= 2;
+  if (cs.indexOf('k') >= 0) castle |= 4; if (cs.indexOf('q') >= 0) castle |= 8;
+  return { b: b, turn: p[1] === 'b' ? 1 : 0, castle: castle, ep: p[3] && p[3] !== '-' ? sqFromName(p[3]) : -1, half: +p[4] || 0, full: +p[5] || 1, k: k };
+}
+function charOf(p) { var c = PCH[p & 7]; return p >> 3 ? c.toLowerCase() : c; }
+function toFEN(pos) {
+  var rows = [];
+  for (var r = 0; r < 8; r++) {
+    var s = '', e = 0;
+    for (var c = 0; c < 8; c++) {
+      var q = pos.b[r * 8 + c];
+      if (!q) e++; else { if (e) { s += e; e = 0; } s += charOf(q); }
+    }
+    if (e) s += e; rows.push(s);
+  }
+  var cs = (pos.castle & 1 ? 'K' : '') + (pos.castle & 2 ? 'Q' : '') + (pos.castle & 4 ? 'k' : '') + (pos.castle & 8 ? 'q' : '');
+  return rows.join('/') + ' ' + (pos.turn ? 'b' : 'w') + ' ' + (cs || '-') + ' ' + (pos.ep >= 0 ? sqName(pos.ep) : '-') + ' ' + pos.half + ' ' + pos.full;
+}
+function posKey(pos) { return toFEN(pos).split(' ').slice(0, 3).join(' '); }
+
+/* ---------- move generation ---------- */
+function attacked(pos, sq, by) {
+  var b = pos.b, r = sq >> 3, c = sq & 7, i, ray, j, p;
+  var pr = by === 0 ? r + 1 : r - 1;
+  if (pr >= 0 && pr < 8) {
+    var pp = by === 0 ? 1 : 9;
+    if (c > 0 && b[pr * 8 + c - 1] === pp) return true;
+    if (c < 7 && b[pr * 8 + c + 1] === pp) return true;
+  }
+  var n = by * 8 + 2, kt = knightT[sq];
+  for (i = 0; i < kt.length; i++) if (b[kt[i]] === n) return true;
+  var kk = by * 8 + 6, gt = kingT[sq];
+  for (i = 0; i < gt.length; i++) if (b[gt[i]] === kk) return true;
+  var B_ = by * 8 + 3, R_ = by * 8 + 4, Q_ = by * 8 + 5;
+  var rb = rays.B[sq];
+  for (i = 0; i < rb.length; i++) { ray = rb[i]; for (j = 0; j < ray.length; j++) { p = b[ray[j]]; if (p) { if (p === B_ || p === Q_) return true; break; } } }
+  var rr = rays.R[sq];
+  for (i = 0; i < rr.length; i++) { ray = rr[i]; for (j = 0; j < ray.length; j++) { p = b[ray[j]]; if (p) { if (p === R_ || p === Q_) return true; break; } } }
+  return false;
+}
+function inCheck(pos) { return attacked(pos, pos.k[pos.turn], 1 - pos.turn); }
+
+function genPseudo(pos, caps) {
+  var b = pos.b, us = pos.turn, out = [], PROMO = [5, 4, 3, 2];
+  for (var s = 0; s < 64; s++) {
+    var p = b[s];
+    if (!p || (p >> 3) !== us) continue;
+    var t = p & 7, i, to, q;
+    if (t === 1) {
+      var dr = us === 0 ? -1 : 1, r = s >> 3, c = s & 7, nr = r + dr, promoRow = us === 0 ? 0 : 7, startRow = us === 0 ? 6 : 1;
+      if (nr < 0 || nr > 7) continue;
+      var f1 = nr * 8 + c;
+      if (!b[f1]) {
+        if (nr === promoRow) { for (i = 0; i < 4; i++) out.push({ f: s, t: f1, p: p, c: 0, pr: PROMO[i], fl: 0 }); }
+        else if (!caps) {
+          out.push({ f: s, t: f1, p: p, c: 0, pr: 0, fl: 0 });
+          if (r === startRow && !b[f1 + dr * 8]) out.push({ f: s, t: f1 + dr * 8, p: p, c: 0, pr: 0, fl: 1 });
+        }
+      }
+      for (var dc = -1; dc <= 1; dc += 2) {
+        var cc = c + dc; if (cc < 0 || cc > 7) continue;
+        to = nr * 8 + cc; q = b[to];
+        if (q && (q >> 3) !== us) {
+          if (nr === promoRow) { for (i = 0; i < 4; i++) out.push({ f: s, t: to, p: p, c: q, pr: PROMO[i], fl: 0 }); }
+          else out.push({ f: s, t: to, p: p, c: q, pr: 0, fl: 0 });
+        } else if (!q && to === pos.ep) out.push({ f: s, t: to, p: p, c: us === 0 ? 9 : 1, pr: 0, fl: 2 });
+      }
+    } else if (t === 2 || t === 6) {
+      var tb = t === 2 ? knightT[s] : kingT[s];
+      for (i = 0; i < tb.length; i++) {
+        to = tb[i]; q = b[to];
+        if (!q) { if (!caps) out.push({ f: s, t: to, p: p, c: 0, pr: 0, fl: 0 }); }
+        else if ((q >> 3) !== us) out.push({ f: s, t: to, p: p, c: q, pr: 0, fl: 0 });
+      }
+      if (t === 6 && !caps) {
+        var them = 1 - us;
+        if (us === 0 && s === 60) {
+          if ((pos.castle & 1) && !b[61] && !b[62] && b[63] === 4 && !attacked(pos, 60, them) && !attacked(pos, 61, them) && !attacked(pos, 62, them)) out.push({ f: 60, t: 62, p: p, c: 0, pr: 0, fl: 3 });
+          if ((pos.castle & 2) && !b[59] && !b[58] && !b[57] && b[56] === 4 && !attacked(pos, 60, them) && !attacked(pos, 59, them) && !attacked(pos, 58, them)) out.push({ f: 60, t: 58, p: p, c: 0, pr: 0, fl: 4 });
+        } else if (us === 1 && s === 4) {
+          if ((pos.castle & 4) && !b[5] && !b[6] && b[7] === 12 && !attacked(pos, 4, them) && !attacked(pos, 5, them) && !attacked(pos, 6, them)) out.push({ f: 4, t: 6, p: p, c: 0, pr: 0, fl: 3 });
+          if ((pos.castle & 8) && !b[3] && !b[2] && !b[1] && b[0] === 12 && !attacked(pos, 4, them) && !attacked(pos, 3, them) && !attacked(pos, 2, them)) out.push({ f: 4, t: 2, p: p, c: 0, pr: 0, fl: 4 });
+        }
+      }
+    } else {
+      var rs = t === 3 ? rays.B[s] : t === 4 ? rays.R[s] : rays.Q[s];
+      for (i = 0; i < rs.length; i++) {
+        var ray = rs[i];
+        for (var j = 0; j < ray.length; j++) {
+          to = ray[j]; q = b[to];
+          if (!q) { if (!caps) out.push({ f: s, t: to, p: p, c: 0, pr: 0, fl: 0 }); }
+          else { if ((q >> 3) !== us) out.push({ f: s, t: to, p: p, c: q, pr: 0, fl: 0 }); break; }
+        }
+      }
+    }
+  }
+  return out;
+}
+
+function makeMove(pos, m) {
+  var b = pos.b.slice(), us = pos.turn, k = [pos.k[0], pos.k[1]], castle = pos.castle, ep = -1;
+  b[m.f] = 0; b[m.t] = m.pr ? (m.pr | (us << 3)) : m.p;
+  if (m.fl === 2) b[(m.f >> 3) * 8 + (m.t & 7)] = 0;
+  else if (m.fl === 3) { b[m.t + 1] = 0; b[m.t - 1] = us ? 12 : 4; }
+  else if (m.fl === 4) { b[m.t - 2] = 0; b[m.t + 1] = us ? 12 : 4; }
+  else if (m.fl === 1) ep = (m.f + m.t) >> 1;
+  if ((m.p & 7) === 6) { k[us] = m.t; castle &= us ? 3 : 12; }
+  if (m.f === 63 || m.t === 63) castle &= ~1;
+  if (m.f === 56 || m.t === 56) castle &= ~2;
+  if (m.f === 7 || m.t === 7) castle &= ~4;
+  if (m.f === 0 || m.t === 0) castle &= ~8;
+  return { b: b, turn: 1 - us, castle: castle, ep: ep, half: ((m.p & 7) === 1 || m.c) ? 0 : pos.half + 1, full: pos.full + (us ? 1 : 0), k: k };
+}
+
+function legalMoves(pos, caps) {
+  var ps = genPseudo(pos, caps), out = [], us = pos.turn;
+  for (var i = 0; i < ps.length; i++) {
+    var np = makeMove(pos, ps[i]);
+    if (!attacked(np, np.k[us], 1 - us)) out.push(ps[i]);
+  }
+  return out;
+}
+
+function uci(m) { return sqName(m.f) + sqName(m.t) + (m.pr ? PCH[m.pr].toLowerCase() : ''); }
+function moveFromUci(pos, u, legal) {
+  legal = legal || legalMoves(pos, false);
+  for (var i = 0; i < legal.length; i++) if (uci(legal[i]) === u) return legal[i];
+  return null;
+}
+
+function insufficient(pos) {
+  var minors = 0, other = 0;
+  for (var s = 0; s < 64; s++) {
+    var t = pos.b[s] & 7;
+    if (t === 2 || t === 3) minors++; else if (t === 1 || t === 4 || t === 5) other++;
+  }
+  return other === 0 && minors <= 1;
+}
+function gameStatus(pos) {
+  var ms = legalMoves(pos, false), chk = inCheck(pos);
+  if (!ms.length) return chk ? 'checkmate' : 'stalemate';
+  if (insufficient(pos)) return 'insufficient';
+  if (pos.half >= 100) return 'fifty';
+  return chk ? 'check' : 'ongoing';
+}
+
+/* ---------- SAN / PGN ---------- */
+function sanOf(pos, m, legal) {
+  var s;
+  if (m.fl === 3) s = 'O-O'; else if (m.fl === 4) s = 'O-O-O';
+  else {
+    var t = m.p & 7;
+    if (t === 1) s = (m.c ? String.fromCharCode(97 + (m.f & 7)) + 'x' : '') + sqName(m.t) + (m.pr ? '=' + PCH[m.pr] : '');
+    else {
+      var dis = ''; legal = legal || legalMoves(pos, false);
+      var o = legal.filter(function (x) { return x.p === m.p && x.t === m.t && x.f !== m.f; });
+      if (o.length) {
+        var sf = o.some(function (x) { return (x.f & 7) === (m.f & 7); }), sr = o.some(function (x) { return (x.f >> 3) === (m.f >> 3); });
+        if (!sf) dis = sqName(m.f)[0]; else if (!sr) dis = sqName(m.f)[1]; else dis = sqName(m.f);
+      }
+      s = PCH[t] + dis + (m.c ? 'x' : '') + sqName(m.t);
+    }
+  }
+  var np = makeMove(pos, m);
+  if (attacked(np, np.k[np.turn], 1 - np.turn)) s += legalMoves(np, false).length ? '+' : '#';
+  return s;
+}
+function parseSAN(pos, san, legal) {
+  legal = legal || legalMoves(pos, false);
+  var s = san.replace(/[+#!?]+$/, '').replace(/0/g, 'O').replace(/e\.p\./, '').trim();
+  if (s === 'O-O' || s === 'O-O-O') return legal.filter(function (m) { return s === 'O-O' ? m.fl === 3 : m.fl === 4; })[0] || null;
+  var mt = /^([NBRQK])?([a-h])?([1-8])?x?([a-h][1-8])(?:=?([NBRQ]))?$/.exec(s);
+  if (!mt) return null;
+  var type = mt[1] ? PCH.indexOf(mt[1]) : 1, dest = sqFromName(mt[4]), pr = mt[5] ? PCH.indexOf(mt[5]) : 0;
+  var c = legal.filter(function (m) {
+    return (m.p & 7) === type && m.t === dest && m.fl !== 3 && m.fl !== 4 &&
+      (!mt[2] || (m.f & 7) === mt[2].charCodeAt(0) - 97) && (!mt[3] || 8 - (m.f >> 3) === +mt[3]) && (m.pr || 0) === pr;
+  });
+  return c[0] || null;
+}
+
+function parsePGN(text) {
+  text = String(text).replace(/\r/g, '');
+  var chunks = text.split(/\n(?=\[Event\s)/), games = [];
+  chunks.forEach(function (ch) {
+    ch = ch.trim(); if (!ch) return;
+    var headers = {}, re = /\[(\w+)\s+"((?:[^"\\]|\\.)*)"\]/g, mm;
+    while ((mm = re.exec(ch))) headers[mm[1]] = mm[2].replace(/\\"/g, '"');
+    var lines = ch.split('\n').filter(function (l) { return !/^\s*\[\w+\s+".*"\]\s*$/.test(l); }).map(function (l) { return l.replace(/;.*$/, ''); });
+    var mt = lines.join(' ').replace(/\{[^}]*\}/g, ' ');
+    var prev;
+    do { prev = mt; mt = mt.replace(/\([^()]*\)/g, ' '); } while (mt !== prev);
+    mt = mt.replace(/\$\d+/g, ' ');
+    var sans = [], result = headers.Result || '*';
+    mt.split(/\s+/).forEach(function (tok) {
+      if (!tok) return;
+      if (/^(1-0|0-1|1\/2-1\/2|\*)$/.test(tok)) { result = tok; return; }
+      tok = tok.replace(/^\d+\.+/, '');
+      if (tok) sans.push(tok);
+    });
+    if (sans.length || Object.keys(headers).length) games.push({ headers: headers, sans: sans, result: result });
+  });
+  return games;
+}
+function buildGame(pg) {
+  var start = pg.headers.FEN && pg.headers.SetUp !== '0' ? pg.headers.FEN : START;
+  var pos = parseFEN(start), positions = [pos], moves = [], sans = [], error = null;
+  for (var i = 0; i < pg.sans.length; i++) {
+    var legal = legalMoves(pos, false), m = parseSAN(pos, pg.sans[i], legal);
+    if (!m) { error = 'Could not read move ' + (Math.floor(i / 2) + 1) + (i % 2 ? '...' : '.') + ' "' + pg.sans[i] + '"'; break; }
+    sans.push(sanOf(pos, m, legal)); moves.push(m); pos = makeMove(pos, m); positions.push(pos);
+  }
+  return { positions: positions, moves: moves, sans: sans, error: error, startFEN: start };
+}
+
+var NAMES = ['', 'pawn', 'knight', 'bishop', 'rook', 'queen', 'king'];
+function describeMove(pos, m) {
+  var parts = [];
+  if (m.fl === 3 || m.fl === 4) return 'castles, tucking the king away and activating a rook';
+  if (m.pr) parts.push('promotes to a ' + NAMES[m.pr]);
+  if (m.c) parts.push('captures a ' + NAMES[m.c & 7]);
+  var np = makeMove(pos, m);
+  if (inCheck(np)) parts.push(legalMoves(np, false).length ? 'gives check' : 'delivers checkmate');
+  if (!parts.length) {
+    var t = m.p & 7, homeRow = (m.p >> 3) ? 0 : 7;
+    if ((t === 2 || t === 3) && (m.f >> 3) === homeRow) parts.push('develops a ' + NAMES[t]);
+    else if (t === 1 && ((m.t & 7) === 3 || (m.t & 7) === 4)) parts.push('fights for the centre');
+    else if (t === 4) parts.push('activates the rook');
+    else parts.push('improves the position of the ' + NAMES[t]);
+  }
+  return parts.join(' and ');
+}
+
+/* ---------- evaluation ---------- */
+var PMG = [], PEG = [];
+(function () {
+  for (var p = 0; p < 15; p++) { PMG[p] = new Array(64).fill(0); PEG[p] = new Array(64).fill(0); }
+  var pawnMg = [0, 0, 2, 6, 14, 28, 50, 0], pawnEg = [0, 0, 5, 12, 25, 45, 80, 0];
+  for (var col = 0; col < 2; col++) for (var s = 0; s < 64; s++) {
+    var row = s >> 3, c = s & 7, rank = col === 0 ? 7 - row : row, cd = Math.abs(c - 3.5) + Math.abs(rank - 3.5);
+    var cf = Math.min(c, 7 - c);
+    PMG[col * 8 + 1][s] = pawnMg[rank] + [-5, 0, 5, 12][cf] * (rank < 4 ? 1 : 0.5);
+    PEG[col * 8 + 1][s] = pawnEg[rank];
+    PMG[col * 8 + 2][s] = PEG[col * 8 + 2][s] = Math.round((7 - cd) * 7 - 25 - (rank === 0 ? 5 : 0));
+    PMG[col * 8 + 3][s] = PEG[col * 8 + 3][s] = Math.round((7 - cd) * 4 - 12 - (rank === 0 ? 6 : 0));
+    var rk = (rank === 6 ? 12 : 0) + ((c === 3 || c === 4) ? 4 : 0);
+    PMG[col * 8 + 4][s] = PEG[col * 8 + 4][s] = rk;
+    PMG[col * 8 + 5][s] = PEG[col * 8 + 5][s] = Math.round((7 - cd) * 2 - 6);
+    var kmg;
+    if (rank === 0) kmg = (c === 6 || c === 1) ? 30 : c === 2 ? 20 : c === 4 ? 0 : 8;
+    else if (rank === 1) kmg = -15; else kmg = -40 - 10 * (rank - 2);
+    PMG[col * 8 + 6][s] = kmg;
+    PEG[col * 8 + 6][s] = Math.round((7 - cd) * 10 - 20);
+  }
+})();
+
+function evaluate(pos) {
+  var b = pos.b, mg = 0, eg = 0, npm = 0, bishops = [0, 0], pf = [new Array(8).fill(0), new Array(8).fill(0)], pawns = [[], []], s, p, t, col, sg;
+  for (s = 0; s < 64; s++) {
+    p = b[s]; if (!p) continue;
+    t = p & 7; col = p >> 3; sg = col ? -1 : 1;
+    mg += sg * (VAL[t] + PMG[p][s]); eg += sg * (VAL[t] + PEG[p][s]);
+    if (t === 1) { pf[col][s & 7]++; pawns[col].push(s); }
+    else if (t !== 6) { npm += VAL[t]; if (t === 3) bishops[col]++; }
+  }
+  for (col = 0; col < 2; col++) {
+    sg = col ? -1 : 1;
+    for (var i = 0; i < pawns[col].length; i++) {
+      s = pawns[col][i]; var c = s & 7, row = s >> 3, rank = col === 0 ? 7 - row : row;
+      if (pf[col][c] > 1) { mg -= sg * 8; eg -= sg * 12; }
+      if ((c === 0 || !pf[col][c - 1]) && (c === 7 || !pf[col][c + 1])) { mg -= sg * 12; eg -= sg * 14; }
+      var blocked = false, en = pawns[1 - col];
+      for (var j = 0; j < en.length; j++) {
+        var q = en[j];
+        if (Math.abs((q & 7) - c) <= 1 && (col === 0 ? (q >> 3) < row : (q >> 3) > row)) { blocked = true; break; }
+      }
+      if (!blocked) { mg += sg * (8 + rank * 3); eg += sg * (15 + rank * 9); }
+    }
+    if (bishops[col] >= 2) { mg += sg * 30; eg += sg * 40; }
+  }
+  var phase = Math.min(npm, 4900) / 4900, sc = mg * phase + eg * (1 - phase) + (pos.turn ? -10 : 10);
+  sc = Math.round(sc);
+  return pos.turn ? -sc : sc;
+}
+
+/* ---------- search ---------- */
+function search(pos, maxDepth, maxMs) {
+  var t0 = Date.now(), nodes = 0, stop = false, killers = [], hist = new Int32Array(15 * 64);
+  function same(a, b) { return a && b && a.f === b.f && a.t === b.t && a.pr === b.pr; }
+  function order(ms, ply, pvm) {
+    for (var i = 0; i < ms.length; i++) {
+      var m = ms[i], s;
+      if (pvm && same(m, pvm)) s = 1e7;
+      else if (m.c) s = 1e6 + VAL[m.c & 7] * 10 - VAL[m.p & 7] / 10;
+      else if (m.pr) s = 9e5 + m.pr;
+      else if (killers[ply] && (same(killers[ply][0], m) || same(killers[ply][1], m))) s = 8e5;
+      else s = hist[m.p * 64 + m.t];
+      m.s = s;
+    }
+    ms.sort(function (a, b) { return b.s - a.s; });
+  }
+  function qs(p, alpha, beta, ply) {
+    if ((++nodes & 1023) === 0 && Date.now() - t0 > maxMs) stop = true;
+    if (stop) return 0;
+    var sp = evaluate(p);
+    if (sp >= beta) return sp;
+    if (sp > alpha) alpha = sp;
+    if (ply > 40) return sp;
+    var ms = legalMoves(p, true); order(ms, ply, null);
+    for (var i = 0; i < ms.length; i++) {
+      var m = ms[i];
+      if (!m.pr && sp + VAL[m.c & 7] + 200 < alpha) continue;
+      var sc = -qs(makeMove(p, m), -beta, -alpha, ply + 1);
+      if (stop) return 0;
+      if (sc >= beta) return sc;
+      if (sc > alpha) alpha = sc;
+    }
+    return alpha;
+  }
+  function nm(p, d, alpha, beta, ply) {
+    if ((++nodes & 1023) === 0 && Date.now() - t0 > maxMs) stop = true;
+    if (stop) return 0;
+    if (p.half >= 100) return 0;
+    var chk = attacked(p, p.k[p.turn], 1 - p.turn);
+    if (chk && ply < 60) d++;
+    if (d <= 0) return qs(p, alpha, beta, ply);
+    var ms = legalMoves(p, false);
+    if (!ms.length) return chk ? -MATE + ply : 0;
+    order(ms, ply, null);
+    var best = -Infinity, n = 0;
+    for (var i = 0; i < ms.length; i++) {
+      var m = ms[i], np = makeMove(p, m), sc, quiet = !m.c && !m.pr;
+      if (n >= 4 && d >= 3 && quiet && !chk) {
+        sc = -nm(np, d - 2, -alpha - 1, -alpha, ply + 1);
+        if (sc > alpha) sc = -nm(np, d - 1, -beta, -alpha, ply + 1);
+      } else sc = -nm(np, d - 1, -beta, -alpha, ply + 1);
+      if (stop) return 0;
+      n++;
+      if (sc > best) best = sc;
+      if (sc > alpha) {
+        alpha = sc;
+        if (alpha >= beta) {
+          if (quiet) { var k = killers[ply] || (killers[ply] = [null, null]); if (!same(k[0], m)) { k[1] = k[0]; k[0] = m; } hist[m.p * 64 + m.t] += d * d; }
+          break;
+        }
+      }
+    }
+    return best;
+  }
+  var root = legalMoves(pos, false);
+  if (!root.length) return { best: null, score: inCheck(pos) ? -MATE : 0, depth: 0, nodes: 0, mate: null };
+  var best = null, bs = 0, reached = 0, pvm = null;
+  for (var d = 1; d <= maxDepth; d++) {
+    order(root, 0, pvm);
+    var alpha = -Infinity, cur = null, curS = -Infinity;
+    for (var i = 0; i < root.length; i++) {
+      var m = root[i], sc = -nm(makeMove(pos, m), d - 1, -Infinity, -alpha, 1);
+      if (stop) break;
+      if (sc > curS) { curS = sc; cur = m; }
+      if (sc > alpha) alpha = sc;
+    }
+    if (stop) { if (cur && d > 1) { best = cur; bs = curS; } break; }
+    best = cur; bs = curS; reached = d; pvm = best;
+    if (Math.abs(bs) > MATE - 100) break;
+    if (Date.now() - t0 > maxMs * 0.6) break;
+  }
+  if (!best) { best = root[0]; bs = 0; }
+  var mate = Math.abs(bs) > MATE - 100 ? (bs > 0 ? 1 : -1) * Math.ceil((MATE - Math.abs(bs)) / 2) : null;
+  return { best: { f: best.f, t: best.t, pr: best.pr }, score: bs, depth: reached, nodes: nodes, mate: mate };
+}
+
+function perft(pos, d) {
+  if (d === 0) return 1;
+  var ms = legalMoves(pos, false), n = 0;
+  if (d === 1) return ms.length;
+  for (var i = 0; i < ms.length; i++) n += perft(makeMove(pos, ms[i]), d - 1);
+  return n;
+}
+
+var API = {
+  MATE: MATE, VAL: VAL, PCH: PCH, START: START, NAMES: NAMES,
+  parseFEN: parseFEN, toFEN: toFEN, posKey: posKey, sqName: sqName, sqFromName: sqFromName,
+  attacked: attacked, inCheck: inCheck, legalMoves: legalMoves, makeMove: makeMove, uci: uci, moveFromUci: moveFromUci,
+  gameStatus: gameStatus, sanOf: sanOf, parseSAN: parseSAN, parsePGN: parsePGN, buildGame: buildGame,
+  describeMove: describeMove, evaluate: evaluate, search: search, perft: perft
+};
+G.Tempo = API;
+if (typeof module !== 'undefined' && module.exports) module.exports = API;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+</script>
+<script>
+/* ===== RookLab settings. Edit the four values below, then re-upload the file. Leave blank to run without accounts. ===== */
+var ROOKLAB_CONFIG = {
+  supabaseUrl: '',      // e.g. https://abcd1234.supabase.co
+  supabaseAnonKey: '',  // the public "anon" key (safe to publish)
+  paymentLink: '',      // Stripe Payment Link, e.g. https://buy.stripe.com/xxxx
+  portalLink: '',       // Stripe Customer Portal link (for cancelling / card updates)
+  stockfish: 'stockfish.js'  // file name of Stockfish placed next to this page; set '' to always use the built-in engine
+};
+</script>
+<script>
+/* Static data: opening book, glossary, starter puzzles. */
+var TEMPO_DATA = {
+  /* ECO | Name | moves | (optional) idea */
+  openings: [
+    'B00|King\'s Pawn Game|e4|Grab the centre and open lines for the queen and bishop.',
+    'A40|Queen\'s Pawn Game|d4|A solid central start that keeps the e-pawn protected from move one.',
+    'C20|King\'s Pawn Game: Open Game|e4 e5',
+    'C23|Bishop\'s Opening|e4 e5 Bc4|Develops with tempo-free pressure on f7 before committing the knight.',
+    'C25|Vienna Game|e4 e5 Nc3|Keeps the f-pawn flexible, often aiming for f4 later.',
+    'C30|King\'s Gambit|e4 e5 f4|A sharp gambit: sacrifice a pawn for rapid development and an open f-file.',
+    'C33|King\'s Gambit Accepted|e4 e5 f4 exf4',
+    'C40|King\'s Knight Opening|e4 e5 Nf3|Attacks e5 and develops at the same time.',
+    'C41|Philidor Defence|e4 e5 Nf3 d6|Solid but passive: Black defends e5 with a pawn and delays piece play.',
+    'C42|Petrov\'s Defence|e4 e5 Nf3 Nf6|Black mirrors White by counter-attacking e4 instead of defending e5.',
+    'C44|Scotch Game|e4 e5 Nf3 Nc6 d4|White strikes at the centre immediately.',
+    'C45|Scotch Game: Main Line|e4 e5 Nf3 Nc6 d4 exd4 Nxd4',
+    'C46|Four Knights Game|e4 e5 Nf3 Nc6 Nc3 Nf6|Symmetrical, natural development with few early weaknesses.',
+    'C50|Italian Game|e4 e5 Nf3 Nc6 Bc4|Aims the bishop at f7 and prepares c3 and d4.',
+    'C53|Giuoco Piano|e4 e5 Nf3 Nc6 Bc4 Bc5|The "quiet game": both sides develop bishops to active squares.',
+    'C55|Two Knights Defence|e4 e5 Nf3 Nc6 Bc4 Nf6|Black counter-attacks e4 and invites sharp play with Ng5.',
+    'C51|Evans Gambit|e4 e5 Nf3 Nc6 Bc4 Bc5 b4|White sacrifices a pawn to gain a big centre and tempo on the bishop.',
+    'C60|Ruy Lopez|e4 e5 Nf3 Nc6 Bb5|Pressure on the knight that defends e5; a classic strategic battle.',
+    'C65|Ruy Lopez: Berlin Defence|e4 e5 Nf3 Nc6 Bb5 Nf6|Very solid; leads to a famous queenless endgame after d3 and the exchange on c6.',
+    'C68|Ruy Lopez: Exchange Variation|e4 e5 Nf3 Nc6 Bb5 a6 Bxc6|White gives up the bishop pair for a healthy kingside pawn majority.',
+    'C70|Ruy Lopez: Morphy Defence|e4 e5 Nf3 Nc6 Bb5 a6 Ba4|Black asks the bishop what it wants to do.',
+    'B20|Sicilian Defence|e4 c5|Black fights for the centre asymmetrically and plays for a win.',
+    'B21|Sicilian: Smith-Morra Gambit|e4 c5 d4 cxd4 c3|White offers a pawn for fast development and open lines.',
+    'B22|Sicilian: Alapin Variation|e4 c5 c3|White prepares d4 and avoids the main Open Sicilian theory.',
+    'B23|Sicilian: Closed|e4 c5 Nc3|A slower, strategic plan with g3 and Bg2.',
+    'B27|Sicilian: Open|e4 c5 Nf3',
+    'B30|Sicilian: Old Sicilian|e4 c5 Nf3 Nc6',
+    'B40|Sicilian: French Variation|e4 c5 Nf3 e6',
+    'B50|Sicilian: Modern Variations|e4 c5 Nf3 d6',
+    'B33|Sicilian: Sveshnikov|e4 c5 Nf3 Nc6 d4 cxd4 Nxd4 Nf6 Nc3 e5|Black accepts a hole on d5 for active piece play.',
+    'B76|Sicilian: Dragon|e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 g6|Black fianchettoes the bishop onto the long diagonal.',
+    'B90|Sicilian: Najdorf|e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6|The most popular Sicilian: ...a6 prevents Nb5 and prepares ...b5.',
+    'B10|Caro-Kann Defence|e4 c6|Solid: Black prepares ...d5 with a pawn support from c6.',
+    'B12|Caro-Kann: Advance Variation|e4 c6 d4 d5 e5',
+    'B13|Caro-Kann: Exchange Variation|e4 c6 d4 d5 exd5 cxd5',
+    'B15|Caro-Kann: Main Line|e4 c6 d4 d5 Nc3 dxe4 Nxe4',
+    'C00|French Defence|e4 e6|Black builds a solid pawn chain; the light-squared bishop can become a problem piece.',
+    'C01|French: Exchange Variation|e4 e6 d4 d5 exd5 exd5',
+    'C02|French: Advance Variation|e4 e6 d4 d5 e5',
+    'C03|French: Tarrasch Variation|e4 e6 d4 d5 Nd2',
+    'C11|French: Classical Variation|e4 e6 d4 d5 Nc3 Nf6',
+    'B01|Scandinavian Defence|e4 d5|Black challenges the e-pawn at once; the queen comes out early.',
+    'B02|Alekhine\'s Defence|e4 Nf6|Black invites White\'s pawns forward to attack them later.',
+    'B06|Modern Defence|e4 g6',
+    'B07|Pirc Defence|e4 d6 d4 Nf6',
+    'B00|Nimzowitsch Defence|e4 Nc6',
+    'D00|Queen\'s Pawn Game: Closed|d4 d5',
+    'D02|London System|d4 d5 Nf3 Nf6 Bf4|A reliable setup: develop the bishop outside the pawn chain before ...e6.',
+    'D06|Queen\'s Gambit|d4 d5 c4|White offers a wing pawn to deflect Black\'s centre pawn.',
+    'D20|Queen\'s Gambit Accepted|d4 d5 c4 dxc4',
+    'D30|Queen\'s Gambit Declined|d4 d5 c4 e6|Black keeps the centre and accepts a slightly passive bishop.',
+    'D35|QGD: Exchange Variation|d4 d5 c4 e6 Nc3 Nf6 cxd5 exd5',
+    'D10|Slav Defence|d4 d5 c4 c6|Black protects d5 while keeping the light-squared bishop free.',
+    'D43|Semi-Slav Defence|d4 d5 c4 c6 Nf3 Nf6 Nc3 e6',
+    'A45|Indian Defence|d4 Nf6',
+    'A46|Torre Attack|d4 Nf6 Nf3 e6 Bg5',
+    'E00|Catalan Opening|d4 Nf6 c4 e6 g3|The bishop on g2 pressures the long diagonal and the queenside.',
+    'E12|Queen\'s Indian Defence|d4 Nf6 c4 e6 Nf3 b6',
+    'E20|Nimzo-Indian Defence|d4 Nf6 c4 e6 Nc3 Bb4|Black pins the knight to control e4 and may damage White\'s pawns.',
+    'E60|King\'s Indian Defence|d4 Nf6 c4 g6|Black lets White build a big centre and then attacks it.',
+    'E70|King\'s Indian: Classical Setup|d4 Nf6 c4 g6 Nc3 Bg7 e4 d6',
+    'D70|Grünfeld Defence|d4 Nf6 c4 g6 Nc3 d5|Black hits the centre immediately with pieces and a pawn.',
+    'A80|Dutch Defence|d4 f5|Aggressive: Black fights for e4 and aims for a kingside attack.',
+    'A40|Englund Gambit|d4 e5',
+    'A10|English Opening|c4|Controls d5 and keeps flexible pawn structure options.',
+    'A20|English: Reversed Sicilian|c4 e5',
+    'A30|English: Symmetrical Variation|c4 c5',
+    'A04|Zukertort Opening|Nf3|Flexible: keeps both e- and d-pawn options open.',
+    'A06|Zukertort: Queen\'s Pawn Line|Nf3 d5',
+    'A07|King\'s Indian Attack|Nf3 d5 g3',
+    'A02|Bird\'s Opening|f4',
+    'A01|Larsen\'s Opening|b3',
+    'A00|Polish Opening|b4',
+    'A00|Grob\'s Attack|g4'
+  ],
+  glossary: [
+    ['Back-rank mate', 'Checkmate delivered along the first or eighth rank when the king is boxed in by its own pawns.'],
+    ['Backward pawn', 'A pawn that cannot safely advance and cannot be protected by a neighbouring pawn, making it a long-term target.'],
+    ['Bishop pair', 'Owning both bishops, which is a lasting advantage in open positions.'],
+    ['Blunder', 'A move that throws away a large part of your advantage, often losing material or the game.'],
+    ['Castling', 'A special move in which the king moves two squares toward a rook and the rook jumps over it; it protects the king and activates the rook.'],
+    ['Centipawn', 'One hundredth of a pawn; the unit engines use to express evaluation.'],
+    ['Decoy', 'A tactic that lures an enemy piece onto a bad square.'],
+    ['Deflection', 'A tactic that forces a defender away from the piece or square it was guarding.'],
+    ['Discovered attack', 'Moving one piece so that it reveals an attack from another piece behind it, often with a second threat from the moving piece.'],
+    ['Doubled pawns', 'Two pawns of the same colour on the same file, usually a structural weakness.'],
+    ['En passant', 'A pawn capture available immediately after an enemy pawn advances two squares past your pawn; you capture as if it had moved only one square.'],
+    ['Fianchetto', 'Developing a bishop to b2, g2, b7 or g7 after moving the knight pawn one square.'],
+    ['Fork', 'A single piece attacking two or more enemy pieces at once; knights are famous for it.'],
+    ['Gambit', 'An opening in which a pawn (or more) is sacrificed for development, space or initiative.'],
+    ['Initiative', 'Having the ability to make threats that your opponent must answer.'],
+    ['Inaccuracy', 'A small slip that gives away a modest amount of advantage.'],
+    ['Isolated pawn', 'A pawn with no friendly pawns on adjacent files, so it cannot be defended by pawns.'],
+    ['Mistake', 'A move that noticeably worsens your position but is less severe than a blunder.'],
+    ['Opposition', 'A king-and-pawn endgame idea where kings face each other with one square between them; the side not to move has the opposition.'],
+    ['Outpost', 'A square, often supported by a pawn, that the opponent\'s pawns can no longer attack; ideal for a knight.'],
+    ['Overloading', 'Giving a defender too many jobs so that it fails at one of them.'],
+    ['Open file', 'A file with no pawns on it; rooks love them.'],
+    ['Passed pawn', 'A pawn with no enemy pawns in front of it on its own or adjacent files; it is a candidate for promotion.'],
+    ['Pin', 'An attack on a piece that cannot move without exposing a more valuable piece (or the king) behind it.'],
+    ['Prophylaxis', 'A move that prevents the opponent\'s plan before it starts.'],
+    ['Skewer', 'Like a pin in reverse: a valuable piece is attacked and, when it moves, a less valuable piece behind it is captured.'],
+    ['Stalemate', 'A draw when the side to move has no legal move and is not in check.'],
+    ['Tempo', 'A unit of time in chess; a move that gains tempo makes progress while forcing the opponent to respond.'],
+    ['X-ray', 'A piece exerting influence through another piece along a line.'],
+    ['Zugzwang', 'A position where any legal move worsens your situation; being forced to move is the problem.'],
+    ['Zwischenzug', 'An "in-between move": instead of making the expected recapture or reply, you insert a stronger forcing move first.']
+  ],
+  /* [fen, best (uci), title] - every solution verified by the engine */
+  puzzles: [
+    ['6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1', 'd1d8', 'Back-rank mate'],
+    ['r1bqkbnr/pppp1ppp/2n5/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4', 'h5f7', 'Scholar\'s mate'],
+    ['rnbqkbnr/pppp1ppp/8/4p3/6P1/5P2/PPPPP2P/RNBQKBNR b KQkq - 0 2', 'd8h4', 'Fool\'s mate'],
+    ['6rk/6pp/8/6N1/8/8/8/6K1 w - - 0 1', 'g5f7', 'Smothered mate'],
+    ['q3k3/8/8/3N4/8/8/4P3/4K3 w - - 0 1', 'd5c7', 'Knight fork on king and queen'],
+    ['k7/8/1K6/8/8/8/8/7Q w - - 0 1', 'h1h8', 'Queen mate on the back rank'],
+    ['rn1q1bnr/ppp1kB1p/3p2p1/4N3/4P3/2N5/PPPP1PPP/R1BbK2R w KQ - 1 7', 'c3d5', 'Legal\'s mate'],
+    ['4kb1r/p2n1ppp/4q3/4p1B1/4P3/1Q6/PPP2PPP/2KR4 w k - 0 16', 'b3b8', 'Morphy\'s queen sacrifice (mate in 2)'],
+    ['1n2kb1r/p4ppp/4q3/4p1B1/4P3/8/PPP2PPP/2KR4 w k - 0 17', 'd1d8', 'Finish the Opera Game']
+  ],
+  sample: '[Event "Opera Game"]\n[Site "Paris"]\n[Date "1858.??.??"]\n[White "Paul Morphy"]\n[Black "Duke Karl / Count Isouard"]\n[Result "1-0"]\n\n1.e4 e5 2.Nf3 d6 3.d4 Bg4 4.dxe5 Bxf3 5.Qxf3 dxe5 6.Bc4 Nf6 7.Qb3 Qe7 8.Nc3 c6 9.Bg5 b5 10.Nxb5 cxb5 11.Bxb5+ Nbd7 12.O-O-O Rd8 13.Rxd7 Rxd7 14.Rd1 Qe6 15.Bxd7+ Nxd7 16.Qb8+ Nxb8 17.Rd8# 1-0'
+};
+if (typeof module !== 'undefined' && module.exports) module.exports = TEMPO_DATA;
+
+</script>
+<script>
+(function () {
+'use strict';
+/* ===== Tempo app, part 1: helpers, storage, engine pool, board, opening book, analysis maths ===== */
+var T = Tempo, D = TEMPO_DATA;
+var parseFEN = T.parseFEN, toFEN = T.toFEN, legalMoves = T.legalMoves, makeMove = T.makeMove, parseSAN = T.parseSAN, sanOf = T.sanOf,
+  uci = T.uci, sqName = T.sqName, gameStatus = T.gameStatus, inCheck = T.inCheck, parsePGN = T.parsePGN, buildGame = T.buildGame,
+  posKey = T.posKey, START = T.START, VAL = T.VAL, MATE = T.MATE, describeMove = T.describeMove, moveFromUci = T.moveFromUci, NAMES = T.NAMES;
+var $ = function (s, r) { return (r || document).querySelector(s); };
+var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+var GLYPH = { 1: '♟︎', 2: '♞︎', 3: '♝︎', 4: '♜︎', 5: '♛︎', 6: '♚︎' };
+var uid = function () { return Math.random().toString(36).slice(2, 9) + Date.now().toString(36).slice(-4); };
+
+/* ---------- storage (localStorage only: fully offline) ---------- */
+var store;
+try { store = JSON.parse(localStorage.getItem('rooklab.v1') || '{}'); } catch (e) { store = {}; }
+store.games = store.games || []; store.puzzles = store.puzzles || [];
+function save() {
+  try { localStorage.setItem('rooklab.v1', JSON.stringify(store)); } catch (e) { toast('Could not save (storage blocked or full). Use Export data in the footer.'); }
+  if (typeof Acct !== 'undefined' && Acct.queue) Acct.queue();
+}
+function toast(msg) {
+  var t = document.createElement('div'); t.className = 'toast'; t.textContent = msg; document.body.appendChild(t);
+  setTimeout(function () { t.remove(); }, 3500);
+}
+function seedPuzzles() {
+  if (store.seeded) return;
+  D.puzzles.forEach(function (p, i) {
+    store.puzzles.push({ id: 'starter' + i, starter: true, fen: p[0], best: p[1], title: p[2], box: 0, due: 0, ok: 0, bad: 0, note: '' });
+  });
+  store.seeded = true; save();
+}
+
+/* ---------- engine pool (Web Workers built from the core source; falls back to the main thread) ---------- */
+var WORKER_TAIL = ';self.onmessage=function(e){var d=e.data;var r=Tempo.search(Tempo.parseFEN(d.fen),d.depth,d.ms);' +
+  'self.postMessage({best:r.best,score:r.score,depth:r.depth,nodes:r.nodes,mate:r.mate});};';
+function nWorkers() { return Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 1)); }
+function sfScore(kind, val) { if (kind === 'cp') return val; var k = Math.abs(val); return val > 0 ? MATE - (2 * k - 1) : -(MATE - 2 * k); }
+function uciToMove(u) { return { f: T.sqFromName(u.slice(0, 2)), t: T.sqFromName(u.slice(2, 4)), pr: u[4] ? T.PCH.indexOf(u[4].toUpperCase()) : 0 }; }
+
+/* Engine pool. Starts with the built-in engine, then upgrades to Stockfish (UCI worker) if a stockfish.js file sits next to this page. */
+var Engine = {
+  cur: null, queue: [], name: 'Built-in engine',
+  mkBuiltin: function () {
+    var pool = { kind: 'builtin', workers: [], idle: [] }, self = this;
+    try {
+      var url = URL.createObjectURL(new Blob([$('#core-src').textContent + WORKER_TAIL], { type: 'text/javascript' }));
+      for (var i = 0; i < nWorkers(); i++) {
+        var w = new Worker(url);
+        w.onmessage = (function (w) { return function (e) { self.done(pool, w, e.data); }; })(w);
+        w.onerror = function () { pool.workers = []; pool.idle = []; };
+        pool.workers.push(w); pool.idle.push(w);
+      }
+    } catch (e) { pool.workers = []; pool.idle = []; }
+    return pool;
+  },
+  init: function () { this.cur = this.mkBuiltin(); this.setLabel(); this.trySF(); },
+  setLabel: function () { var el = $('#engname'); if (el) el.textContent = 'Engine: ' + this.name; },
+  trySF: function () {
+    var file = (typeof ACCOUNT !== 'undefined' && ROOKLAB_CONFIG.stockfish) || '', self = this;
+    if (!file || location.protocol.indexOf('http') !== 0 || typeof Worker === 'undefined') return;
+    var pool = { kind: 'sf', workers: [], idle: [] }, made = [], activated = false;
+    function drop() { made.forEach(function (w) { try { w.terminate(); } catch (e) { } }); }
+    var timer = setTimeout(function () { if (!activated) drop(); }, 8000);
+    for (var i = 0; i < nWorkers(); i++) {
+      var w;
+      try { w = new Worker(file); } catch (e) { drop(); return; }
+      made.push(w); w.state = 'init'; w.job = null;
+      w.onerror = (function (w) { return function () {
+        if (!activated) { clearTimeout(timer); drop(); return; }
+        pool.workers = pool.workers.filter(function (x) { return x !== w; }); pool.idle = pool.idle.filter(function (x) { return x !== w; });
+        var j = w.job; w.job = null; if (j) { self.queue.unshift(j); }
+        if (!pool.workers.length) { self.cur = self.mkBuiltin(); self.name = 'Built-in engine'; self.setLabel(); }
+        self._pump();
+      }; })(w);
+      w.onmessage = (function (w) { return function (e) {
+        var line = typeof e.data === 'string' ? e.data : (e.data && e.data.data) || ''; if (!line) return;
+        if (w.state === 'init') {
+          if (line.indexOf('id name ') === 0) w.eng = line.slice(8);
+          if (line === 'uciok') { w.state = 'ready?'; w.postMessage('isready'); }
+        } else if (w.state === 'ready?') {
+          if (line === 'readyok') {
+            w.state = 'idle'; pool.workers.push(w); pool.idle.push(w);
+            if (!activated) {
+              activated = true; clearTimeout(timer); var old = self.cur; self.cur = pool; self.name = (w.eng || 'Stockfish').replace(/\s*\(.*/, ''); self.setLabel(); self.tune();
+              old.idle.forEach(function (x) { x.terminate(); }); old.idle = [];
+            }
+            self._pump();
+          }
+        } else if (w.state === 'busy') {
+          var m = /^info .*\bdepth (\d+) .*\bscore (cp|mate) (-?\d+)(?: (lowerbound|upperbound))?/.exec(line);
+          if (m && !m[4]) { w.depth = +m[1]; w.score = sfScore(m[2], +m[3]); }
+          var b = /^bestmove (\S+)/.exec(line);
+          if (b) {
+            w.state = 'idle';
+            self.done(pool, w, { best: b[1] === '(none)' ? null : uciToMove(b[1]), score: w.score == null ? 0 : w.score, depth: w.depth || 0, nodes: 0, mate: null });
+          }
+        }
+      }; })(w);
+      w.postMessage('uci');
+    }
+  },
+  tune: function () {
+    /* Stockfish is far stronger per move than the built-in engine, so use deeper limits. */
+    if (typeof LVL !== 'undefined') { LVL.fast.d = 10; LVL.fast.ms = 250; LVL.std.d = 14; LVL.std.ms = 700; LVL.deep.d = 18; LVL.deep.ms = 2500; }
+    if (typeof LV !== 'undefined') { LV[6] = { n: 'Strong', d: 12, ms: 2000, r: 0 }; LV[7] = { n: 'Maximum', d: 20, ms: 4000, r: 0 }; }
+  },
+  ask: function (fen, depth, ms) {
+    var self = this;
+    return new Promise(function (res) { self.queue.push({ fen: fen, depth: depth, ms: ms, res: res }); self._pump(); });
+  },
+  run: function (pool, w, j) {
+    w.job = j;
+    if (pool.kind === 'sf') { w.state = 'busy'; w.score = null; w.depth = 0; w.postMessage('position fen ' + j.fen); w.postMessage('go depth ' + j.depth + ' movetime ' + j.ms); }
+    else w.postMessage({ fen: j.fen, depth: j.depth, ms: j.ms });
+  },
+  done: function (pool, w, res) {
+    var j = w.job; w.job = null;
+    if (pool !== this.cur) { try { w.terminate(); } catch (e) { } } else pool.idle.push(w);
+    if (j) j.res(res);
+    this._pump();
+  },
+  _pump: function () {
+    while (this.queue.length) {
+      var pool = this.cur;
+      if (!pool.workers.length) {
+        var j0 = this.queue.shift();
+        (function (j) { setTimeout(function () { j.res(T.search(parseFEN(j.fen), j.depth, j.ms)); }, 5); })(j0);
+        continue;
+      }
+      var w = pool.idle.pop(); if (!w) return;
+      this.run(pool, w, this.queue.shift());
+    }
+  }
+};
+
+/* ---------- board ---------- */
+function Board(root, opts) {
+  this.root = root; this.opts = opts || {}; this.flip = !!this.opts.flip; this.pos = parseFEN(START);
+  this.sel = -1; this.legal = []; this.last = null; this.arrows = []; this.hint = -1;
+  root.classList.add('board');
+  root.innerHTML = '<div class="grid"></div><svg class="arrows" viewBox="0 0 80 80" aria-hidden="true"></svg><div class="promo" hidden></div>';
+  this.grid = $('.grid', root); this.svg = $('.arrows', root); this.promoEl = $('.promo', root);
+  var self = this;
+  this.grid.addEventListener('pointerdown', function (e) { self.down(e); });
+  this.render();
+}
+Board.prototype.set = function (pos, last, arrows) {
+  this.pos = pos; this.last = last || null; this.arrows = arrows || []; this.sel = -1; this.hint = -1;
+  this.legal = this.opts.interactive ? legalMoves(pos) : []; this.render();
+};
+Board.prototype.render = function () {
+  var p = this.pos, chk = inCheck(p) ? p.k[p.turn] : -1, html = '', dests = {}, i;
+  if (this.sel >= 0) for (i = 0; i < this.legal.length; i++) if (this.legal[i].f === this.sel) dests[this.legal[i].t] = 1;
+  for (var v = 0; v < 64; v++) {
+    var s = this.flip ? 63 - v : v, r = s >> 3, c = s & 7, q = p.b[s];
+    var cls = 'sq ' + (((r + c) & 1) ? 'dk' : 'lt');
+    if (this.last && (s === this.last.f || s === this.last.t)) cls += ' last';
+    if (s === this.sel) cls += ' sel';
+    if (s === chk) cls += ' chk';
+    if (s === this.hint) cls += ' hint';
+    if (dests[s]) cls += q ? ' capt' : ' dot';
+    html += '<div class="' + cls + '" data-s="' + s + '">' + (q ? '<span class="pc ' + (q >> 3 ? 'b' : 'w') + '">' + GLYPH[q & 7] + '</span>' : '') +
+      ((v & 7) === 0 ? '<span class="co r">' + (8 - r) + '</span>' : '') + (v >= 56 ? '<span class="co f">' + String.fromCharCode(97 + c) + '</span>' : '') + '</div>';
+  }
+  this.grid.innerHTML = html;
+  var svg = '';
+  for (i = 0; i < this.arrows.length; i++) svg += this.arrowSvg(this.arrows[i]);
+  this.svg.innerHTML = svg;
+};
+Board.prototype.arrowSvg = function (a) {
+  var f = this.flip;
+  var x1 = (f ? 7 - (a.f & 7) : (a.f & 7)) * 10 + 5, y1 = (f ? 7 - (a.f >> 3) : (a.f >> 3)) * 10 + 5;
+  var x2 = (f ? 7 - (a.t & 7) : (a.t & 7)) * 10 + 5, y2 = (f ? 7 - (a.t >> 3) : (a.t >> 3)) * 10 + 5;
+  var dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy) || 1, ux = dx / len, uy = dy / len;
+  var bx = x2 - ux * 4, by = y2 - uy * 4, col = a.color || '#3a9d6a';
+  return '<line x1="' + (x1 + ux * 2) + '" y1="' + (y1 + uy * 2) + '" x2="' + bx + '" y2="' + by + '" stroke="' + col + '" stroke-width="2" stroke-linecap="round" opacity=".85"/>' +
+    '<polygon points="' + (x2 - ux * .5) + ',' + (y2 - uy * .5) + ' ' + (bx - uy * 2.3) + ',' + (by + ux * 2.3) + ' ' + (bx + uy * 2.3) + ',' + (by - ux * 2.3) + '" fill="' + col + '" opacity=".9"/>';
+};
+Board.prototype.down = function (e) {
+  if (!this.opts.interactive || this.locked) return;
+  var el = e.target.closest('.sq'); if (!el) return;
+  var s = +el.dataset.s, i, dest = [];
+  if (this.sel >= 0) for (i = 0; i < this.legal.length; i++) if (this.legal[i].f === this.sel && this.legal[i].t === s) dest.push(this.legal[i]);
+  if (dest.length) { this.tryMove(dest); return; }
+  var q = this.pos.b[s];
+  if (q && (q >> 3) === this.pos.turn && (!this.opts.canMove || this.opts.canMove(this.pos))) {
+    this.sel = s; this.render(); this.startDrag(e, s);
+  } else { this.sel = -1; this.render(); }
+};
+Board.prototype.startDrag = function (e, s) {
+  var self = this, pcEl = $('.sq[data-s="' + s + '"] .pc', this.grid); if (!pcEl) return;
+  var ghost = pcEl.cloneNode(true); ghost.classList.add('ghost'); document.body.appendChild(ghost);
+  var size = this.grid.clientWidth / 8; ghost.style.width = ghost.style.height = size + 'px'; ghost.style.fontSize = size * 0.8 + 'px';
+  function mv(ev) { ghost.style.left = (ev.clientX - size / 2) + 'px'; ghost.style.top = (ev.clientY - size / 2) + 'px'; }
+  mv(e); pcEl.style.opacity = .3;
+  function up(ev) {
+    document.removeEventListener('pointermove', mv); document.removeEventListener('pointerup', up); ghost.remove(); pcEl.style.opacity = '';
+    var el = document.elementFromPoint(ev.clientX, ev.clientY), q = el && el.closest && el.closest('.sq');
+    if (q && self.grid.contains(q)) {
+      var t = +q.dataset.s;
+      if (t !== s) {
+        var ms = self.legal.filter(function (m) { return m.f === s && m.t === t; });
+        if (ms.length) { self.tryMove(ms); return; }
+        self.sel = -1; self.render();
+      }
+    }
+  }
+  document.addEventListener('pointermove', mv); document.addEventListener('pointerup', up);
+};
+Board.prototype.tryMove = function (ms) {
+  var self = this;
+  if (ms.length > 1) {
+    var el = this.promoEl; el.hidden = false; el.className = 'promo ' + (this.pos.turn ? 'b' : 'w');
+    el.innerHTML = ms.map(function (m) { return '<button data-pr="' + m.pr + '">' + GLYPH[m.pr] + '</button>'; }).join('');
+    el.onclick = function (e) {
+      var b = e.target.closest('button'); if (!b) return;
+      el.hidden = true; self.commit(ms.filter(function (m) { return m.pr === +b.dataset.pr; })[0]);
+    };
+  } else this.commit(ms[0]);
+};
+Board.prototype.commit = function (m) { this.sel = -1; if (this.opts.onMove) this.opts.onMove(m); };
+
+function setEvalBar(el, cp, flip) {
+  if (!el) return;
+  var pct = cp == null ? 50 : wp(cp);
+  el.innerHTML = '<div class="w" style="height:' + (flip ? 100 - pct : pct) + '%"></div>';
+}
+function wp(cp) { cp = Math.max(-1000, Math.min(1000, cp)); return 50 + 50 * (2 / (1 + Math.exp(-0.00368208 * cp)) - 1); }
+function evalStr(cp) {
+  if (cp == null) return '?';
+  if (Math.abs(cp) > MATE - 100) { var n = Math.ceil((MATE - Math.abs(cp)) / 2); return (cp > 0 ? '+M' : '-M') + n; }
+  return (cp > 0 ? '+' : '') + (cp / 100).toFixed(1);
+}
+
+/* ---------- opening book ---------- */
+var BOOK = (function () {
+  var map = {}, lines = [];
+  D.openings.forEach(function (ln) {
+    var f = ln.split('|'), eco = f[0], name = f[1], sans = f[2].split(' '), idea = f[3] || '';
+    var p = parseFEN(START), k = posKey(p), e = map[k] || (map[k] = { next: {}, via: '', named: '' });
+    var rec = { eco: eco, name: name, sans: sans, idea: idea };
+    lines.push(rec);
+    for (var i = 0; i < sans.length; i++) {
+      var m = parseSAN(p, sans[i]); if (!m) break;
+      p = makeMove(p, m); var nk = posKey(p), ne = map[nk] || (map[nk] = { next: {}, via: '', named: '' });
+      if (!e.next[sans[i]]) e.next[sans[i]] = { key: nk, lines: 0 };
+      e.next[sans[i]].lines++;
+      if (!ne.via) ne.via = rec;
+      if (i === sans.length - 1) ne.named = rec;
+      e = ne;
+    }
+  });
+  return { map: map, lines: lines };
+})();
+function bookHas(key) { return !!BOOK.map[key]; }
+function bookEntry(key) { return BOOK.map[key]; }
+
+/* ---------- analysis maths ---------- */
+var CLS = { best: ['Best move', '★'], excellent: ['Excellent', '!'], good: ['Good', '✓'], book: ['Book move', 'B'], inaccuracy: ['Inaccuracy', '?!'], mistake: ['Mistake', '?'], blunder: ['Blunder', '??'] };
+var CLS_ORDER = ['best', 'excellent', 'good', 'book', 'inaccuracy', 'mistake', 'blunder'];
+var TAGTXT = {
+  'missed-mate': 'Missed a forced checkmate',
+  'allowed-mate': 'Allowed a forced checkmate',
+  'missed-capture': 'Missed a winning capture',
+  'hung-piece': 'Left a piece hanging',
+  'allowed-capture': 'Allowed a damaging capture',
+  'threw-away': 'Let a winning position slip',
+  'positional': 'Positional slip'
+};
+var ADVICE = {
+  'missed-mate': 'Before every move, scan all checks and captures first, even when you feel you are winning.',
+  'allowed-mate': 'Check your king\'s escape squares and your opponent\'s forcing moves before you play.',
+  'missed-capture': 'Look at every capture for both sides, not just your own plan. Free material is easy to miss.',
+  'hung-piece': 'Do a blunder check: after your intended move, ask "what does it leave undefended?"',
+  'allowed-capture': 'Ask what your move stops protecting, and whether your opponent can now take something.',
+  'threw-away': 'When ahead, trade pieces and keep things simple instead of looking for flashy moves.',
+  'positional': 'Compare candidate moves by piece activity, king safety and pawn structure.'
+};
+function phaseOf(pos, ply) {
+  var npm = 0;
+  for (var s = 0; s < 64; s++) { var t = pos.b[s] & 7; if (t >= 2 && t <= 5) npm += VAL[t]; }
+  return ply <= 20 ? 'Opening' : npm <= 2400 ? 'Endgame' : 'Middlegame';
+}
+function moveFromUciSafe(pos, u) { return u ? moveFromUci(pos, u) : null; }
+
+function derive(built, evals, me) {
+  var n = built.moves.length, out = [null], i;
+  var summ = [{ acc: [], cnt: {} }, { acc: [], cnt: {} }];
+  for (i = 1; i <= n; i++) {
+    var before = built.positions[i - 1], after = built.positions[i], m = built.moves[i - 1], mover = before.turn, e0 = evals[i - 1], e1 = evals[i];
+    var w0 = mover === 0 ? wp(e0.c) : 100 - wp(e0.c), w1 = mover === 0 ? wp(e1.c) : 100 - wp(e1.c);
+    var moverCp0 = mover === 0 ? e0.c : -e0.c, moverCp1 = mover === 0 ? e1.c : -e1.c;
+    var loss = Math.max(0, w0 - w1), played = uci(m), isBest = !!e0.b && played === e0.b, cls;
+    if (bookHas(posKey(after))) cls = 'book';
+    else if (isBest) cls = 'best';
+    else if (loss < 2) cls = 'excellent';
+    else if (loss < 6) cls = 'good';
+    else if (loss < 12) cls = 'inaccuracy';
+    else if (loss < 20) cls = 'mistake';
+    else cls = 'blunder';
+    var acc = cls === 'book' || isBest ? 100 : Math.max(0, Math.min(100, 103.1668 * Math.exp(-0.04354 * loss) - 3.1669));
+    var tags = [];
+    if (cls === 'inaccuracy' || cls === 'mistake' || cls === 'blunder') {
+      var bm = moveFromUciSafe(before, e0.b), rp = moveFromUciSafe(after, e1.b);
+      if (moverCp0 > MATE - 100 && moverCp1 < MATE - 100) tags.push('missed-mate');
+      if (moverCp1 < -(MATE - 100)) tags.push('allowed-mate');
+      if (bm && bm.c && VAL[bm.c & 7] >= 300 && !m.c) tags.push('missed-capture');
+      if (rp && rp.c && VAL[rp.c & 7] >= 300 && VAL[rp.c & 7] > (m.c ? VAL[m.c & 7] : 0)) tags.push(rp.t === m.t ? 'hung-piece' : 'allowed-capture');
+      if (!tags.length && w0 >= 75 && w1 < 55) tags.push('threw-away');
+      if (!tags.length) tags.push('positional');
+    }
+    var d = { i: i, mover: mover, san: built.sans[i - 1], played: played, cls: cls, loss: loss, w0: w0, w1: w1, acc: acc, best: e0.b, tags: tags, phase: phaseOf(before, i), isMe: me == null || me === mover, e0: e0.c, e1: e1.c };
+    out.push(d);
+    summ[mover].acc.push(acc); summ[mover].cnt[cls] = (summ[mover].cnt[cls] || 0) + 1;
+  }
+  out.summary = summ.map(function (s) {
+    return { acc: s.acc.length ? s.acc.reduce(function (a, b) { return a + b; }, 0) / s.acc.length : null, cnt: s.cnt };
+  });
+  return out;
+}
+function opponentName(g) { return g.me === 0 ? g.black : g.me === 1 ? g.white : null; }
+
+function makePGN(h, sans, result) {
+  var d = new Date(), hd = Object.assign({ Event: 'Casual game', Site: 'RookLab', Date: d.getFullYear() + '.' + String(d.getMonth() + 1).padStart(2, '0') + '.' + String(d.getDate()).padStart(2, '0'), Round: '-', White: 'White', Black: 'Black', Result: result }, h);
+  var s = Object.keys(hd).map(function (k) { return '[' + k + ' "' + String(hd[k]).replace(/"/g, "'") + '"]'; }).join('\n') + '\n\n', mt = '';
+  sans.forEach(function (x, i) { if (i % 2 === 0) mt += (i / 2 + 1) + '. '; mt += x + ' '; });
+  return s + mt + result;
+}
+function addGamesFromPGN(text, source, user) {
+  var added = [], pgs = parsePGN(text);
+  pgs.forEach(function (pg) {
+    if (!pg.sans.length) return;
+    var b = buildGame(pg); if (b.moves.length < 2) return;
+    var white = pg.headers.White || 'White', black = pg.headers.Black || 'Black', me = null;
+    if (user) { var u = user.toLowerCase(); if (white.toLowerCase() === u) me = 0; else if (black.toLowerCase() === u) me = 1; }
+    var rec = { id: uid(), white: white, black: black, result: pg.result, date: (pg.headers.UTCDate || pg.headers.Date || '').replace(/\./g, '-').replace(/\?\?/g, '') || new Date().toISOString().slice(0, 10), source: source, pgn: text.indexOf('[Event') >= 0 ? pgnOf(pg, b) : pgnOf(pg, b), me: me, analysis: null, note: b.error || '' };
+    store.games.unshift(rec); added.push(rec.id);
+  });
+  if (added.length) save();
+  return added;
+}
+function pgnOf(pg, b) {
+  var h = Object.assign({}, pg.headers); delete h.FEN; delete h.SetUp;
+  if (pg.headers.FEN && pg.headers.FEN !== START) { h.FEN = pg.headers.FEN; h.SetUp = '1'; }
+  return makePGN(h, b.sans, pg.result);
+}
+
+/* ===== RookLab accounts: Supabase email login + cloud sync + Stripe links (plain fetch, no libraries) ===== */
+var ACCOUNT = ROOKLAB_CONFIG;
+var Acct = {
+  sess: null, plan: 'free', syncing: false, merging: false, timer: null, lastSync: null, err: '', onChange: null,
+  enabled: function () { return !!(ACCOUNT.supabaseUrl && ACCOUNT.supabaseAnonKey); },
+  hdr: function (json) {
+    var h = { apikey: ACCOUNT.supabaseAnonKey, Authorization: 'Bearer ' + (this.sess ? this.sess.access_token : ACCOUNT.supabaseAnonKey) };
+    if (json) h['Content-Type'] = 'application/json';
+    return h;
+  },
+  loadSess: function () {
+    try { this.sess = JSON.parse(localStorage.getItem('rooklab.sess') || 'null'); } catch (e) { this.sess = null; }
+    this.lastSync = +(localStorage.getItem('rooklab.synced') || 0) || null;
+    this.plan = localStorage.getItem('rooklab.plan') || 'free';
+  },
+  saveSess: function () {
+    try { if (this.sess) localStorage.setItem('rooklab.sess', JSON.stringify(this.sess)); else { localStorage.removeItem('rooklab.sess'); localStorage.removeItem('rooklab.plan'); } } catch (e) { }
+  },
+  captureHash: function () {
+    var self = this;
+    if (!this.enabled()) return Promise.resolve(false);
+    if (location.hash.indexOf('error_description=') >= 0) {
+      var qe = new URLSearchParams(location.hash.slice(1));
+      toast((qe.get('error_description') || 'Sign-in failed').replace(/\+/g, ' '));
+      history.replaceState(null, '', location.pathname + location.search + '#/account'); return Promise.resolve(false);
+    }
+    if (location.hash.indexOf('access_token=') < 0) return Promise.resolve(false);
+    var q = new URLSearchParams(location.hash.slice(1));
+    this.sess = { access_token: q.get('access_token'), refresh_token: q.get('refresh_token'), expires_at: Math.floor(Date.now() / 1000) + (+q.get('expires_in') || 3600), user: null };
+    history.replaceState(null, '', location.pathname + location.search + '#/account');
+    return fetch(ACCOUNT.supabaseUrl + '/auth/v1/user', { headers: this.hdr() })
+      .then(function (r) { if (!r.ok) throw new Error('auth ' + r.status); return r.json(); })
+      .then(function (u) { self.sess.user = { id: u.id, email: u.email }; self.saveSess(); return true; })
+      .catch(function () { self.sess = null; self.saveSess(); toast('Sign-in failed. Request a new link.'); return false; });
+  },
+  sendLink: function (email) {
+    if (location.protocol.indexOf('http') !== 0) return Promise.reject(new Error('Sign-in only works on the hosted site (https), not the local file'));
+    return fetch(ACCOUNT.supabaseUrl + '/auth/v1/otp?redirect_to=' + encodeURIComponent(location.origin + location.pathname), {
+      method: 'POST', headers: { apikey: ACCOUNT.supabaseAnonKey, 'Content-Type': 'application/json' }, body: JSON.stringify({ email: email, create_user: true })
+    }).then(function (r) { if (!r.ok) return r.json().then(function (j) { throw new Error(j.msg || j.error_description || ('error ' + r.status)); }); });
+  },
+  ensure: function () {
+    var s = this.sess, self = this; if (!s || !s.user) return Promise.resolve(false);
+    if (s.expires_at - Date.now() / 1000 > 60) return Promise.resolve(true);
+    return fetch(ACCOUNT.supabaseUrl + '/auth/v1/token?grant_type=refresh_token', { method: 'POST', headers: { apikey: ACCOUNT.supabaseAnonKey, 'Content-Type': 'application/json' }, body: JSON.stringify({ refresh_token: s.refresh_token }) })
+      .then(function (r) { if (!r.ok) { if (r.status === 400 || r.status === 401) { self.sess = null; self.saveSess(); } throw new Error('expired'); } return r.json(); })
+      .then(function (j) { self.sess = { access_token: j.access_token, refresh_token: j.refresh_token, expires_at: Math.floor(Date.now() / 1000) + (j.expires_in || 3600), user: s.user }; self.saveSess(); return true; })
+      .catch(function () { return false; });
+  },
+  fetchPlan: function () {
+    var self = this;
+    return this.ensure().then(function (ok) {
+      if (!ok) return self.plan;
+      return fetch(ACCOUNT.supabaseUrl + '/rest/v1/profiles?select=plan&limit=1', { headers: self.hdr() }).then(function (r) { return r.ok ? r.json() : []; })
+        .then(function (a) { self.plan = (a[0] && a[0].plan) || 'free'; try { localStorage.setItem('rooklab.plan', self.plan); } catch (e) { } return self.plan; });
+    }).catch(function () { return self.plan; });
+  },
+  signOut: function () { this.sess = null; this.plan = 'free'; this.saveSess(); },
+  merge: function (r) {
+    var dead = {}, games = {}, pz = {};
+    (store.deleted || []).concat(r.deleted || []).forEach(function (x) { dead[x] = 1; });
+    [store.games || [], r.games || []].forEach(function (list) {
+      list.forEach(function (g) {
+        if (dead[g.id]) return; var o = games[g.id];
+        if (!o || (!o.analysis && g.analysis)) games[g.id] = g; else if (o.me == null && g.me != null) o.me = g.me;
+      });
+    });
+    [store.puzzles || [], r.puzzles || []].forEach(function (list) {
+      list.forEach(function (p) {
+        if (p.gameId && dead[p.gameId]) return; var o = pz[p.id];
+        if (!o || (p.ok + p.bad) > (o.ok + o.bad)) pz[p.id] = p;
+      });
+    });
+    store.games = Object.keys(games).map(function (k) { return games[k]; }).sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : 0; });
+    store.puzzles = Object.keys(pz).map(function (k) { return pz[k]; });
+    store.deleted = Object.keys(dead); store.seeded = true;
+  },
+  sync: function (manual) {
+    var self = this;
+    if (!this.enabled() || !this.sess || this.syncing) return Promise.resolve();
+    if (this.plan !== 'pro') { if (manual) toast('Cloud sync is a Pro feature.'); return Promise.resolve(); }
+    this.syncing = true; this.err = '';
+    var base = ACCOUNT.supabaseUrl + '/rest/v1/user_data';
+    return this.ensure().then(function (ok) {
+      if (!ok) throw new Error('offline or signed out');
+      return fetch(base + '?select=data,updated_at&limit=1', { headers: self.hdr() });
+    }).then(function (r) { if (!r.ok) throw new Error('read ' + r.status); return r.json(); })
+      .then(function (a) {
+        if (a[0] && a[0].data) { self.merging = true; self.merge(a[0].data); save(); self.merging = false; }
+        return fetch(base + '?on_conflict=user_id', {
+          method: 'POST', headers: Object.assign(self.hdr(true), { Prefer: 'resolution=merge-duplicates,return=minimal' }),
+          body: JSON.stringify({ user_id: self.sess.user.id, data: store, updated_at: new Date().toISOString() })
+        });
+      }).then(function (r) {
+        if (!r.ok) throw new Error('write ' + r.status);
+        self.lastSync = Date.now(); try { localStorage.setItem('rooklab.synced', self.lastSync); } catch (e) { }
+        if (manual) toast('Synced');
+      }).catch(function (e) { self.merging = false; self.err = e.message; if (manual) toast('Sync failed: ' + e.message); })
+      .then(function () { self.syncing = false; if (self.onChange) self.onChange(); });
+  },
+  queue: function () {
+    var self = this;
+    if (!this.enabled() || !this.sess || this.plan !== 'pro' || this.merging) return;
+    clearTimeout(this.timer); this.timer = setTimeout(function () { self.sync(false); }, 4000);
+  },
+  boot: function () {
+    var nav = $('nav a[data-r="account"]'); if (nav) nav.hidden = !this.enabled();
+    if (!this.enabled() || !this.sess) return;
+    var self = this; this.fetchPlan().then(function () { return self.sync(false); }).then(function () { if (self.onChange) self.onChange(); });
+  }
+};
+
+function viewAccount(parts) {
+  var v = $('#view'), thanks = parts && parts[0] === 'thanks', polls = 0, pollT = null;
+  function payUrl() {
+    var u = ACCOUNT.paymentLink, id = Acct.sess.user.id, em = Acct.sess.user.email;
+    return u + (u.indexOf('?') >= 0 ? '&' : '?') + 'client_reference_id=' + encodeURIComponent(id) + '&prefilled_email=' + encodeURIComponent(em);
+  }
+  function draw() {
+    if (!Acct.enabled()) {
+      v.innerHTML = '<section class="page"><h1>Account</h1><div class="card"><p>Accounts are switched off in this copy of RookLab. Everything else works without them, and your data stays in this browser.</p></div></section>';
+      return;
+    }
+    if (!Acct.sess || !Acct.sess.user) {
+      v.innerHTML = '<section class="page"><h1>Account</h1><div class="card" style="max-width:480px"><h2>Sign in</h2>' +
+        '<p class="muted">Enter your email and we will send a sign-in link. No password needed.</p>' +
+        '<label class="f">Email</label><input type="text" id="aemail" placeholder="you@example.com" autocapitalize="off" style="width:100%">' +
+        '<div class="ctrls"><button class="b" id="alink">Email me a sign-in link</button></div><p class="small muted" id="amsg"></p></div></section>';
+      $('#alink').onclick = function () {
+        var em = $('#aemail').value.trim(), msg = $('#amsg'); if (!/^\S+@\S+\.\S+$/.test(em)) { msg.textContent = 'Enter a valid email address.'; return; }
+        msg.textContent = 'Sending…';
+        Acct.sendLink(em).then(function () { msg.textContent = 'Check your inbox for the link, then open it on this device.'; }).catch(function (e) { msg.textContent = 'Could not send: ' + e.message; });
+      };
+      return;
+    }
+    var pro = Acct.plan === 'pro';
+    v.innerHTML = '<section class="page"><h1>Account</h1><div class="card" style="max-width:560px"><div class="row between"><div><b>' + esc(Acct.sess.user.email) + '</b><div class="small muted">Signed in</div></div>' +
+      '<span class="tag">' + (pro ? 'Pro' : 'Free') + '</span></div>' +
+      (thanks && !pro ? '<p class="small muted">Thanks! Confirming your payment…</p>' : '') +
+      '<h3>Cloud sync</h3>' + (pro ? '<p class="small muted">' + (Acct.lastSync ? 'Last synced ' + new Date(Acct.lastSync).toLocaleString() : 'Not synced yet') + (Acct.syncing ? ' · syncing…' : '') + (Acct.err ? ' · last error: ' + esc(Acct.err) : '') + '</p>' +
+        '<div class="ctrls"><button class="b" id="async">Sync now</button>' + (ACCOUNT.portalLink ? '<a class="btn alt" href="' + esc(ACCOUNT.portalLink) + '" target="_blank" rel="noopener">Manage subscription</a>' : '') + '</div>' :
+        '<p class="small muted">Games, reviews and training progress follow you across devices with RookLab Pro.</p><div class="ctrls">' +
+        (ACCOUNT.paymentLink ? '<a class="btn" href="' + esc(payUrl()) + '">Upgrade to Pro</a>' : '<span class="small muted">Payments are not set up yet.</span>') +
+        '<button class="b alt" id="aplan">I already paid: refresh</button></div>') +
+      '<div class="ctrls"><button class="b alt sm" id="aout">Sign out</button></div></div></section>';
+    var s = $('#async'); if (s) s.onclick = function () { Acct.sync(true); };
+    var p = $('#aplan'); if (p) p.onclick = function () { Acct.fetchPlan().then(function (pl) { toast(pl === 'pro' ? 'Pro is active' : 'Still on Free. It can take a minute after paying.'); Acct.sync(false).then(draw); draw(); }); };
+    $('#aout').onclick = function () { Acct.signOut(); draw(); };
+  }
+  Acct.onChange = draw; draw();
+  if (thanks && Acct.sess) {
+    (function poll() {
+      if (Acct.plan === 'pro' || polls++ >= 8) return;
+      Acct.fetchPlan().then(function (pl) { if (pl === 'pro') { Acct.sync(false); draw(); } else pollT = setTimeout(poll, 2500); });
+    })();
+  }
+  return function () { Acct.onChange = null; clearTimeout(pollT); };
+}
+
+/* ===== Tempo app, part 2: views and router ===== */
+var LV = [
+  { n: 'Beginner', d: 1, ms: 120, r: .55 }, { n: 'Casual', d: 1, ms: 150, r: .3 }, { n: 'Learner', d: 2, ms: 250, r: .18 },
+  { n: 'Club', d: 3, ms: 500, r: .08 }, { n: 'Intermediate', d: 4, ms: 800, r: .03 }, { n: 'Advanced', d: 5, ms: 1200, r: 0 },
+  { n: 'Strong', d: 7, ms: 2000, r: 0 }, { n: 'Maximum', d: 10, ms: 3500, r: 0 }
+];
+var STATUS_TXT = { checkmate: 'Checkmate', stalemate: 'Stalemate: draw', insufficient: 'Draw: insufficient material', fifty: 'Draw: 50-move rule', repetition: 'Draw: threefold repetition' };
+
+function movesHtml(sans, cur, dv) {
+  function mv(i) {
+    var d = dv && dv[i + 1];
+    return '<button data-i="' + (i + 1) + '" class="' + (cur === i + 1 ? 'cur' : '') + '">' + (d ? '<span class="dotc c-' + d.cls + '"></span>' : '') + esc(sans[i]) + '</button>';
+  }
+  var h = '';
+  for (var i = 0; i < sans.length; i += 2) h += '<div class="n">' + (i / 2 + 1) + '.</div>' + mv(i) + (sans[i + 1] ? mv(i + 1) : '<span></span>');
+  return h;
+}
+function phaseWord(c) { return c === 0 ? 'White' : 'Black'; }
+
+/* ---------------- HOME ---------------- */
+function viewHome() {
+  var due = store.puzzles.filter(function (p) { return p.due <= Date.now() && !p.starter; }).length;
+  var mine = store.puzzles.filter(function (p) { return !p.starter; }).length;
+  $('#view').innerHTML =
+    '<section class="hero"><h1>Your chess lab: test, fix and learn from every mistake.</h1>' +
+    '<p>Review any game with a free in-browser engine, get plain-English coaching on each move, and turn your own blunders into puzzles you practise with spaced repetition.</p>' +
+    '<div class="row"><a class="btn" href="#/analyze">Review a game</a><a class="btn alt" href="#/play">Play a bot</a><a class="btn alt" href="#/train">Train' + (due ? ' (' + due + ' due)' : '') + '</a></div></section>' +
+    '<div class="grid3">' +
+    feat('#/analyze', 'Game review', 'Paste a PGN or import from Lichess / Chess.com. Every move gets a rating, an eval graph and a coach note.') +
+    feat('#/train', 'Mistake training', 'Puzzles rebuilt from your own blunders, with three lives, streaks and spaced repetition.') +
+    feat('#/coach', 'Weakness profile', 'See where your mistakes pile up: opening, middlegame or endgame, and which kind of error.') +
+    feat('#/play', 'Play bots', '8 levels, or pass-and-play. Finished games flow straight into review.') +
+    feat('#/openings', 'Openings explorer', 'Walk through ' + BOOK.lines.length + ' named openings and see the ideas behind them.') +
+    feat('#/glossary', 'Glossary', 'Plain-English definitions of tactics, strategy and rules terms.') +
+    '</div><p class="small muted" style="margin-top:18px">' + store.games.length + ' game(s) saved, ' + mine + ' puzzle(s) from your mistakes. All data stays in this browser.</p>';
+  function feat(href, t, d) { return '<a class="card feat" href="' + href + '"><h2>' + t + '</h2><span class="muted">' + d + '</span></a>'; }
+}
+
+/* ---------------- PLAY ---------------- */
+function viewPlay() {
+  var G = null, board;
+  $('#view').innerHTML =
+    '<section class="page"><h1>Play</h1><div class="split"><div class="boardcol"><div id="b"></div><div class="status" id="pstatus"></div>' +
+    '<div class="ctrls"><button class="b alt sm" id="undo">Undo</button><button class="b alt sm" id="flip">Flip</button><button class="b alt sm" id="resign">Resign</button><span id="after"></span></div></div>' +
+    '<aside class="card"><h2>New game</h2>' +
+    '<label class="f">Opponent</label><select id="mode"><option value="bot">Computer</option><option value="pass">Pass and play (2 players)</option></select>' +
+    '<label class="f">You play</label><select id="color"><option value="white">White</option><option value="black">Black</option><option value="random">Random</option></select>' +
+    '<label class="f">Bot level</label><select id="level">' + LV.map(function (l, i) { return '<option value="' + (i + 1) + '"' + (i === 2 ? ' selected' : '') + '>' + (i + 1) + ' – ' + l.n + '</option>'; }).join('') + '</select>' +
+    '<div class="ctrls"><button class="b" id="start">Start game</button></div>' +
+    '<p class="small muted">Games are saved automatically so you can review them afterwards.</p><div id="moves" class="moves"></div></aside></div></section>';
+  board = new Board($('#b'), {
+    interactive: true,
+    canMove: function () { return G && !G.over && !G.thinking && (G.human === null || G.pos.turn === G.human); },
+    onMove: function (m) { if (!G || G.over) return; applyMove(m); if (!G.over && G.human !== null) botTurn(); }
+  });
+  function ui() {
+    var s = $('#pstatus'), after = $('#after');
+    after.innerHTML = '';
+    if (!G) { s.textContent = 'Choose your options and press Start.'; return; }
+    if (G.over) { s.textContent = G.msg; if (G.rec) after.innerHTML = '<a class="btn sm" href="#/analyze/' + G.rec + '/go">Review this game</a>'; }
+    else if (G.thinking) s.textContent = 'Bot is thinking…';
+    else s.textContent = phaseWord(G.pos.turn) + ' to move' + (inCheck(G.pos) ? ' (check)' : '');
+    $('#moves').innerHTML = movesHtml(G.hist.map(function (h) { return h.san; }), G.hist.length, null);
+    var mv = $('#moves'); mv.scrollTop = mv.scrollHeight;
+  }
+  function newGame() {
+    var mode = $('#mode').value, col = $('#color').value, lvl = +$('#level').value;
+    var human = mode === 'pass' ? null : col === 'white' ? 0 : col === 'black' ? 1 : Math.round(Math.random());
+    var p0 = parseFEN(START);
+    G = { pos: p0, hist: [], keys: [posKey(p0)], over: false, human: human, lvl: lvl, token: (G ? G.token : 0) + 1, thinking: false, mode: mode, msg: '', rec: null };
+    board.flip = human === 1; board.set(p0, null, []); ui();
+    if (human === 1) botTurn();
+  }
+  function applyMove(m) {
+    var san = sanOf(G.pos, m);
+    G.hist.push({ m: m, san: san, before: G.pos });
+    G.pos = makeMove(G.pos, m); var k = posKey(G.pos); G.keys.push(k);
+    board.set(G.pos, m, []);
+    var st = gameStatus(G.pos);
+    var reps = G.keys.filter(function (x) { return x === k; }).length;
+    if (st === 'checkmate') finish(G.pos.turn === 0 ? '0-1' : '1-0', 'Checkmate. ' + phaseWord(1 - G.pos.turn) + ' wins.');
+    else if (st === 'stalemate' || st === 'insufficient' || st === 'fifty') finish('1/2-1/2', STATUS_TXT[st]);
+    else if (reps >= 3) finish('1/2-1/2', STATUS_TXT.repetition);
+    else ui();
+  }
+  function finish(result, msg) {
+    G.over = true; G.thinking = false; G.msg = msg + ' (' + result + ')';
+    if (G.hist.length >= 2) {
+      var bot = 'RookLab Bot (' + LV[G.lvl - 1].n + ')';
+      var white = G.human === null ? 'Player 1' : G.human === 0 ? 'You' : bot, black = G.human === null ? 'Player 2' : G.human === 1 ? 'You' : bot;
+      var rec = { id: uid(), white: white, black: black, result: result, date: new Date().toISOString().slice(0, 10), source: 'Played here', me: G.human, analysis: null, note: '',
+        pgn: makePGN({ White: white, Black: black }, G.hist.map(function (h) { return h.san; }), result) };
+      store.games.unshift(rec); save(); G.rec = rec.id;
+    }
+    ui();
+  }
+  function botTurn() {
+    if (!G || G.over) return;
+    var lv = LV[G.lvl - 1], token = G.token; G.thinking = true; ui();
+    Engine.ask(toFEN(G.pos), lv.d, lv.ms).then(function (r) {
+      if (!G || token !== G.token || G.over) return;
+      var legal = legalMoves(G.pos), m;
+      if (Math.random() < lv.r) m = legal[Math.floor(Math.random() * legal.length)];
+      else m = legal.filter(function (x) { return r.best && x.f === r.best.f && x.t === r.best.t && x.pr === (r.best.pr || 0); })[0];
+      m = m || legal[0]; G.thinking = false;
+      setTimeout(function () { if (G && token === G.token && !G.over) applyMove(m); }, 150);
+    });
+  }
+  $('#start').onclick = newGame;
+  $('#flip').onclick = function () { board.flip = !board.flip; board.render(); };
+  $('#undo').onclick = function () {
+    if (!G || !G.hist.length || G.over) return;
+    G.token++; G.thinking = false;
+    do { var h = G.hist.pop(); G.pos = h.before; G.keys.pop(); } while (G.human !== null && G.hist.length && G.pos.turn !== G.human);
+    board.set(G.pos, G.hist.length ? G.hist[G.hist.length - 1].m : null, []); ui();
+    if (G.human !== null && G.pos.turn !== G.human) botTurn();
+  };
+  $('#resign').onclick = function () {
+    if (!G || G.over) return;
+    var loser = G.human === null ? G.pos.turn : G.human;
+    finish(loser === 0 ? '0-1' : '1-0', phaseWord(loser) + ' resigned.');
+  };
+  $('#moves').onclick = function () { };
+  ui();
+  return function () { if (G) G.token++; };
+}
+
+/* ---------------- ANALYZE ---------------- */
+function viewAnalyze(rest) { return rest && rest[0] ? analyzeGame(rest[0], rest[1] === 'go') : analyzeLibrary(); }
+
+function gameTitle(g) { return esc(g.white) + ' vs ' + esc(g.black); }
+function analyzeLibrary() {
+  $('#view').innerHTML =
+    '<section class="page"><h1>Game review</h1><p class="muted">Paste a PGN or import games, then run a free engine review. Everything runs in your browser.</p>' +
+    '<div class="split"><div class="card"><h2>Add games</h2><label class="f">Paste PGN (one or many games)</label>' +
+    '<textarea id="pgn" placeholder="[Event &quot;...&quot;]&#10;1. e4 e5 2. Nf3 ..."></textarea>' +
+    '<div class="ctrls"><button class="b" id="addpgn">Add &amp; review</button><button class="b alt" id="sample">Load sample</button>' +
+    '<label class="btn alt" style="cursor:pointer">Open .pgn file<input id="file" type="file" accept=".pgn,.txt" hidden></label></div>' +
+    '<h3>Import from an online account</h3><div class="row"><select id="site"><option value="lichess">Lichess</option><option value="chesscom">Chess.com</option></select>' +
+    '<input type="text" id="user" placeholder="username" autocapitalize="off"><button class="b" id="imp">Import recent games</button></div>' +
+    '<p class="small muted" id="impmsg">Uses the sites\' public APIs, so this one needs an internet connection.</p></div>' +
+    '<div class="card"><h2>My games</h2><div id="glist" class="list"></div></div></div></section>';
+  function renderList() {
+    var el = $('#glist');
+    if (!store.games.length) { el.innerHTML = '<p class="muted">No games yet. Paste one on the left or play a bot.</p>'; return; }
+    el.innerHTML = store.games.map(function (g) {
+      var acc = '';
+      if (g.analysis) {
+        try { var b = buildGame(parsePGN(g.pgn)[0]), dv = derive(b, g.analysis.evals, g.me), s = dv.summary; var a = g.me != null ? s[g.me].acc : (s[0].acc + s[1].acc) / 2; acc = a != null ? ' · accuracy ' + Math.round(a) + '%' : ''; } catch (e) { }
+      }
+      return '<div class="item"><div><div class="t">' + gameTitle(g) + '</div><div class="small muted">' + esc(g.result) + ' · ' + esc(g.date) + ' · ' + esc(g.source) + (g.analysis ? ' · reviewed' + acc : '') + '</div></div>' +
+        '<div class="row"><a class="btn sm" href="#/analyze/' + g.id + (g.analysis ? '' : '/go') + '">' + (g.analysis ? 'Open' : 'Review') + '</a><button class="b alt sm" data-del="' + g.id + '">Delete</button></div></div>';
+    }).join('');
+  }
+  renderList();
+  $('#glist').onclick = function (e) {
+    var id = e.target.getAttribute && e.target.getAttribute('data-del'); if (!id) return;
+    if (!confirm('Delete this game and the puzzles made from it?')) return;
+    store.deleted = (store.deleted || []).concat(id);
+    store.games = store.games.filter(function (g) { return g.id !== id; });
+    store.puzzles = store.puzzles.filter(function (p) { return p.gameId !== id; }); save(); renderList();
+  };
+  $('#sample').onclick = function () { $('#pgn').value = D.sample; };
+  $('#addpgn').onclick = function () {
+    var ids = addGamesFromPGN($('#pgn').value, 'Pasted PGN', null);
+    if (!ids.length) { toast('No readable game found. Check the PGN text.'); return; }
+    $('#pgn').value = ''; if (ids.length === 1) location.hash = '#/analyze/' + ids[0] + '/go'; else { toast(ids.length + ' games added'); renderList(); }
+  };
+  $('#file').onchange = function (e) {
+    var f = e.target.files[0]; if (!f) return; var r = new FileReader();
+    r.onload = function () { var ids = addGamesFromPGN(String(r.result), f.name, null); toast(ids.length ? ids.length + ' game(s) added' : 'No readable games in that file'); renderList(); };
+    r.readAsText(f);
+  };
+  $('#imp').onclick = function () {
+    var site = $('#site').value, user = $('#user').value.trim(), msg = $('#impmsg'); if (!user) { toast('Enter a username'); return; }
+    msg.textContent = 'Importing…'; var p;
+    if (site === 'lichess') {
+      p = fetch('https://lichess.org/api/games/user/' + encodeURIComponent(user) + '?max=15&clocks=false&evals=false', { headers: { Accept: 'application/x-chess-pgn' } })
+        .then(function (r) { if (!r.ok) throw new Error('Lichess answered ' + r.status); return r.text(); });
+    } else {
+      p = fetch('https://api.chess.com/pub/player/' + encodeURIComponent(user.toLowerCase()) + '/games/archives').then(function (r) { if (!r.ok) throw new Error('Chess.com answered ' + r.status); return r.json(); })
+        .then(function (a) {
+          var urls = a.archives.slice(-2).reverse(), out = [];
+          return urls.reduce(function (pr, u) { return pr.then(function () { if (out.length >= 15) return; return fetch(u).then(function (r) { return r.json(); }).then(function (j) { j.games.reverse().forEach(function (x) { if (x.pgn && out.length < 15) out.push(x.pgn); }); }); }); }, Promise.resolve()).then(function () { return out.join('\n\n'); });
+        });
+    }
+    p.then(function (txt) { var ids = addGamesFromPGN(txt, site === 'lichess' ? 'Lichess' : 'Chess.com', user); msg.textContent = ids.length ? 'Imported ' + ids.length + ' game(s).' : 'No games found for that user.'; renderList(); })
+      .catch(function (e) { msg.textContent = 'Import failed: ' + e.message + '. Check the username and your connection, or paste a PGN instead.'; });
+  };
+}
+
+var LVL = { fast: { d: 4, ms: 150, n: 'Fast' }, std: { d: 6, ms: 450, n: 'Standard' }, deep: { d: 9, ms: 1800, n: 'Deep' } };
+
+function analyzeGame(id, auto) {
+  var g = store.games.filter(function (x) { return x.id === id; })[0];
+  if (!g) { location.hash = '#/analyze'; return; }
+  var built = buildGame(parsePGN(g.pgn)[0]), N = built.moves.length;
+  var cur = 0, evals = g.analysis ? g.analysis.evals : null, dv = evals ? derive(built, evals, g.me) : null, showBest = true, runTok = 0, running = false;
+  $('#view').innerHTML =
+    '<section class="page"><div class="row between"><h1>' + gameTitle(g) + '</h1><a href="#/analyze">← All games</a></div>' +
+    '<div class="split"><div class="boardcol"><div class="evalwrap"><div class="ebar" id="ebar"></div><div id="b"></div></div>' +
+    '<div class="ctrls"><button class="b alt sm" id="first">⏮</button><button class="b alt sm" id="prev">◀</button><button class="b alt sm" id="next">▶</button><button class="b alt sm" id="last">⏭</button>' +
+    '<button class="b alt sm" id="flip">Flip</button><label class="small"><input type="checkbox" id="showbest" checked> best-move arrow</label></div>' +
+    '<svg class="graph" id="graph" viewBox="0 0 400 80" preserveAspectRatio="none"></svg><p class="small muted">Tip: use <span class="kbd">←</span> <span class="kbd">→</span> to step through moves.</p></div>' +
+    '<aside class="card"><div id="runbar"></div><div id="sum"></div><div id="coach" class="coach"></div><div id="moves" class="moves"></div></aside></div></section>';
+  var board = new Board($('#b'), { interactive: false, flip: g.me === 1 });
+  function opening() {
+    var nm = null;
+    for (var i = 1; i < built.positions.length && i <= 30; i++) { var e = bookEntry(posKey(built.positions[i])); if (!e) break; if (e.named) nm = e.named; }
+    return nm;
+  }
+  function runbarHtml() {
+    if (running) return '<div class="small">Reviewing… <span id="pct">0</span>%</div><div class="prog"><i id="pbar"></i></div>';
+    var sel = '<select id="lvl">' + Object.keys(LVL).map(function (k) { return '<option value="' + k + '"' + (k === 'std' ? ' selected' : '') + '>' + LVL[k].n + '</option>'; }).join('') + '</select>';
+    var me = '<select id="me"><option value="">Both sides</option><option value="0"' + (g.me === 0 ? ' selected' : '') + '>I was White</option><option value="1"' + (g.me === 1 ? ' selected' : '') + '>I was Black</option></select>';
+    return '<div class="row">' + sel + '<button class="b sm" id="run">' + (evals ? 'Re-run review' : 'Run review') + '</button>' + me + '</div>' +
+      (built.error ? '<p class="small" style="color:var(--blunder)">' + esc(built.error) + ' – only the moves before it are reviewed.</p>' : '') +
+      '<p class="small muted">Engine runs locally in your browser. Deeper takes longer.</p>';
+  }
+  function sumHtml() {
+    var nm = opening(), h = nm ? '<p class="small"><span class="tag">' + nm.eco + '</span>' + esc(nm.name) + '</p>' : '';
+    if (!dv) return h;
+    var s = dv.summary;
+    h += '<div class="sumgrid">' + [0, 1].map(function (c) {
+      var a = s[c].acc; return '<div><div class="small muted">' + (c ? esc(g.black) : esc(g.white)) + ' (' + phaseWord(c) + ')</div><div class="acc">' + (a == null ? '-' : Math.round(a) + '%') + '</div><div class="small muted">accuracy</div></div>';
+    }).join('') + '</div><div class="cnt">' +
+      CLS_ORDER.map(function (k) { return '<span class="dotc c-' + k + '"></span><span>' + CLS[k][0] + '</span><b>' + (s[0].cnt[k] || 0) + '</b><b>' + (s[1].cnt[k] || 0) + '</b>'; }).join('') + '</div>';
+    return h;
+  }
+  function graphHtml() {
+    if (!evals) return '';
+    var n = evals.length - 1 || 1, pts = evals.map(function (e, i) { return [i / n * 400, 80 - wp(e.c) / 100 * 80]; });
+    var h = '<line x1="0" y1="40" x2="400" y2="40" stroke="#777" stroke-width=".5"/><polygon fill="#f5f1ea" points="0,80 ' + pts.map(function (p) { return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(' ') + ' 400,80"/>';
+    if (dv) dv.forEach(function (d) { if (d && (d.cls === 'mistake' || d.cls === 'blunder' || d.cls === 'inaccuracy')) h += '<circle cx="' + pts[d.i][0].toFixed(1) + '" cy="' + pts[d.i][1].toFixed(1) + '" r="2.2" fill="var(--' + d.cls + ')"/>'; });
+    h += '<line id="gcur" x1="' + pts[cur][0] + '" y1="0" x2="' + pts[cur][0] + '" y2="80" stroke="#3a9d6a" stroke-width="1.5"/>';
+    return h;
+  }
+  function coachHtml() {
+    var i = cur;
+    if (i === 0) return '<p class="muted">Starting position. Step through the game with the arrows or the move list.</p>' + (dv ? '' : '<p>Run the review to get a rating and explanation for every move.</p>');
+    var san = built.sans[i - 1], num = Math.ceil(i / 2) + (i % 2 ? '.' : '...'), d = dv && dv[i];
+    if (!d) return '<p><b>' + num + ' ' + esc(san) + '</b></p><p class="muted">Run the review for a rating and explanation of this move.</p>';
+    var before = built.positions[i - 1], after = built.positions[i], mvObj = built.moves[i - 1], bm = moveFromUciSafe(before, d.best), bsan = bm ? sanOf(before, bm) : null, side = phaseWord(d.mover);
+    var h = '<div class="hd"><span class="dotc c-' + d.cls + '"></span>' + num + ' ' + esc(san) + ' – ' + CLS[d.cls][0] + '</div>';
+    if (d.cls === 'book') {
+      var be = bookEntry(posKey(after)), nm = be && (be.named || be.via);
+      h += '<p>A known opening move' + (nm ? ': <b>' + esc(nm.name) + '</b> (' + nm.eco + ')' : '') + '.</p>' + (nm && nm.idea ? '<p class="muted">' + esc(nm.idea) + '</p>' : '');
+    } else if (d.cls === 'best') h += '<p>This was the engine\'s top choice. It ' + describeMove(before, mvObj) + '.</p>';
+    else if (d.cls === 'excellent' || d.cls === 'good') h += '<p>A sound move. The engine slightly preferred <b>' + esc(bsan || '') + '</b>, but ' + esc(san) + ' keeps the evaluation about the same.</p>';
+    else {
+      h += '<p>This ' + CLS[d.cls][0].toLowerCase() + ' cost ' + side + ' about ' + Math.round(d.loss) + ' points of winning chances (' + Math.round(d.w0) + '% → ' + Math.round(d.w1) + '%).</p>';
+      var rp = moveFromUciSafe(after, evals[i].b), rsan = rp ? sanOf(after, rp) : '';
+      d.tags.forEach(function (t) {
+        var txt = {
+          'missed-mate': 'You had a forced checkmate available and missed it.', 'allowed-mate': 'After this move the opponent has a forced checkmate.',
+          'missed-capture': 'A strong capture was available instead.',
+          'hung-piece': 'After ' + esc(san) + ', the opponent can capture the piece you just moved with <b>' + esc(rsan) + '</b>.',
+          'allowed-capture': 'After ' + esc(san) + ', <b>' + esc(rsan) + '</b> wins a ' + (rp && rp.c ? NAMES[rp.c & 7] : 'piece') + '.',
+          'threw-away': 'You were clearly better, and this move gives much of that advantage back.',
+          'positional': 'Nothing is hanging, but this misses a stronger plan or weakens your position.'
+        }[t];
+        h += '<p>' + txt + '</p>';
+      });
+      if (bsan) h += '<p>The engine preferred <b>' + esc(bsan) + '</b>, which ' + describeMove(before, bm) + '.</p>';
+      if (d.phase === 'Opening') h += '<p class="muted">In the opening, favour development, centre control and king safety over grabbing material or moving one piece twice.</p>';
+    }
+    return h + '<p class="small muted">Eval (White\'s view): ' + evalStr(d.e0) + ' → ' + evalStr(d.e1) + '</p>';
+  }
+  function render() {
+    var last = cur ? { f: built.moves[cur - 1].f, t: built.moves[cur - 1].t } : null, arrows = [], d = dv && dv[cur];
+    if (showBest && d && (d.cls === 'inaccuracy' || d.cls === 'mistake' || d.cls === 'blunder') && d.best) {
+      var bm = moveFromUciSafe(built.positions[cur - 1], d.best);
+      if (bm) arrows.push({ f: bm.f, t: bm.t, color: '#3a9d6a' });
+    }
+    board.set(built.positions[cur], last, arrows);
+    setEvalBar($('#ebar'), evals ? evals[cur].c : null, board.flip);
+    $('#coach').innerHTML = coachHtml();
+    $('#moves').innerHTML = movesHtml(built.sans, cur, dv);
+    var curBtn = $('#moves .cur'); if (curBtn) curBtn.scrollIntoView({ block: 'nearest' });
+    var gc = $('#gcur'); if (gc && evals) { var x = cur / (evals.length - 1 || 1) * 400; gc.setAttribute('x1', x); gc.setAttribute('x2', x); }
+  }
+  function renderAll() {
+    $('#runbar').innerHTML = runbarHtml(); $('#sum').innerHTML = sumHtml(); $('#graph').innerHTML = graphHtml(); render(); wireRun();
+  }
+  function go(i) { cur = Math.max(0, Math.min(N, i)); render(); }
+  function makePuzzles() {
+    if (!dv) return; var opp = opponentName(g), added = 0;
+    dv.forEach(function (d) {
+      if (!d || !(d.cls === 'mistake' || d.cls === 'blunder') || !d.best || d.w0 < 20) return;
+      if (g.me != null && d.mover !== g.me) return;
+      var pid = g.id + ':' + d.i; if (store.puzzles.some(function (p) { return p.id === pid; })) return;
+      var before = built.positions[d.i - 1], bm = moveFromUciSafe(before, d.best); if (!bm) return;
+      var bsan = sanOf(before, bm);
+      store.puzzles.push({ id: pid, gameId: g.id, ply: d.i, fen: toFEN(before), best: d.best, bestSan: bsan, played: d.san, box: 0, due: 0, ok: 0, bad: 0, tags: d.tags,
+        title: 'From your game' + (opp ? ' vs ' + opp : ''),
+        note: 'In the game you played ' + d.san + ', a ' + d.cls + '. ' + bsan + ' ' + describeMove(before, bm) + '.' });
+      added++;
+    });
+    if (added) toast(added + ' training puzzle(s) created from your mistakes'); save();
+  }
+  function run(key) {
+    var cfg = LVL[key], tok = ++runTok, total = built.positions.length, out = new Array(total), done = 0; running = true; $('#runbar').innerHTML = runbarHtml();
+    function prog() { var p = Math.round(done / total * 100), pb = $('#pbar'); if (pb) { pb.style.width = p + '%'; $('#pct').textContent = p; } }
+    var jobs = built.positions.map(function (pos, i) {
+      var st = gameStatus(pos);
+      if (st === 'checkmate') { out[i] = { c: pos.turn === 0 ? -MATE : MATE, b: null }; done++; return Promise.resolve(); }
+      if (st === 'stalemate' || st === 'insufficient' || st === 'fifty') { out[i] = { c: 0, b: null }; done++; return Promise.resolve(); }
+      return Engine.ask(toFEN(pos), cfg.d, cfg.ms).then(function (r) {
+        if (tok !== runTok) return;
+        out[i] = { c: pos.turn === 0 ? r.score : -r.score, b: r.best ? uci(r.best) : null }; done++; prog();
+      });
+    });
+    Promise.all(jobs).then(function () {
+      if (tok !== runTok) return;
+      running = false; evals = out; g.analysis = { lvl: key, evals: out, at: Date.now() }; dv = derive(built, evals, g.me);
+      save(); makePuzzles(); renderAll();
+    });
+  }
+  function wireRun() {
+    var r = $('#run'); if (r) r.onclick = function () { run($('#lvl').value); };
+    var me = $('#me'); if (me) me.onchange = function () {
+      g.me = me.value === '' ? null : +me.value; save(); if (evals) { dv = derive(built, evals, g.me); makePuzzles(); } renderAll();
+    };
+  }
+  $('#first').onclick = function () { go(0); }; $('#prev').onclick = function () { go(cur - 1); };
+  $('#next').onclick = function () { go(cur + 1); }; $('#last').onclick = function () { go(N); };
+  $('#flip').onclick = function () { board.flip = !board.flip; render(); };
+  $('#showbest').onchange = function (e) { showBest = e.target.checked; render(); };
+  $('#moves').onclick = function (e) { var b = e.target.closest('button'); if (b) go(+b.dataset.i); };
+  $('#graph').onclick = function (e) { var r = this.getBoundingClientRect(); go(Math.round((e.clientX - r.left) / r.width * (evals ? evals.length - 1 : N))); };
+  function key(e) {
+    if (/INPUT|TEXTAREA|SELECT/.test((e.target.tagName || ''))) return;
+    if (e.key === 'ArrowLeft') { go(cur - 1); e.preventDefault(); } else if (e.key === 'ArrowRight') { go(cur + 1); e.preventDefault(); }
+    else if (e.key === 'Home') go(0); else if (e.key === 'End') go(N);
+  }
+  document.addEventListener('keydown', key);
+  renderAll();
+  if (!evals && auto && N > 0) run('std');
+  return function () { document.removeEventListener('keydown', key); runTok++; if (running) Engine.queue.length = 0; };
+}
+
+/* ---------------- TRAIN ---------------- */
+var INTERVALS = [0, 1, 3, 7, 21];
+function viewTrain() {
+  seedPuzzles();
+  var S = { lives: 3, streak: 0, solved: 0, missed: 0, over: false, cur: null, locked: false }, board;
+  $('#view').innerHTML =
+    '<section class="page"><h1>Train</h1><div class="split"><div class="boardcol"><div id="b"></div></div>' +
+    '<aside class="card"><div class="row between"><span class="lives" id="lives"></span><span class="small" id="streak"></span></div>' +
+    '<h2 id="ptitle" style="margin-top:10px"></h2><div id="pprompt"></div><div id="pmsg" class="coach" hidden></div><div class="ctrls" id="pctrl"></div><p class="small muted" id="pstat"></p></aside></div></section>';
+  board = new Board($('#b'), { interactive: true, canMove: function () { return !S.locked && !S.over && S.cur; }, onMove: onMove });
+  function dueList() { var now = Date.now(); return store.puzzles.filter(function (p) { return p.due <= now; }).sort(function (a, b) { return (a.starter ? 1 : 0) - (b.starter ? 1 : 0) || a.due - b.due; }); }
+  function hud() {
+    $('#lives').textContent = '♥'.repeat(Math.max(0, S.lives)) + '♡'.repeat(Math.max(0, 3 - S.lives));
+    $('#streak').textContent = 'Streak ' + S.streak + ' · solved ' + S.solved + ' · missed ' + S.missed;
+    var mine = store.puzzles.filter(function (p) { return !p.starter; });
+    $('#pstat').textContent = dueList().length + ' due now · ' + mine.length + ' from your games · ' + store.puzzles.length + ' total';
+  }
+  function msg(kind, html) { var m = $('#pmsg'); m.hidden = false; m.innerHTML = '<div class="hd"><span class="dotc c-' + kind + '"></span>' + (kind === 'best' ? 'Correct' : 'Not quite') + '</div>' + html; }
+  function nextBtn() { $('#pctrl').innerHTML = '<button class="b" id="nx">Next puzzle</button>'; $('#nx').onclick = next; }
+  function next(practice) {
+    $('#pmsg').hidden = true; S.locked = false;
+    if (S.over) return;
+    var list = dueList(), p = list[0];
+    if (!p && practice === true) p = store.puzzles[Math.floor(Math.random() * store.puzzles.length)];
+    if (!p) {
+      S.cur = null; board.set(parseFEN(START), null, []); board.locked = true;
+      $('#ptitle').textContent = 'All caught up'; $('#pprompt').innerHTML = '<p class="muted">No puzzles are due right now. Review a game to create new ones from your mistakes, or keep practising.</p>';
+      $('#pctrl').innerHTML = '<button class="b" id="pr">Practise anyway</button><a class="btn alt" href="#/analyze">Review a game</a>';
+      $('#pr').onclick = function () { board.locked = false; next(true); }; hud(); return;
+    }
+    board.locked = false; S.cur = p; var pos = parseFEN(p.fen);
+    board.flip = pos.turn === 1; board.set(pos, null, []);
+    $('#ptitle').textContent = p.title;
+    $('#pprompt').innerHTML = '<p><b>' + phaseWord(pos.turn) + ' to move.</b> Find the best move.' + (p.ply ? ' <span class="muted small">(move ' + Math.ceil(p.ply / 2) + ' of your game)</span>' : '') + '</p>';
+    $('#pctrl').innerHTML = '<button class="b alt sm" id="hint">Hint</button><button class="b alt sm" id="sol">Show solution</button>';
+    $('#hint').onclick = function () { var bm = moveFromUci(pos, p.best); if (bm) { board.hint = bm.f; board.render(); } };
+    $('#sol').onclick = function () { giveUp(false); };
+    hud();
+  }
+  function bestSan(p) { var pos = parseFEN(p.fen), bm = moveFromUci(pos, p.best); return bm ? sanOf(pos, bm) : p.best; }
+  function onMove(m) {
+    if (S.locked || S.over || !S.cur) return;
+    var p = S.cur, pos = parseFEN(p.fen), after = makeMove(pos, m);
+    var ok = uci(m) === p.best || gameStatus(after) === 'checkmate';
+    S.locked = true;
+    if (ok) {
+      S.solved++; S.streak++; p.ok++; p.box = Math.min(4, p.box + 1); p.due = Date.now() + INTERVALS[p.box] * 864e5; save();
+      board.set(after, m, []);
+      msg('best', '<p><b>' + esc(sanOf(pos, m)) + '</b> is right. ' + esc(p.note || '') + '</p><p class="small muted">You\'ll see this one again in ' + (INTERVALS[p.box] > 1 ? INTERVALS[p.box] + ' days' : INTERVALS[p.box] === 1 ? '1 day' : 'a bit') + '.</p>');
+      nextBtn(); hud();
+    } else {
+      S.lives--; S.streak = 0; p.bad++; p.box = 0; p.due = Date.now() + 10 * 60e3; save();
+      board.set(after, m, []);
+      msg('blunder', '<p><b>' + esc(sanOf(pos, m)) + '</b> is not the best move.' + (S.lives > 0 ? ' Try again.' : '') + '</p>');
+      hud();
+      setTimeout(function () { if (S.lives <= 0) { giveUp(true); } else { board.set(pos, null, []); S.locked = false; } }, 900);
+    }
+  }
+  function giveUp(sessionOver) {
+    var p = S.cur; if (!p) return; var pos = parseFEN(p.fen), bm = moveFromUci(pos, p.best);
+    if (!sessionOver) { S.missed++; S.streak = 0; p.bad++; p.box = 0; p.due = Date.now() + 10 * 60e3; save(); } else S.missed++;
+    S.locked = true; board.set(pos, null, bm ? [{ f: bm.f, t: bm.t }] : []);
+    msg('blunder', '<p>The best move was <b>' + esc(bestSan(p)) + '</b>. ' + esc(p.note || '') + '</p>');
+    if (sessionOver) {
+      S.over = true;
+      $('#pctrl').innerHTML = '<button class="b" id="again">New session</button>';
+      $('#pprompt').innerHTML = '<p><b>Session over.</b> Solved ' + S.solved + ', missed ' + S.missed + '. Missed puzzles come back soon.</p>';
+      $('#again').onclick = function () { S.lives = 3; S.streak = 0; S.solved = 0; S.missed = 0; S.over = false; next(); };
+    } else nextBtn();
+    hud();
+  }
+  next(); hud();
+}
+
+/* ---------------- COACH (weakness profile) ---------------- */
+function viewCoach() {
+  var games = store.games.filter(function (g) { return g.analysis; });
+  var phases = ['Opening', 'Middlegame', 'Endgame'], mv = { Opening: 0, Middlegame: 0, Endgame: 0 }, er = { Opening: 0, Middlegame: 0, Endgame: 0 }, tags = {}, accs = [], recent = [], inacc = 0, anyBoth = false;
+  games.forEach(function (g) {
+    try {
+      var b = buildGame(parsePGN(g.pgn)[0]), dv = derive(b, g.analysis.evals, g.me); if (g.me == null) anyBoth = true;
+      dv.forEach(function (d) {
+        if (!d || !d.isMe) return; mv[d.phase]++;
+        if (d.cls === 'inaccuracy') inacc++;
+        if (d.cls === 'mistake' || d.cls === 'blunder') { er[d.phase]++; d.tags.forEach(function (t) { tags[t] = (tags[t] || 0) + 1; }); }
+      });
+      var s = dv.summary, a = g.me != null ? s[g.me].acc : (s[0].acc != null && s[1].acc != null ? (s[0].acc + s[1].acc) / 2 : null);
+      if (a != null) { accs.push(a); recent.push({ g: g, a: a }); }
+    } catch (e) { }
+  });
+  var v = $('#view');
+  if (!games.length) {
+    v.innerHTML = '<section class="page"><h1>Weakness profile</h1><div class="card"><p>No reviewed games yet. Review a few games and this page will show where your mistakes cluster.</p><a class="btn" href="#/analyze">Review a game</a></div></section>';
+    return;
+  }
+  var totMoves = mv.Opening + mv.Middlegame + mv.Endgame, totErr = er.Opening + er.Middlegame + er.Endgame;
+  var avg = accs.length ? accs.reduce(function (a, b) { return a + b; }, 0) / accs.length : null;
+  var rates = phases.map(function (p) { return mv[p] >= 5 ? er[p] / mv[p] * 100 : 0; }), maxRate = Math.max.apply(null, rates.concat([1]));
+  var worst = phases[rates.indexOf(Math.max.apply(null, rates))];
+  var tagList = Object.keys(tags).sort(function (a, b) { return tags[b] - tags[a]; });
+  v.innerHTML =
+    '<section class="page"><h1>Weakness profile</h1><p class="muted">Based on ' + games.length + ' reviewed game(s)' + (anyBoth ? ' (games with no side chosen count both players)' : '') + '.</p>' +
+    '<div class="grid3"><div class="card"><div class="small muted">Average accuracy</div><div class="acc">' + (avg == null ? '-' : Math.round(avg) + '%') + '</div></div>' +
+    '<div class="card"><div class="small muted">Mistakes + blunders</div><div class="acc">' + (totMoves ? (totErr / totMoves * 100).toFixed(1) : '0') + '</div><div class="small muted">per 100 moves</div></div>' +
+    '<div class="card"><div class="small muted">Inaccuracies</div><div class="acc">' + inacc + '</div><div class="small muted">across all games</div></div></div>' +
+    '<div class="split" style="margin-top:16px"><div class="card"><h2>By phase of the game</h2><table class="tbl"><tr><th>Phase</th><th>Moves</th><th>Errors</th><th style="width:40%">Rate / 100 moves</th></tr>' +
+    phases.map(function (p, i) { return '<tr><td>' + p + (p === worst && rates[i] > 0 ? ' <span class="tag">weakest</span>' : '') + '</td><td>' + mv[p] + '</td><td>' + er[p] + '</td><td><div class="bar"><i style="width:' + (rates[i] / maxRate * 100) + '%"></i></div> <span class="small muted">' + rates[i].toFixed(1) + '</span></td></tr>'; }).join('') + '</table></div>' +
+    '<div class="card"><h2>What goes wrong</h2>' + (tagList.length ? '<div class="list">' + tagList.map(function (t) { return '<div class="item"><span>' + TAGTXT[t] + '</span><b>' + tags[t] + '</b></div>'; }).join('') + '</div><h3>Focus on</h3><ul>' +
+      tagList.slice(0, 2).map(function (t) { return '<li>' + ADVICE[t] + '</li>'; }).join('') + '</ul>' : '<p class="muted">No mistakes or blunders found. Impressive, or review a harder game.</p>') +
+    '<div class="ctrls"><a class="btn" href="#/train">Start a training session</a></div></div></div>' +
+    '<div class="card" style="margin-top:16px"><h2>Recent accuracy</h2><div class="list">' + recent.slice(0, 8).map(function (r) {
+      return '<a class="item" style="text-decoration:none;color:inherit" href="#/analyze/' + r.g.id + '"><span>' + gameTitle(r.g) + '</span><b>' + Math.round(r.a) + '%</b></a>';
+    }).join('') + '</div></div></section>';
+}
+
+/* ---------------- OPENINGS ---------------- */
+function viewOpenings() {
+  var stack = [], pos = parseFEN(START), board, lastNamed = null;
+  $('#view').innerHTML =
+    '<section class="page"><h1>Openings explorer</h1><div class="split"><div class="boardcol"><div id="b"></div><div class="ctrls"><button class="b alt sm" id="back">Back</button><button class="b alt sm" id="reset">Reset</button><button class="b alt sm" id="flip">Flip</button></div></div>' +
+    '<aside><div class="card"><div id="oinfo"></div></div><div class="card" style="margin-top:14px"><h2>All openings</h2><input type="text" id="ofilter" placeholder="Search by name or ECO code" style="width:100%"><div class="list" id="olist" style="margin-top:10px;max-height:340px;overflow:auto"></div></div></aside></div></section>';
+  board = new Board($('#b'), { interactive: true, onMove: function (m) { play(sanOf(pos, m)); } });
+  function play(san) {
+    var m = parseSAN(pos, san); if (!m) return; stack.push({ san: san, before: pos, named: lastNamed }); pos = makeMove(pos, m); refresh(m);
+  }
+  function refresh(lastMove) {
+    var e = bookEntry(posKey(pos)); if (e && e.named) lastNamed = e.named;
+    board.set(pos, lastMove ? { f: lastMove.f, t: lastMove.t } : null, []);
+    var h = '', nm = lastNamed;
+    if (stack.length) h += '<div class="small muted">' + stack.map(function (s, i) { return (i % 2 === 0 ? (i / 2 + 1) + '. ' : '') + s.san; }).join(' ') + '</div>';
+    if (nm) h += '<h2 style="margin-top:8px">' + esc(nm.name) + ' <span class="tag">' + nm.eco + '</span></h2>' + (nm.idea ? '<p>' + esc(nm.idea) + '</p>' : '');
+    else h += '<h2 style="margin-top:8px">' + (stack.length ? 'Out of book' : 'Starting position') + '</h2>';
+    if (e) {
+      var nx = Object.keys(e.next).sort(function (a, b) { return e.next[b].lines - e.next[a].lines; });
+      if (nx.length) h += '<h3>Book moves</h3><div class="row">' + nx.map(function (s) {
+        var t = bookEntry(e.next[s].key), n = t && (t.named || t.via);
+        return '<button class="b alt sm" data-san="' + esc(s) + '" title="' + esc(n ? n.name : '') + '">' + esc(s) + (n ? ' <span class="muted">' + esc(n.name) + '</span>' : '') + '</button>';
+      }).join('') + '</div>';
+    } else if (stack.length) h += '<p class="muted">This position is beyond the openings in this explorer.</p>';
+    $('#oinfo').innerHTML = h;
+    $$('#oinfo [data-san]').forEach(function (b) { b.onclick = function () { play(b.dataset.san); }; });
+  }
+  function load(line) { stack = []; pos = parseFEN(START); lastNamed = null; line.sans.forEach(function (s) { play(s); }); }
+  function list() {
+    var q = $('#ofilter').value.trim().toLowerCase();
+    var ls = BOOK.lines.filter(function (l) { return !q || l.name.toLowerCase().indexOf(q) >= 0 || l.eco.toLowerCase().indexOf(q) === 0; });
+    $('#olist').innerHTML = ls.map(function (l) { var i = BOOK.lines.indexOf(l); return '<button class="b alt" style="text-align:left" data-i="' + i + '"><span class="tag">' + l.eco + '</span> ' + esc(l.name) + ' <span class="small muted">' + l.sans.join(' ') + '</span></button>'; }).join('') || '<p class="muted">No match.</p>';
+    $$('#olist [data-i]').forEach(function (b) { b.onclick = function () { load(BOOK.lines[+b.dataset.i]); window.scrollTo(0, 0); }; });
+  }
+  $('#back').onclick = function () { var s = stack.pop(); if (!s) return; pos = s.before; lastNamed = s.named; refresh(null); };
+  $('#reset').onclick = function () { stack = []; pos = parseFEN(START); lastNamed = null; refresh(null); };
+  $('#flip').onclick = function () { board.flip = !board.flip; board.render(); };
+  $('#ofilter').oninput = list;
+  refresh(null); list();
+}
+
+/* ---------------- GLOSSARY ---------------- */
+function viewGlossary() {
+  $('#view').innerHTML = '<section class="page"><h1>Glossary</h1><input type="text" id="gq" placeholder="Search terms" style="width:100%;margin-bottom:12px"><div class="list" id="gl"></div></section>';
+  function draw() {
+    var q = $('#gq').value.trim().toLowerCase();
+    $('#gl').innerHTML = D.glossary.filter(function (t) { return !q || t[0].toLowerCase().indexOf(q) >= 0 || t[1].toLowerCase().indexOf(q) >= 0; })
+      .map(function (t) { return '<div class="card"><h2>' + esc(t[0]) + '</h2><span class="muted">' + esc(t[1]) + '</span></div>'; }).join('') || '<p class="muted">No match.</p>';
+  }
+  $('#gq').oninput = draw; draw();
+}
+
+/* ---------------- router, data tools, boot ---------------- */
+var routes = { home: viewHome, play: viewPlay, analyze: viewAnalyze, train: viewTrain, coach: viewCoach, openings: viewOpenings, glossary: viewGlossary, account: viewAccount };
+var cleanup = null;
+function route() {
+  if (cleanup) { try { cleanup(); } catch (e) { } cleanup = null; }
+  var parts = (location.hash.slice(2) || 'home').split('/'), name = parts.shift(), fn = routes[name] || viewHome;
+  $$('nav a').forEach(function (a) { a.classList.toggle('on', a.dataset.r === name); });
+  window.scrollTo(0, 0);
+  var c = fn(parts); if (typeof c === 'function') cleanup = c;
+}
+$('#exp').onclick = function () {
+  var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(store)], { type: 'application/json' }));
+  a.download = 'rooklab-backup-' + new Date().toISOString().slice(0, 10) + '.json'; a.click();
+};
+$('#impf').onchange = function (e) {
+  var f = e.target.files[0]; if (!f) return; var r = new FileReader();
+  r.onload = function () {
+    try { var d = JSON.parse(r.result); if (!d.games || !d.puzzles) throw 0; d.deleted = d.deleted || []; store = d; save(); toast('Backup restored'); route(); } catch (x) { toast('That file is not a RookLab backup'); }
+  };
+  r.readAsText(f);
+};
+$('#wipe').onclick = function () {
+  if (confirm('Delete all saved games, puzzles and progress in this browser?')) { store = { games: [], puzzles: [], deleted: (store.games || []).map(function (g) { return g.id; }) }; save(); seedPuzzles(); route(); }
+};
+Engine.init(); seedPuzzles();
+window.addEventListener('hashchange', function () {
+  if (location.hash.indexOf('access_token=') >= 0 || location.hash.indexOf('error_description=') >= 0) Acct.captureHash().then(function () { route(); Acct.boot(); });
+  else route();
+});
+Acct.loadSess();
+Acct.captureHash().then(function () { route(); Acct.boot(); });
+
+})();
+</script>
+</body>
+</html>
