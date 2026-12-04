@@ -1838,7 +1838,7 @@ function viewBoard(parts) {
     '<div class="ctrls"><button class="b alt sm" id="first">⏮</button><button class="b alt sm" id="prev">◀</button><button class="b alt sm" id="next">▶</button><button class="b alt sm" id="last">⏭</button>' +
     '<button class="b alt sm" id="flip">Flip</button><button class="b alt sm" id="undo">Take back</button><button class="b alt sm" id="clear">Clear moves</button></div>' +
     '<p class="small muted">Drag or click pieces to move them. <span class="kbd">←</span> <span class="kbd">→</span> step through moves.</p></div>' +
-    '<aside class="card"><div id="panel"></div></aside></div></section>';
+    '<aside class="card"><div id="acoach" class="coach"></div><div id="panel"></div></aside></div></section>';
   board = new Board($('#b'), {
     interactive: true,
     canMove: function () { return !editing && playable(G.positions[cur]); },
@@ -1854,18 +1854,77 @@ function viewBoard(parts) {
 
   /* ----- engine ----- */
   var info = null;
+  /* ----- coach: explains the last move played, like the game review ----- */
+  var ecache = {}, ctok = 0;
+  function evalOf(p) {
+    var k = toFEN(p); if (ecache[k]) return ecache[k];
+    var st = gameStatus(p);
+    if (st === 'checkmate') return (ecache[k] = { c: p.turn === 0 ? -MATE : MATE, b: null });
+    if (st === 'stalemate' || st === 'insufficient' || st === 'fifty') return (ecache[k] = { c: 0, b: null });
+    return null;
+  }
+  function coach(noAsk) {
+    var el = $('#acoach'); if (!el) return;
+    if (editing) { el.hidden = true; return; }
+    el.hidden = false;
+    if (cur === 0) { el.innerHTML = '<div class="hd">Coach</div><p class="muted">Play a move on the board, or load a game and step through it. The coach explains each move and rates it with the engine.</p>'; return; }
+    var i = cur, before = G.positions[i - 1], after = G.positions[i], mv = G.moves[i - 1], san = G.sans[i - 1];
+    var num = before.full + (before.turn === 0 ? '.' : '...'), story = '';
+    try { story = '<p class="story">' + esc(moveStory(before, mv, [G.moves[i - 2], G.moves[i - 4]])) + '</p>'; } catch (e) { }
+    if (!engineOn) { el.innerHTML = '<div class="hd">' + num + ' ' + esc(san) + '</div>' + story + '<p class="muted small">Turn the engine on to get a rating for this move.</p>'; return; }
+    var e0 = evalOf(before), e1 = evalOf(after);
+    if (!e0 || !e1) {
+      el.innerHTML = '<div class="hd">' + num + ' ' + esc(san) + '</div>' + story + '<p class="muted small">Rating this move…</p>';
+      if (!e0 && !noAsk) {
+        var my = ++ctok, cfg = LVL[level];
+        Engine.ask(toFEN(before), cfg.d, cfg.ms).then(function (r) {
+          var sc = before.turn === 0 ? r.score : -r.score, bm = r.best ? moveFromUciSafe(before, uci(r.best)) : null;
+          ecache[toFEN(before)] = { c: sc, b: bm ? uci(bm) : null };
+          if (my === ctok) coach();
+        });
+      }
+      return;
+    }
+    var d = derive({ positions: [before, after], moves: [mv], sans: [san] }, [e0, e1], null)[1];
+    var bm = moveFromUciSafe(before, d.best), bsan = bm ? sanOf(before, bm) : null, side = phaseWord(d.mover);
+    var h = '<div class="hd"><span class="dotc c-' + d.cls + '"></span>' + num + ' ' + esc(san) + ' – ' + CLS[d.cls][0] + '</div>' + story;
+    if (d.cls === 'book') {
+      var be = bookEntry(posKey(after)), nm = be && (be.named || be.via);
+      h += '<p>A known opening move' + (nm ? ': <b>' + esc(nm.name) + '</b> (' + nm.eco + ')' : '') + '.</p>' + (nm && nm.idea ? '<p class="muted">' + esc(nm.idea) + '</p>' : '');
+    } else if (d.cls === 'best') h += '<p>This is the engine\'s top choice. It ' + describeMove(before, mv) + '.</p>';
+    else if (d.cls === 'excellent' || d.cls === 'good') h += '<p>A sound move.' + (bsan ? ' The engine slightly preferred <b>' + esc(bsan) + '</b>, but ' + esc(san) + ' keeps the evaluation about the same.' : '') + '</p>';
+    else {
+      h += '<p>This ' + CLS[d.cls][0].toLowerCase() + ' cost ' + side + ' about ' + Math.round(d.loss) + ' points of winning chances (' + Math.round(d.w0) + '% → ' + Math.round(d.w1) + '%).</p>';
+      var rp = moveFromUciSafe(after, e1.b), rsan = rp ? sanOf(after, rp) : '';
+      d.tags.forEach(function (t) {
+        var txt = {
+          'missed-mate': 'There was a forced checkmate available, and this move misses it.', 'allowed-mate': 'After this move the opponent has a forced checkmate.',
+          'missed-capture': 'A strong capture was available instead.',
+          'hung-piece': 'After ' + esc(san) + ', the opponent can capture the piece that just moved with <b>' + esc(rsan) + '</b>.',
+          'allowed-capture': 'After ' + esc(san) + ', <b>' + esc(rsan) + '</b> wins a ' + (rp && rp.c ? NAMES[rp.c & 7] : 'piece') + '.',
+          'threw-away': side + ' was clearly better, and this move gives much of that advantage back.',
+          'positional': 'Nothing is hanging, but this misses a stronger plan or weakens the position.'
+        }[t];
+        h += '<p>' + txt + '</p>';
+      });
+      if (bsan) h += '<p>The engine preferred <b>' + esc(bsan) + '</b>, which ' + describeMove(before, bm) + '.</p>';
+      if (ADVICE[d.tags[0]]) h += '<p class="muted">' + esc(ADVICE[d.tags[0]]) + '</p>';
+    }
+    el.innerHTML = h + '<p class="small muted">Eval (White\'s view): ' + evalStr(d.e0) + ' → ' + evalStr(d.e1) + '</p>';
+  }
   function think() {
     var my = ++tok; info = null; Engine.queue.length = 0;
     var p = pos(), st = gameStatus(p);
     if (!engineOn) { drawEng(); return; }
-    if (!playable(p)) { info = { over: st }; drawEng(); return; }
+    if (!playable(p)) { info = { over: st }; drawEng(); coach(); return; }
     var cfg = LVL[level]; busy = true; drawEng();
     Engine.ask(toFEN(p), cfg.d, cfg.ms).then(function (r) {
       if (my !== tok) return;
       var score = p.turn === 0 ? r.score : -r.score, pvSans = [], q = p, m = null, k = 0;
       m = r.best ? moveFromUciSafe(p, uci(r.best)) : null;
       info = { score: score, depth: r.depth, best: m, pv: [] };
-      busy = false; drawEng(); softRender();
+      ecache[toFEN(p)] = { c: score, b: m ? uci(m) : null };
+      busy = false; drawEng(); softRender(); coach();
       function ext() {
         if (my !== tok || !m || k >= 5) { return; }
         try { var san = sanOf(q, m); pvSans.push(san); q = makeMove(q, m); } catch (e) { return; }
@@ -1898,7 +1957,7 @@ function viewBoard(parts) {
       var pt = pvText(); if (pt) h += '<div class="pvline small muted">' + esc(pt) + '</div>';
     }
     el.innerHTML = h;
-    $('#eon').onchange = function (e) { engineOn = e.target.checked; think(); render(); };
+    $('#eon').onchange = function (e) { engineOn = e.target.checked; coach(true); think(); render(); };
     $('#elv').onchange = function (e) { level = e.target.value; think(); };
   }
 
@@ -2007,8 +2066,8 @@ function viewBoard(parts) {
       };
     });
   }
-  function refresh() { editing = false; panel(); layerChips(); render(); think(); var c = $('#moves .cur'); if (c) c.scrollIntoView({ block: 'nearest' }); }
-  function go(i) { cur = Math.max(0, Math.min(G.moves.length, i)); editing = false; panel(); render(); think(); var c = $('#moves .cur'); if (c) c.scrollIntoView({ block: 'nearest' }); }
+  function refresh() { editing = false; panel(); layerChips(); render(); coach(true); think(); var c = $('#moves .cur'); if (c) c.scrollIntoView({ block: 'nearest' }); }
+  function go(i) { cur = Math.max(0, Math.min(G.moves.length, i)); editing = false; panel(); render(); coach(true); think(); var c = $('#moves .cur'); if (c) c.scrollIntoView({ block: 'nearest' }); }
 
   /* ----- editor ----- */
   function editView() {
@@ -2020,7 +2079,7 @@ function viewBoard(parts) {
   function startEdit() {
     var p = pos(); editing = true; tok++; Engine.queue.length = 0;
     var cs = p.castle; E = { b: p.b.slice(), turn: p.turn, cast: { K: !!(cs & 1), Q: !!(cs & 2), k: !!(cs & 4), q: !!(cs & 8) } }; pick = 0;
-    editorPanel($('#panel')); editView(); $('#eng').innerHTML = '<span class="muted small">Editing position</span>';
+    editorPanel($('#panel')); editView(); coach(true); $('#eng').innerHTML = '<span class="muted small">Editing position</span>';
   }
   function editorPanel(el) {
     function pal(color) { return [6, 5, 4, 3, 2, 1].map(function (t) { var q = t | (color << 3); return '<button class="pal' + (pick === q ? ' on' : '') + '" data-p="' + q + '">' + pieceHtml(t, color) + '</button>'; }).join(''); }
