@@ -4,19 +4,20 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="description" content="RookLab: a free, offline-capable chess coach. Review games, train on your own mistakes, play bots and explore openings.">
-<meta name="theme-color" content="#0E7C86">
+<meta name="theme-color" content="#1C1712">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <title>RookLab | Free chess lab: game review, training and play</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230E7C86'/%3E%3Ctext x='32' y='47' font-size='42' text-anchor='middle' fill='white'%3E%E2%99%9C%3C/text%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%232A211A'/%3E%3Ctext x='32' y='47' font-size='42' text-anchor='middle' fill='%23F2E6D6'%3E%E2%99%9C%3C/text%3E%3C/svg%3E">
 <style>
 :root{
-  --bg:#EDF3F2;--card:#FFFFFF;--ink:#13262B;--mute:#587076;--line:#D3E1DF;--accent:#0E7C86;--accent-ink:#fff;--amber:#F2A93B;
-  --lt:#E4EEEC;--dk:#5E8F95;--sel:rgba(14,124,134,.5);--last:rgba(232,163,23,.5);
+  --bg:#1C1712;--card:#251F19;--ink:#F3EADF;--mute:#B5A592;--line:#3A3129;--accent:#F2E6D6;--accent-ink:#1C1712;--amber:#E0A458;--link:#E6C49A;color-scheme:dark;
+  --lt:#E4EEEC;--dk:#5E8F95;--sel:rgba(214,160,80,.55);--last:rgba(232,180,80,.45);
   --best:#2f9e6b;--excellent:#52a56e;--good:#8aa05a;--book:#7a6a55;--inaccuracy:#d6a21e;--mistake:#e07b2a;--blunder:#cc3b3b;
-  --shadow:0 1px 2px rgba(20,40,70,.08),0 6px 18px rgba(20,40,70,.07);
+  --shadow:none;
 }
-@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0E1A1D;--card:#15262A;--ink:#E4F0EF;--mute:#9DB5B8;--line:#26403F;--accent:#4FC3CC;--accent-ink:#06191B;--amber:#F2A93B;--shadow:none;color-scheme:dark;}}
-:root[data-theme=dark]{--bg:#0E1A1D;--card:#15262A;--ink:#E4F0EF;--mute:#9DB5B8;--line:#26403F;--accent:#4FC3CC;--accent-ink:#06191B;--amber:#F2A93B;--shadow:none;color-scheme:dark;}
-:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]:not([data-kids]){--bg:#1C1712;--card:#251F19;--ink:#F3EADF;--mute:#B5A592;--line:#3A3129;--accent:#F2E6D6;--accent-ink:#1C1712;--amber:#E0A458;--link:#E6C49A;--shadow:none;color-scheme:dark;}
+:root[data-theme=light]:not([data-kids]){--bg:#F6F1EA;--card:#FFFDF9;--ink:#2A211A;--mute:#7A6A5B;--line:#E6DBCD;--accent:#2E241C;--accent-ink:#FBF6EE;--amber:#C98A3C;--link:#8A5A2B;--shadow:0 1px 2px rgba(60,40,20,.06),0 6px 18px rgba(60,40,20,.06);color-scheme:light;}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;background-color:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
@@ -354,6 +355,59 @@ html[data-kids] .btn,html[data-kids] button.b{border-radius:999px;font-weight:80
 html[data-kids] .sq.hint{box-shadow:inset 0 0 0 5px #FF9F1C;animation:khint 1s ease-in-out infinite}
 @keyframes khint{50%{box-shadow:inset 0 0 0 9px #FF9F1C}}
 
+
+/* ===== Warm theme (site-wide look) ===== */
+body,button,.btn,select,input,textarea,h1,h2,h3,.brand,.acc,.at,.authhead h2,.hero h1{font-family:Outfit,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+h1{font-weight:700;letter-spacing:-.6px}.hero h1{font-weight:700;letter-spacing:-1px}.at{font-weight:700}
+h2{font-weight:600}h3{font-weight:600}
+a{color:var(--link)}
+html:not([data-kids]) body{background-image:none}
+header.top{background:var(--bg);border-bottom:1px solid var(--line);padding:10px 20px}
+.brand{color:var(--ink)}.brand span{color:var(--ink)}
+.brand .logo,.logo2{background:var(--accent)}
+.brand .logo svg,.logo2 svg{fill:var(--accent-ink)}
+nav a{border-radius:10px;color:var(--mute)}nav a:hover{background:var(--card);color:var(--ink)}
+nav a.on{background:var(--card);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line)}
+.card,.faq,.tile,.item,.imb,.engstrip,.navmain{border-color:var(--line)}
+.card{border-radius:20px;box-shadow:var(--shadow)}
+button.b,.btn{border-radius:12px;font-weight:600;padding:9px 18px}
+button.b.sm,.btn.sm{padding:6px 12px;border-radius:10px}
+button.b.alt,.btn.alt{background:transparent;border:1px solid var(--line);color:var(--ink)}
+button.b.alt:hover,.btn.alt:hover{background:var(--line)}
+.tag{background:var(--line);color:var(--ink);font-weight:500}
+.sq.hint::before{background:rgba(214,160,80,.5)}
+.modal{background:rgba(15,10,6,.6)}
+.gbtn{color:#222}
+.coach,.rchip,.accc,.fi{background:var(--bg)}
+.toast{background:var(--accent);color:var(--accent-ink)}
+.hero p{color:var(--mute)}
+.hero::after{color:var(--ink);opacity:.05}
+.hboard,.hchip{box-shadow:0 18px 40px rgba(0,0,0,.28)}
+.kidsbtn{border:1px solid var(--line);color:var(--ink);background:transparent;font:600 13px Outfit,system-ui}
+.kidsbtn:hover{background:var(--card);color:var(--ink)}
+header.top .right a.signin{background:var(--accent);color:var(--accent-ink)}
+input[type=text],input[type=password],input[type=email],select,textarea{border-radius:12px;background:var(--card);border-color:var(--line)}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--amber);outline-offset:1px}
+/* ===== Account page ===== */
+.acctwrap{display:grid;grid-template-columns:220px minmax(0,1fr);gap:28px;align-items:start;max-width:1000px}
+.acctnav{position:sticky;top:76px;display:flex;flex-direction:column;gap:4px}
+.acctnav a{padding:9px 12px;border-radius:10px;text-decoration:none;color:var(--ink);font-size:15px;border:1px solid transparent}
+.acctnav a:hover{background:var(--line)}
+.acctnav a.on{background:var(--card);color:var(--ink);border-color:var(--line);font-weight:600}
+.achead{display:flex;align-items:center;gap:10px;margin:22px 0 10px;scroll-margin-top:80px}
+.achead:first-of-type{margin-top:4px}
+.asec{padding:0;overflow:hidden}
+.acrow{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:16px 20px;border-top:1px solid var(--line);flex-wrap:wrap}
+.acrow:first-child{border-top:0}
+.acrow[hidden]{display:none}
+.acrow.col{flex-direction:column;align-items:flex-start;gap:8px}
+.acavatar{width:64px;height:64px;border-radius:50%;background:var(--accent);color:var(--accent-ink);display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:700;flex:none}
+.aicon{width:38px;height:38px;border-radius:10px;border:1px solid var(--line);display:inline-flex;align-items:center;justify-content:center;font-size:20px;flex:none}
+.aicon.sm{width:32px;height:32px;border-radius:50%;font-size:15px}
+.achip{display:inline-block;font-size:13px;padding:3px 10px;border-radius:99px;border:1px solid var(--line);color:var(--mute)}
+.achip b{color:var(--ink)}
+.aplus{font-size:18px;line-height:1;padding:4px 12px}
+@media (max-width:760px){.acctwrap{grid-template-columns:1fr;gap:12px}.acctnav{position:static;flex-direction:row;overflow-x:auto;white-space:nowrap}}
 </style>
 </head>
 <body>
@@ -825,6 +879,7 @@ var ROOKLAB_CONFIG = {
   supabaseAnonKey: 'sb_publishable_Y9OGR-2hmrbK_3ZH4sefrQ_P27lTqDD',  // the public "anon" key (safe to publish)
   paymentLink: 'https://buy.stripe.com/test_7sY7sNakK6Cl39s1MR4ow01',      // Stripe Payment Link, e.g. https://buy.stripe.com/xxxx
   portalLink: 'https://billing.stripe.com/p/login/test_cNifZj3WmgcVh0iajn4ow00',       // Stripe Customer Portal link (for cancelling / card updates)
+  freeUntil: '2027-01-04',  // launch offer: every feature is free for everyone until the end of this day (YYYY-MM-DD). Set '' to turn the offer off and bring back Pro
   freeReviews: 5,  // game reviews a free signed-in user gets before the Pro upgrade prompt appears
   requireLogin: true,  // true = visitors must sign in or create an account before using the site (needs Supabase above)
   stockfish: 'stockfish-19-lite-single.js'  // file name of Stockfish placed next to this page; set '' to always use the built-in engine
@@ -1329,7 +1384,7 @@ function pgnOf(pg, b) {
 /* ===== Piece art (original vector set) and board/piece themes ===== */
 var PIECE_NAMES = { 1: 'P', 2: 'N', 3: 'B', 4: 'R', 5: 'Q', 6: 'K' };
 var BOARDS = {
-  lab:    { n: 'Lab',    lt: '#E4EEEC', dk: '#5E8F95', fr: '#2D4A4F' },
+  lab:    { n: 'Lab',    lt: '#EFE4D2', dk: '#B08B68', fr: '#3A2D22' },
   moss:   { n: 'Moss',   lt: '#EAEBCF', dk: '#7A9457', fr: '#4A5E35' },
   sand:   { n: 'Sand',   lt: '#F1DDBA', dk: '#B98B62', fr: '#6B5240' },
   slate:  { n: 'Slate',  lt: '#DDE2EA', dk: '#7E8CA6', fr: '#4A5568' },
@@ -1363,10 +1418,10 @@ var Look = {
     document.body.dataset.pieces = this.pieces;
     if (mode === 'auto') r.removeAttribute('data-theme'); else r.setAttribute('data-theme', mode);
     var kb = document.getElementById('kidsbtn'); if (kb) kb.textContent = this.kids ? 'Advanced mode' : 'Beginner mode';
-    var tb = document.getElementById('themebtn'); if (tb) { var dark = this.mode === 'dark' || (this.mode === 'auto' && window.matchMedia && matchMedia('(prefers-color-scheme:dark)').matches); tb.textContent = dark ? '\u2600' : '\u263E'; tb.title = dark ? 'Switch to light mode' : 'Switch to dark mode'; }
+    var tb = document.getElementById('themebtn'); if (tb) { var dark = this.mode === 'dark' || this.mode === 'auto'; tb.textContent = dark ? '\u2600' : '\u263E'; tb.title = dark ? 'Switch to light mode' : 'Switch to dark mode'; }
     if (!document.getElementById('sprite')) { var d = document.createElement('div'); d.id = 'sprite'; d.innerHTML = PIECE_SPRITE; document.body.insertBefore(d, document.body.firstChild); }
   },
-  toggle: function () { var dark = this.mode === 'dark' || (this.mode === 'auto' && window.matchMedia && matchMedia('(prefers-color-scheme:dark)').matches); this.set('mode', dark ? 'light' : 'dark'); },
+  toggle: function () { var dark = this.mode === 'dark' || this.mode === 'auto'; this.set('mode', dark ? 'light' : 'dark'); },
   set: function (k, v) { (store.prefs = store.prefs || {})[k] = v; this[k] = v; save(); this.apply(); }
 };
 function lookPanel() {
@@ -1376,7 +1431,7 @@ function lookPanel() {
     var h = pieceHtml(6, 0) + pieceHtml(5, 1) + pieceHtml(2, 0) + pieceHtml(4, 1) + pieceHtml(3, 0) + pieceHtml(1, 1);
     Look.pieces = save_; return h;
   }
-  return '<h2 style="margin-top:20px">Appearance</h2><h3>Theme</h3><div class="seg">' + [['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']].map(function (m) { return '<button data-mode="' + m[0] + '" class="' + (cur.mode === m[0] ? 'on' : '') + '">' + m[1] + '</button>'; }).join('') + '</div><h3>Board colours</h3><div class="swatches">' + Object.keys(BOARDS).map(function (k) {
+  return '<h2 style="margin-top:20px">Appearance</h2><h3>Theme</h3><div class="seg">' + [['auto', 'Default'], ['light', 'Light'], ['dark', 'Dark']].map(function (m) { return '<button data-mode="' + m[0] + '" class="' + (cur.mode === m[0] ? 'on' : '') + '">' + m[1] + '</button>'; }).join('') + '</div><h3>Board colours</h3><div class="swatches">' + Object.keys(BOARDS).map(function (k) {
     var b = BOARDS[k];
     return '<button class="sw2' + (cur.board === k ? ' on' : '') + '" data-board="' + k + '" title="' + b.n + '"><span style="background:linear-gradient(135deg,' + b.lt + ' 50%,' + b.dk + ' 50%)"></span>' + b.n + '</button>';
   }).join('') + '</div><h3>Pieces</h3><div class="pcsets">' + Object.keys(PIECESETS).map(function (k) {
@@ -2132,7 +2187,7 @@ function viewHome() {
   function feat(href, t, d, ic) { return '<a class="card feat" href="' + href + '">' + iconHtml(ic) + '<h2>' + t + '</h2><span class="muted">' + d + '</span></a>'; }
   var h = '<section class="hero heroflex"><div class="herotxt"><h1>Turn every game into a lesson.</h1><p>Free engine review, plain-English coaching, and training built from your own mistakes.</p>' +
     '<div class="row"><a class="btn" href="#/analyze">Review a game</a><a class="btn alt" href="#/play">Play a bot</a></div></div>' +
-    heroArt(HERO_FEN, [['Best move', '\u2605 Nxe5', '#3a9d6a'], ['Accuracy', '94%', '#0E7C86'], ['Eval', '+1.4', '#3b82d6']]) + '</section>';
+    heroArt(HERO_FEN, [['Best move', '\u2605 Nxe5', '#3a9d6a'], ['Accuracy', '94%', '#C99A5B'], ['Eval', '+1.4', '#3b82d6']]) + '</section>';
   if (!linked) {
     h += '<div class="card prompt"><h2>Bring your games into the lab</h2><p class="muted">Link your Chess.com or Lichess username and RookLab pulls in your recent games. Only your public username is used, never a password.</p>' +
       connectForm('o') + '<div class="row"><a class="btn alt sm" href="#/play">I\'m new here</a><a class="btn alt sm" href="#/analyze">Paste a PGN instead</a></div></div>';
@@ -2314,7 +2369,9 @@ var Acct = {
 };
 
 /* Free plan limit: signed-in users on Free get ACCOUNT.freeReviews game reviews, then see the Pro prompt */
-Acct.limited = function () { return this.enabled() && !!(this.sess && this.sess.user) && this.plan !== 'pro'; };
+Acct.promo = function () { var d = ACCOUNT.freeUntil; if (!d) return false; var t = new Date(d + 'T23:59:59'); return !isNaN(t) && Date.now() <= t.getTime(); };
+Acct.promoEnd = function () { return new Date(ACCOUNT.freeUntil + 'T12:00:00').toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' }); };
+Acct.limited = function () { return this.enabled() && !!(this.sess && this.sess.user) && this.plan !== 'pro' && !this.promo(); };
 Acct.used = function () { return store.games.filter(function (g) { return g.analysis; }).length; };
 Acct.cap = function () { return ACCOUNT.freeReviews > 0 ? ACCOUNT.freeReviews : 5; };
 Acct.atLimit = function () { return this.limited() && this.used() >= this.cap(); };
@@ -2341,19 +2398,44 @@ function viewAccount(parts) {
       authForm($('#accform'), { mode: 'in', onDone: function () { draw(); } });
       return;
     }
-    var pro = Acct.plan === 'pro';
-    v.innerHTML = '<section class="page"><h1>Account</h1><div class="card" style="max-width:560px"><div class="row between"><div><b>' + esc(Acct.sess.user.email) + '</b><div class="small muted">Signed in</div></div>' +
-      '<span class="tag">' + (pro ? 'Pro' : 'Free') + '</span></div>' +
-      (thanks && !pro ? '<p class="small muted">Thanks! Confirming your payment…</p>' : '') +
-      (pro ? '<div class="card upgrade" style="margin:12px 0"><h2>' + (thanks ? 'You\'re Pro. Thank you!' : 'RookLab Pro is active') + '</h2><p class="muted">Every puzzle, every game review move and the full Coach are unlocked.</p><div class="ctrls"><a class="btn" href="#/home">Return to RookLab</a><a class="btn alt" href="#/middlegame">Middlegame puzzles</a><a class="btn alt" href="#/endgame">Endgame puzzles</a></div></div>' : '') +
-      '<h3>Plan</h3>' + (pro ? '<p class="small muted">Pro features are unlocked' + (Acct.lastSync ? ' · synced ' + new Date(Acct.lastSync).toLocaleString() : '') + (Acct.syncing ? ' · syncing…' : '') + (Acct.err ? ' · last error: ' + esc(Acct.err) : '') + '</p>' +
-        '<div class="ctrls">' + (ACCOUNT.portalLink ? '<a class="btn alt sm" href="' + esc(ACCOUNT.portalLink) + '" target="_blank" rel="noopener">Manage subscription</a>' : '') + '</div>' :
-        '<p class="small muted">Free plan: the first 5 moves of every game review.</p>' +
-        (Acct.limited() || thanks ? '<div class="ctrls">' + (ACCOUNT.paymentLink ? '<a class="btn" href="' + esc(payUrl()) + '">Upgrade to Pro</a>' : '<span class="small muted">Payments are not set up yet.</span>') +
-        '<button class="b alt" id="aplan">I already paid: refresh</button></div>' : '')) +
-      '</div><div class="card" style="max-width:560px;margin-top:16px"><h3>Session</h3><p class="small muted">Signed in as ' + esc(Acct.sess.user.email) + '</p><div class="ctrls"><button class="b alt" id="aout" style="padding:12px 32px;font-size:16px">Sign out</button></div></div></section>';
-    var s = $('#async'); if (s) s.onclick = function () { Acct.sync(true); };
-    var p = $('#aplan'); if (p) p.onclick = function () { Acct.fetchPlan().then(function (pl) { toast(pl === 'pro' ? 'Pro is active' : 'Still on Free. It can take a minute after paying.'); Acct.sync(false).then(draw); draw(); }); };
+    var pro = Acct.plan === 'pro', promo = !pro && Acct.promo(), u = Acct.sess.user, p = Linked.prof();
+    var nm = (u.user_metadata && (u.user_metadata.full_name || u.user_metadata.name)) || u.email.split('@')[0];
+    var learn = store.learn || {}, cap = Acct.cap(), left = Math.max(0, cap - Acct.used());
+    function chip(label, val) { return '<span class="achip">' + label + (val != null ? ' <b>' + val + '</b>' : '') + '</span>'; }
+    function siteRow(site, name, icon) {
+      return '<div class="acrow"><div class="row"><span class="aicon">' + icon + '</span><div><div class="t"><b>' + (p[site] ? esc(p[site]) : 'Connect ' + name) + '</b></div><div class="small muted">' + (p[site] ? name : 'Import your games and track your rating') + '</div></div></div>' +
+        (p[site] ? '<button class="b alt sm" data-aoff="' + site + '">Disconnect</button>' : '<button class="b alt sm aplus" data-aadd="' + site + '" aria-label="Connect ' + name + '">+</button>') + '</div>';
+    }
+    var planBtn = promo ? '' : pro
+      ? (ACCOUNT.portalLink ? '<a class="btn alt sm" href="' + esc(ACCOUNT.portalLink) + '" target="_blank" rel="noopener">Manage subscription</a>' : '')
+      : (ACCOUNT.paymentLink ? '<a class="btn" href="' + esc(payUrl()) + '">Upgrade</a>' : '<span class="small muted">Payments are not set up yet.</span>');
+    var chips = (pro || promo)
+      ? chip('Game reviews', 'Unlimited') + chip('Middlegame puzzles', 'All') + chip('Endgame puzzles', 'All') + chip('Coach', 'Full')
+      : chip('Game reviews', left + '/' + cap) + chip('Middlegame puzzle', (learn.mid2 != null ? 0 : 1) + '/1') + chip('Endgame puzzle', (learn.end != null ? 0 : 1) + '/1');
+    v.innerHTML = '<section class="page"><h1 style="margin-bottom:2px">Account</h1><p class="muted" style="margin-top:0">Your RookLab account, your plan, and the chess sites your games come from.</p>' +
+      '<div class="acctwrap"><nav class="acctnav">' +
+        '<a href="#" data-ago="asec1" class="on">&#128100;&ensp;Account</a><a href="#" data-ago="asec2">&#128279;&ensp;Connected accounts</a>' +
+        '<a href="#/settings">&#127912;&ensp;Appearance</a><a href="#/settings">&#128190;&ensp;Your data</a><a href="#/coach">&#10024;&ensp;Coach</a><a href="#/middlegame">&#9823;&ensp;Middlegame</a><a href="#/endgame">&#9818;&ensp;Endgame</a>' +
+        '<a href="#" data-ago="asec3">&#8617;&ensp;Sign out</a></nav><div class="acctmain">' +
+      (thanks && !pro ? '<div class="card upgrade" style="margin-bottom:16px"><p class="muted" style="margin:0">Thanks! Confirming your payment…</p></div>' : '') +
+      (thanks && pro ? '<div class="card upgrade" style="margin-bottom:16px"><h2>You\'re Pro. Thank you!</h2><p class="muted">Every puzzle, every game review move and the full Coach are unlocked.</p><div class="ctrls"><a class="btn" href="#/home">Return to RookLab</a><a class="btn alt" href="#/middlegame">Middlegame puzzles</a><a class="btn alt" href="#/endgame">Endgame puzzles</a></div></div>' : '') +
+      '<h3 class="achead" id="asec1"><span class="aicon sm">&#128100;</span>Account</h3><div class="card asec">' +
+        '<div class="acrow"><div class="row"><div class="acavatar">' + esc(nm.charAt(0).toUpperCase()) + '</div><div><div style="font-size:19px"><b>' + esc(nm) + '</b></div><div class="muted">' + esc(u.email) + '</div><div class="small muted">Signed in to RookLab</div></div></div><span class="tag">' + (pro ? 'Pro' : promo ? 'Free · all features' : 'Free') + '</span></div>' +
+        '<div class="acrow"><div><b>' + (pro ? 'RookLab Pro' : promo ? 'Launch offer: everything is free' : 'Free plan') + '</b><div class="small muted">' + (promo ? 'Every feature is unlocked for everyone until ' + esc(Acct.promoEnd()) + '. No card needed.' : pro ? 'Everything in RookLab is unlocked' + (Acct.lastSync ? ' · synced ' + new Date(Acct.lastSync).toLocaleString() : '') : 'Upgrade for unlimited game reviews, every puzzle and the full Coach') + '</div></div>' + planBtn + '</div>' +
+        '<div class="acrow col"><div><b>&#10024; Plan usage</b></div><div class="row" style="gap:6px">' + chips + '</div>' +
+          ((pro || promo) ? '' : '<div class="small muted">Free allowances left on this account.' + (Acct.limited() || thanks ? ' Paid already? <a href="#" id="aplan">Refresh my plan</a>' : '') + '</div>') + '</div>' +
+      '</div>' +
+      '<h3 class="achead" id="asec2"><span class="aicon sm">&#128279;</span><span>Connected accounts<div class="small muted" style="font-weight:400">Where your games come from.</div></span></h3><div class="card asec">' +
+        siteRow('lichess', 'Lichess', '&#9822;') + siteRow('chesscom', 'Chess.com', '&#9823;') +
+        '<div class="acrow col" id="aconn" hidden>' + connectForm('a') + '</div>' +
+      '</div>' +
+      '<h3 class="achead" id="asec3"><span class="aicon sm">&#8617;</span>Session</h3><div class="card asec"><div class="acrow"><div><b>Sign out</b><div class="small muted">Signed in as ' + esc(u.email) + '</div></div><button class="b alt" id="aout" style="padding:12px 32px;font-size:16px">Sign out</button></div></div>' +
+      '</div></div></section>';
+    var pb = $('#aplan'); if (pb) pb.onclick = function (e) { e.preventDefault(); Acct.fetchPlan().then(function (pl) { toast(pl === 'pro' ? 'Pro is active' : 'Still on Free. It can take a minute after paying.'); Acct.sync(false).then(draw); draw(); }); };
+    $$('[data-ago]').forEach(function (a) { a.onclick = function (e) { e.preventDefault(); $$('.acctnav a').forEach(function (x) { x.classList.remove('on'); }); a.classList.add('on'); var t = document.getElementById(a.dataset.ago); if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' }); }; });
+    $$('[data-aoff]').forEach(function (b) { b.onclick = function () { Linked.disconnect(b.dataset.aoff); draw(); }; });
+    $$('[data-aadd]').forEach(function (b) { b.onclick = function () { var c = $('#aconn'); c.hidden = false; $('#asite').value = b.dataset.aadd; $('#auser').focus(); }; });
+    wireConnect('a', draw);
     $('#aout').onclick = function () { Acct.signOut(); draw(); };
   }
   Acct.onChange = draw; draw();
