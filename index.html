@@ -2183,7 +2183,7 @@ var Acct = {
     if (location.hash.indexOf('access_token=') < 0) return Promise.resolve(false);
     var q = new URLSearchParams(location.hash.slice(1));
     this.sess = { access_token: q.get('access_token'), refresh_token: q.get('refresh_token'), expires_at: Math.floor(Date.now() / 1000) + (+q.get('expires_in') || 3600), user: null };
-    history.replaceState(null, '', location.pathname + location.search + '#/account');
+    history.replaceState(null, '', location.pathname + location.search + '#/home');
     return fetch(ACCOUNT.supabaseUrl + '/auth/v1/user', { headers: this.hdr() })
       .then(function (r) { if (!r.ok) throw new Error('auth ' + r.status); return r.json(); })
       .then(function (u) { self.sess.user = { id: u.id, email: u.email }; self.saveSess(); return true; })
@@ -2420,7 +2420,7 @@ function openAuth(mode) {
 }
 function viewGate() {
   $('#view').innerHTML = '<section class="page gate"><div class="card gatecard"><div id="gatebody"></div></div></section>';
-  authForm($('#gatebody'), { mode: 'up', onDone: function () { route(); } });
+  authForm($('#gatebody'), { mode: 'up', onDone: function () { if (location.hash !== '#/home') location.hash = '#/home'; else route(); } });
 }
 
 /* ===== Tempo app, part 2: views and router ===== */
