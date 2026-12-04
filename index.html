@@ -2325,7 +2325,7 @@ Acct.payUrl = function () {
 function upgradeCardHtml(heading, text) {
   return '<div class="card upgrade" style="margin:12px 0"><h2>' + (heading || 'You\'ve used your ' + Acct.cap() + ' free game reviews') + '</h2><p class="muted">' + (text || 'Go Pro for unlimited game reviews, plus your games and training progress synced across devices.') + '</p><div class="ctrls">' +
     (ACCOUNT.paymentLink ? '<a class="btn" href="' + esc(Acct.payUrl()) + '">Upgrade to Pro</a>' : '<span class="small muted">Payments are not set up yet.</span>') +
-    '<a class="btn alt" href="#/account">I already paid</a></div></div>';
+    '</div></div>';
 }
 
 function viewAccount(parts) {
@@ -2347,8 +2347,8 @@ function viewAccount(parts) {
       (thanks && !pro ? '<p class="small muted">Thanks! Confirming your payment…</p>' : '') +
       '<h3>Plan</h3>' + (pro ? '<p class="small muted">RookLab Pro is active: unlimited game reviews' + (Acct.lastSync ? ' · synced ' + new Date(Acct.lastSync).toLocaleString() : '') + (Acct.syncing ? ' · syncing…' : '') + (Acct.err ? ' · last error: ' + esc(Acct.err) : '') + '</p>' +
         '<div class="ctrls"><button class="b alt" id="async">Sync now</button>' + (ACCOUNT.portalLink ? '<a class="btn alt" href="' + esc(ACCOUNT.portalLink) + '" target="_blank" rel="noopener">Manage subscription</a>' : '') + '</div>' :
-        '<p class="small muted">Free plan: ' + Math.min(Acct.used(), Acct.cap()) + ' of ' + Acct.cap() + ' game reviews used.</p>' +
-        (Acct.atLimit() || thanks ? '<div class="ctrls">' + (ACCOUNT.paymentLink ? '<a class="btn" href="' + esc(payUrl()) + '">Upgrade to Pro</a>' : '<span class="small muted">Payments are not set up yet.</span>') +
+        '<p class="small muted">Free plan: the first 5 moves of every game review.</p>' +
+        (Acct.limited() || thanks ? '<div class="ctrls">' + (ACCOUNT.paymentLink ? '<a class="btn" href="' + esc(payUrl()) + '">Upgrade to Pro</a>' : '<span class="small muted">Payments are not set up yet.</span>') +
         '<button class="b alt" id="aplan">I already paid: refresh</button></div>' : '')) +
       '<h3>Password</h3><div class="row"><input type="password" id="npw" placeholder="New password (8+ characters)" autocomplete="new-password"><button class="b alt sm" id="setpw">Change password</button></div><p class="small muted" id="pwmsg"></p>' +
       '<div class="ctrls"><button class="b alt sm" id="aout">Sign out</button></div></div></section>';
@@ -2415,11 +2415,9 @@ function authForm(el, opts) {
       (Acct.enabled() ? (
         (web ? '<a class="btn gbtn" href="' + Acct.oauthUrl('google') + '"><span class="g">G</span> Continue with Google</a><div class="or"><span>or use email</span></div>' : '<p class="small muted">Google sign-in works on the live site only.</p>') +
         '<label class="f">Email</label><input type="text" id="aem" placeholder="you@example.com" autocomplete="email" autocapitalize="off" style="width:100%">' +
-        '<label class="f">Password</label><input type="password" id="apw" placeholder="' + (up ? 'At least 8 characters' : 'Your password') + '" autocomplete="' + (up ? 'new-password' : 'current-password') + '" style="width:100%">' +
-        '<div class="ctrls"><button class="b" id="agoBtn" style="width:100%">' + (up ? 'Create account' : 'Sign in') + '</button></div>' +
+        '<div class="ctrls"><button class="b" id="agoBtn" style="width:100%">Email me a sign-in link</button></div>' +
         '<p class="small" id="amsg2" style="min-height:20px"></p>' +
-        '<p class="small muted center">' + (up ? 'Already have an account? <a href="#" id="aswitch">Sign in</a>' : 'New here? <a href="#" id="aswitch">Create an account</a>') + '</p>' +
-        '<p class="small muted center"><a href="#" id="aforgot">Forgot password?</a> · <a href="#" id="amagic">Email me a sign-in link</a></p>'
+        '<p class="small muted center">No password needed. We email you a link that signs you in, and creates your account the first time.</p>'
       ) : '<p class="muted">Accounts are not switched on for this site yet. Everything else works without one, and your data stays in this browser.</p>') +
       (opts.skip ? '<p class="center"><a href="#" id="askip" class="small">Continue without an account</a></p>' : '');
     wire();
@@ -2430,22 +2428,9 @@ function authForm(el, opts) {
     function say(t, bad) { msg.textContent = t; msg.style.color = bad ? 'var(--blunder)' : 'var(--ink)'; }
     function email() { var v = $('#aem', el).value.trim(); if (!/^\S+@\S+\.\S+$/.test(v)) { say('Enter a valid email address.', 1); return null; } return v; }
     function done() { if (opts.onDone) opts.onDone(); }
-    $('#aswitch', el).onclick = function (e) { e.preventDefault(); mode = mode === 'up' ? 'in' : 'up'; draw(); };
-    $('#agoBtn', el).onclick = function () {
-      var em = email(); if (!em) return; var pw = $('#apw', el).value;
-      if (mode === 'up' && pw.length < 8) { say('Use a password of at least 8 characters.', 1); return; }
-      if (!pw) { say('Enter your password.', 1); return; }
-      var btn = this; btn.disabled = true; say(mode === 'up' ? 'Creating your account…' : 'Signing in…');
-      (mode === 'up' ? Acct.signUp(em, pw) : Acct.signInPw(em, pw).then(function () { return 'in'; })).then(function (r) {
-        btn.disabled = false;
-        if (r === 'confirm') say('Almost there. We sent a confirmation link to ' + em + '. Open it on this device, then sign in.');
-        else { toast('Signed in'); done(); }
-      }).catch(function (e) { btn.disabled = false; say(/invalid login/i.test(e.message) ? 'That email and password do not match. If you signed up with Google or a link, use that instead.' : e.message, 1); });
-    };
-    $('#aforgot', el).onclick = function (e) { e.preventDefault(); var em = email(); if (!em) return; say('Sending…'); Acct.recover(em).then(function () { say('If that email has an account, a reset link is on its way. Open it on this device.'); }).catch(function (x) { say(x.message, 1); }); };
-    $('#amagic', el).onclick = function (e) { e.preventDefault(); var em = email(); if (!em) return; say('Sending…'); Acct.sendLink(em).then(function () { say('Check your inbox for the sign-in link, then open it on this device.'); }).catch(function (x) { say(x.message, 1); }); };
+    $('#agoBtn', el).onclick = function () { var em = email(); if (!em) return; var btn = this; btn.disabled = true; say('Sending\u2026'); Acct.sendLink(em).then(function () { btn.disabled = false; say('Check your inbox for the sign-in link, then open it on this device.'); }).catch(function (x) { btn.disabled = false; say(x.message, 1); }); };
+    $('#aem', el).onkeydown = function (e) { if (e.key === 'Enter') $('#agoBtn', el).click(); };
     var sk = $('#askip', el); if (sk) sk.onclick = function (e) { e.preventDefault(); opts.onSkip && opts.onSkip(); };
-    $('#apw', el).onkeydown = function (e) { if (e.key === 'Enter') $('#agoBtn', el).click(); };
   }
   draw();
 }
@@ -2634,7 +2619,6 @@ var LVL = { fast: { d: 4, ms: 150, n: 'Fast' }, std: { d: 6, ms: 450, n: 'Standa
 function analyzeGame(id, auto) {
   var g = store.games.filter(function (x) { return x.id === id; })[0];
   if (!g) { location.hash = '#/analyze'; return; }
-  if (!g.analysis && Acct.atLimit()) { $('#view').innerHTML = '<section class="page"><div class="row between"><h1 style="margin:0">Game report</h1><a href="#/analyze">\u2190 All games</a></div>' + upgradeCardHtml() + '</section>'; return; }
   var built = buildGame(parsePGN(g.pgn)[0]), N = built.moves.length;
   var cur = 0, evals = g.analysis ? g.analysis.evals : null, dv = evals ? derive(built, evals, g.me) : null, showBest = true, runTok = 0, running = false;
   $('#view').innerHTML =
@@ -2649,6 +2633,11 @@ function analyzeGame(id, auto) {
     '<div class="tabs"><button class="on" data-tab="rep">Report</button><button data-tab="mov">Moves</button><button data-tab="str">Strategy</button></div>' +
     '<div id="pane-rep"><div id="sum"></div></div><div id="pane-mov" hidden><div id="moves" class="moves"></div></div><div id="pane-str" hidden><div id="strat"></div></div></aside></div></section>';
   var board = new Board($('#b'), { interactive: false, flip: g.me === 1 });
+  var FREEPLY = 10;
+  function gated() { return Acct.limited() && cur > FREEPLY; }
+  function lockedAll() { return Acct.limited(); }
+  function dvs() { return (dv && Acct.limited()) ? dv.map(function (d, i) { return i > FREEPLY ? null : d; }) : dv; }
+  function proCard(h, t) { return upgradeCardHtml(h || 'Free reviews cover the first 5 moves', t || 'Go Pro for ratings and explanations on every move of every game, plus the full report.'); }
   function opening() {
     var nm = null;
     for (var i = 1; i < built.positions.length && i <= 30; i++) { var e = bookEntry(posKey(built.positions[i])); if (!e) break; if (e.named) nm = e.named; }
@@ -2665,6 +2654,7 @@ function analyzeGame(id, auto) {
   function sumHtml() {
     var nm = opening(), h = nm ? '<p class="small"><span class="tag">' + nm.eco + '</span><b>' + esc(nm.name) + '</b></p>' : (g.opening ? '<p class="small"><b>' + esc(g.opening) + '</b></p>' : '');
     if (!dv) return h + '<p class="muted">Run the review to see accuracy, move ratings and key moments.</p>';
+    if (lockedAll()) return h + proCard('The full report is for Pro members', 'Free reviews let you step through the first 5 moves of each game. Go Pro for accuracy, move ratings and key moments.');
     var s = dv.summary, rt = [g.wr, g.br];
     function best(c) { return s[c].acc != null && s[1 - c].acc != null && s[c].acc > s[1 - c].acc; }
     h += '<div class="accs">' + [0, 1].map(function (c) {
@@ -2684,12 +2674,13 @@ function analyzeGame(id, auto) {
     if (!evals) return '';
     var n = evals.length - 1 || 1, pts = evals.map(function (e, i) { return [i / n * 400, 80 - wp(e.c) / 100 * 80]; });
     var h = '<line x1="0" y1="40" x2="400" y2="40" stroke="#777" stroke-width=".5"/><polygon fill="#f5f1ea" points="0,80 ' + pts.map(function (p) { return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(' ') + ' 400,80"/>';
-    if (dv) dv.forEach(function (d) { if (d && (d.cls === 'mistake' || d.cls === 'blunder' || d.cls === 'inaccuracy')) h += '<circle cx="' + pts[d.i][0].toFixed(1) + '" cy="' + pts[d.i][1].toFixed(1) + '" r="2.2" fill="var(--' + d.cls + ')"/>'; });
+    if (dv && !lockedAll()) dv.forEach(function (d) { if (d && (d.cls === 'mistake' || d.cls === 'blunder' || d.cls === 'inaccuracy')) h += '<circle cx="' + pts[d.i][0].toFixed(1) + '" cy="' + pts[d.i][1].toFixed(1) + '" r="2.2" fill="var(--' + d.cls + ')"/>'; });
     h += '<line id="gcur" x1="' + pts[cur][0] + '" y1="0" x2="' + pts[cur][0] + '" y2="80" stroke="#3a9d6a" stroke-width="1.5"/>';
     return h;
   }
   function coachHtml() {
     var i = cur;
+    if (gated()) return proCard('Moves after move 5 are for Pro members');
     if (i === 0) return '<p class="muted">Starting position. Step through the game with the arrows or the move list.</p>' + (dv ? '' : '<p>Run the review to get a rating and explanation for every move.</p>');
     var san = built.sans[i - 1], num = Math.ceil(i / 2) + (i % 2 ? '.' : '...'), d = dv && dv[i], story = '';
     try { story = '<p class="story">' + esc(moveStory(built.positions[i - 1], built.moves[i - 1], [built.moves[i - 2], built.moves[i - 4]])) + '</p>'; } catch (e) { }
@@ -2723,6 +2714,7 @@ function analyzeGame(id, auto) {
   }
   function render() {
     var last = cur ? { f: built.moves[cur - 1].f, t: built.moves[cur - 1].t } : null, arrows = [], d = dv && dv[cur];
+    if (gated()) d = null;
     if (showBest && d && (d.cls === 'inaccuracy' || d.cls === 'mistake' || d.cls === 'blunder') && d.best) {
       var bm = moveFromUciSafe(built.positions[cur - 1], d.best);
       if (bm) arrows.push({ f: bm.f, t: bm.t, color: '#3a9d6a' });
@@ -2730,20 +2722,21 @@ function analyzeGame(id, auto) {
     var LY = layers(), before = cur ? built.positions[cur - 1] : null;
     if (!LY.best) arrows = [];
     arrows = insightArrows(built.positions[cur], before, cur ? built.moves[cur - 1] : null, LY).concat(arrows);
+    if (gated()) arrows = [];
     board.set(built.positions[cur], last, arrows);
     qaButtons();
     setEvalBar($('#ebar'), evals ? evals[cur].c : null, board.flip);
     $('#coach').innerHTML = coachHtml();
     bars(); badge(d); engine();
-    $('#moves').innerHTML = movesHtml(built.sans, cur, dv); chipsRender();
-    try { $('#strat').innerHTML = '<p class="small muted">Strategic imbalances in the current position.</p>' + imbalancesHtml(built.positions[cur]) + strategyPlanHtml(built.positions[cur], g.me != null ? g.me : built.positions[cur].turn); } catch (e) { }
+    $('#moves').innerHTML = movesHtml(built.sans, cur, dvs()); chipsRender();
+    try { $('#strat').innerHTML = gated() ? proCard('Strategy notes after move 5 are for Pro members') : '<p class="small muted">Strategic imbalances in the current position.</p>' + imbalancesHtml(built.positions[cur]) + strategyPlanHtml(built.positions[cur], g.me != null ? g.me : built.positions[cur].turn); } catch (e) { }
     var curBtn = $('#moves .cur'); if (curBtn) curBtn.scrollIntoView({ block: 'nearest' });
     var gc = $('#gcur'); if (gc && evals) { var x = cur / (evals.length - 1 || 1) * 400; gc.setAttribute('x1', x); gc.setAttribute('x2', x); }
   }
   function chipsRender() {
     var h = '';
     built.sans.forEach(function (sn, i) {
-      var d = dv && dv[i + 1];
+      var d = dvs() && dvs()[i + 1];
       if (i % 2 === 0) h += '<span class="cn">' + (i / 2 + 1) + '.</span>';
       h += '<button data-i="' + (i + 1) + '" class="chip2' + (cur === i + 1 ? ' cur' : '') + (d && (d.cls === 'blunder' || d.cls === 'mistake') ? ' bad' : '') + '">' + esc(sn) + '</button>';
     });
@@ -2764,6 +2757,7 @@ function analyzeGame(id, auto) {
     return bm ? { san: sanOf(built.positions[cur], bm), why: describeMove(built.positions[cur], bm) } : null;
   }
   function qaButtons() {
+    if (gated()) { $('#qbtns').innerHTML = ''; $('#qa').hidden = true; return; }
     var qs = [], pos = built.positions[cur], d = dv && dv[cur], i = cur;
     if (i > 0) {
       var san = built.sans[i - 1], mover = built.moves[i - 1].p >> 3, mine = g.me != null && mover === g.me;
@@ -2812,7 +2806,8 @@ function analyzeGame(id, auto) {
     sq.style.zIndex = 6; sq.appendChild(b);
   }
   function engine() {
-    var el = $('#eng'); if (!evals) { el.innerHTML = '<span class="muted small">Run the review to see engine suggestions.</span>'; return; }
+    var el = $('#eng'); if (gated()) { el.innerHTML = '<span class="muted small">Engine suggestions after move 5 are for Pro.</span>'; return; }
+    if (!evals) { el.innerHTML = '<span class="muted small">Run the review to see engine suggestions.</span>'; return; }
     var e = evals[cur], bm = e && e.b ? moveFromUciSafe(built.positions[cur], e.b) : null;
     el.innerHTML = '<span class="small muted">Engine (' + esc(Engine.name) + ')</span> <b>' + evalStr(e.c) + '</b>' + (bm ? ' <span class="small">best here: <b>' + esc(sanOf(built.positions[cur], bm)) + '</b></span>' : '');
   }
@@ -3052,7 +3047,6 @@ function viewCoach() {
     '<p>Coach digs the costly moments out of your own games, turns them into puzzles, and keeps bringing them back until the lesson sticks.</p>' +
     '<div class="row">' + primary + '<a class="btn alt" href="#/play">Play a free bot game</a></div></div>' +
     heroArt('r4rk1/ppp2ppp/2n1bn2/3pp3/3P4/2PBPN2/PP3PPP/R1B1K2R w KQ - 0 1', [['Mistake', '?', '#e07b2a'], ['Best', '\u2605 dxe5', '#3a9d6a']]) + '</div>' +
-    (Acct.atLimit() ? upgradeCardHtml() : '') +
     '<div class="grid3 stats"><div class="card"><div class="small muted">Games reviewed</div><div class="acc">' + reviewed + '</div><div class="small muted">of ' + store.games.length + ' saved</div></div>' +
     '<div class="card"><div class="small muted">Lessons from your games</div><div class="acc">' + mine.length + '</div><div class="small muted">' + due.length + ' due today</div></div>' +
     '<div class="card"><div class="small muted">Unreviewed games</div><div class="acc">' + unrev.length + '</div><div class="small muted">' + (unrev.length ? '<a href="#/analyze/' + unrev[0].id + '/go">Review the newest</a>' : 'all caught up') + '</div></div></div>' +
@@ -3217,8 +3211,8 @@ function viewLearn(cat) {
     });
     return h;
   }
-  $('#view').innerHTML = '<section class="page"><h1>' + title + '</h1><p class="muted" style="max-width:720px">' + intro + '</p><div id="lupg"></div>' +
-    '<div class="split"><div class="boardcol"><div id="b"></div></div><aside class="card"><h2 id="lt" style="margin-top:0"></h2><p class="muted" id="ld"></p><div id="lp"></div><div id="lm" class="coach" hidden></div><div class="ctrls" id="lc"></div></aside></div>' +
+  $('#view').innerHTML = '<section class="page"><h1>' + title + '</h1><p class="muted" style="max-width:720px">' + intro + '</p>' +
+    '<div class="split"><div class="boardcol"><div id="b"></div></div><aside class="card"><div id="lupg"></div><h2 id="lt" style="margin-top:0"></h2><p class="muted" id="ld"></p><div id="lp"></div><div id="lm" class="coach" hidden></div><div class="ctrls" id="lc"></div></aside></div>' +
     '<h2 class="sect">' + (isMid ? 'Levels and topics' : 'All ideas') + '</h2><div class="grid3" id="lcards"></div></section>';
   board = new Board($('#b'), { interactive: true, canMove: function () { return !busy && !done; }, onMove: onMove });
   function refresh() { $('#lupg').innerHTML = upgradeHtml(); $('#lcards').innerHTML = cards(); $$('[data-solve]').forEach(function (bt) { bt.onclick = function () { load(+bt.dataset.solve); window.scrollTo(0, 0); }; }); }
