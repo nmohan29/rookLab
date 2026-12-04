@@ -4,24 +4,24 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="description" content="RookLab: a free, offline-capable chess coach. Review games, train on your own mistakes, play bots and explore openings.">
-<meta name="theme-color" content="#1d5fa8">
+<meta name="theme-color" content="#8a4b2a">
 <title>RookLab | Free chess lab: game review, training and play</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231d5fa8'/%3E%3Ctext x='32' y='47' font-size='42' text-anchor='middle' fill='white'%3E%E2%99%9C%3C/text%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%238a4b2a'/%3E%3Ctext x='32' y='47' font-size='42' text-anchor='middle' fill='white'%3E%E2%99%9C%3C/text%3E%3C/svg%3E">
 <style>
 :root{
-  --bg:#eaeff4;--card:#ffffff;--ink:#16202c;--mute:#5d6b7a;--line:#d3dce6;--accent:#1d5fa8;--accent-ink:#fff;--amber:#e8a317;
-  --lt:#dde6ef;--dk:#6b88a6;--sel:rgba(29,95,168,.5);--last:rgba(232,163,23,.5);
+  --bg:#F3E6DB;--card:#FFFBF7;--ink:#2b211b;--mute:#7a6a5d;--line:#e3d2c3;--accent:#8a4b2a;--accent-ink:#fff;--amber:#e8a317;
+  --lt:#f0dcc0;--dk:#b58863;--sel:rgba(138,75,42,.5);--last:rgba(232,163,23,.5);
   --best:#2f9e6b;--excellent:#52a56e;--good:#8aa05a;--book:#7a6a55;--inaccuracy:#d6a21e;--mistake:#e07b2a;--blunder:#cc3b3b;
   --shadow:0 1px 2px rgba(20,40,70,.08),0 6px 18px rgba(20,40,70,.07);
 }
 @media (prefers-color-scheme:dark){:root{
-  --bg:#0f1620;--card:#18222e;--ink:#e8eef5;--mute:#95a5b7;--line:#2a3746;--accent:#5aa2ec;--accent-ink:#08121e;
-  --lt:#c9d6e4;--dk:#587593;--shadow:none;}}
+  --bg:#1c1713;--card:#272019;--ink:#f1e8de;--mute:#b3a496;--line:#3a3028;--accent:#e0a074;--accent-ink:#1c1208;
+  --lt:#e6d2b5;--dk:#9a7556;--shadow:none;}}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
-body{margin:0;background-color:var(--bg);background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);background-size:32px 32px;background-attachment:fixed;color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body{margin:0;background-color:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 a{color:var(--accent)}
-h1{font:800 28px/1.2 system-ui,sans-serif;letter-spacing:-.5px;margin:0 0 12px}
+h1{font:700 28px/1.2 Georgia,'Iowan Old Style',serif;letter-spacing:-.5px;margin:0 0 12px}
 h2{font:700 19px/1.3 system-ui,sans-serif;margin:0 0 8px}
 h3{font-size:15px;margin:14px 0 6px}
 header.top{position:sticky;top:0;z-index:20;background:var(--card);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:12px;padding:8px 16px;flex-wrap:wrap}
@@ -49,7 +49,7 @@ footer{max-width:1100px;margin:0 auto;padding:0 16px 40px;color:var(--mute);font
 .sq.lt{background:var(--lt)}.sq.dk{background:var(--dk)}
 .sq.last::before{content:"";position:absolute;inset:0;background:var(--last)}
 .sq.sel::before{content:"";position:absolute;inset:0;background:var(--sel)}
-.sq.hint::before{content:"";position:absolute;inset:0;background:rgba(80,140,230,.5)}
+.sq.hint::before{content:"";position:absolute;inset:0;background:rgba(138,75,42,.45)}
 .sq.chk::after{content:"";position:absolute;inset:0;background:radial-gradient(circle,rgba(220,40,40,.75) 0,rgba(220,40,40,0) 70%)}
 .sq.dot::after{content:"";position:absolute;width:28%;height:28%;border-radius:50%;background:rgba(40,40,40,.28)}
 .sq.capt::after{content:"";position:absolute;inset:4%;border-radius:50%;border:5px solid rgba(40,40,40,.28)}
@@ -100,7 +100,6 @@ label.f{display:block;font-size:13px;color:var(--mute);margin:10px 0 3px}
 .feat:hover{transform:translateY(-2px)}
 .feat h2{margin-bottom:4px}
 .hero{padding:34px 0 20px}
-.hero h1{font-size:44px}
 .hero p{font-size:18px;color:var(--mute);max-width:620px}
 .list{display:flex;flex-direction:column;gap:8px}
 .item{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card)}
@@ -116,9 +115,36 @@ label.f{display:block;font-size:13px;color:var(--mute);margin:10px 0 3px}
 
 .hero{position:relative;overflow:hidden}
 .hero::after{content:"\265C\FE0E";position:absolute;right:-10px;top:-30px;font-size:260px;line-height:1;color:var(--accent);opacity:.09;pointer-events:none}
-.hero h1{font-size:46px}
+.hero h1{font-size:46px;font-family:Georgia,'Iowan Old Style',serif;font-weight:700}
 .card.feat h2::before{content:"";display:inline-block;width:8px;height:8px;background:var(--amber);border-radius:2px;margin-right:8px;vertical-align:middle}
 .tag{background:var(--accent);color:var(--accent-ink)}
+
+header.top{background:var(--bg);border-bottom:1px solid var(--line)}
+header.top .right{margin-left:auto;display:flex;gap:6px;align-items:center}
+header.top .right a{padding:6px 12px;border-radius:99px;text-decoration:none;color:var(--ink);font-size:15px}
+header.top .right a.signin{background:var(--accent);color:var(--accent-ink);font-weight:600}
+header.top .right a.on:not(.signin){background:var(--line)}
+.card{border-radius:18px;box-shadow:0 1px 0 rgba(90,60,40,.05)}
+button.b,.btn{border-radius:99px}
+.sect{margin:28px 0 12px}
+.prompt,.acctcard{margin-bottom:8px;max-width:760px}
+.prompt .row,.acctcard .row{margin:8px 0}
+.prompt input[type=text]{flex:1;min-width:150px}
+.arow{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:6px 0;border-bottom:1px solid var(--line);margin-bottom:6px}
+.at{font:700 20px Georgia,serif}
+.rchips{display:flex;gap:8px}
+.rchip{background:var(--bg);border-radius:12px;padding:6px 14px;text-align:center;min-width:76px}
+.rchip span{display:block;font-size:12px;color:var(--mute)}.rchip b{font-size:20px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:8px}
+.tile .tc{font-weight:700}.tile .pl{line-height:1.5}
+.res{font-size:12px;font-weight:700;padding:2px 10px;border-radius:99px;color:#fff}
+.res.win{background:var(--best)}.res.loss{background:var(--blunder)}.res.draw{background:var(--mute)}
+.btn.sm{padding:5px 12px;font-size:14px}
+.gbtn{display:flex;gap:10px;align-items:center;justify-content:center;background:#fff;color:#222;border:1px solid #ccc;width:100%;padding:10px}
+.gbtn .g{font-weight:800;color:#4285f4}
+.hero::after{color:var(--accent);opacity:.08}
+.graph,.ebar{background:#3b3029}
 
 </style>
 </head>
@@ -126,14 +152,15 @@ label.f{display:block;font-size:13px;color:var(--mute);margin:10px 0 3px}
 <header class="top">
   <a class="brand" href="#/home"><span class="logo">♜</span><span>Rook<span style="color:var(--accent)">Lab</span></span></a>
   <nav>
+    <a href="#/home" data-r="home">Home</a>
     <a href="#/analyze" data-r="analyze">Review</a>
     <a href="#/play" data-r="play">Play</a>
     <a href="#/train" data-r="train">Train</a>
-    <a href="#/coach" data-r="coach">Profile</a>
+    <a href="#/coach" data-r="coach">Coach</a>
     <a href="#/openings" data-r="openings">Openings</a>
     <a href="#/glossary" data-r="glossary">Glossary</a>
-    <a href="#/account" data-r="account" hidden>Account</a>
   </nav>
+  <div class="right"><a href="#/settings" data-r="settings">Settings</a><a href="#/account" data-r="account" class="signin" id="signin">Sign in</a></div>
 </header>
 <main id="view"></main>
 <footer>
@@ -592,7 +619,7 @@ var ROOKLAB_CONFIG = {
   supabaseAnonKey: '',  // the public "anon" key (safe to publish)
   paymentLink: '',      // Stripe Payment Link, e.g. https://buy.stripe.com/xxxx
   portalLink: '',       // Stripe Customer Portal link (for cancelling / card updates)
-  stockfish: 'stockfish-19-lite-single.js'  // file name of Stockfish placed next to this page; set '' to always use the built-in engine
+  stockfish: 'stockfish.js'  // file name of Stockfish placed next to this page; set '' to always use the built-in engine
 };
 </script>
 <script>
@@ -1055,14 +1082,21 @@ function makePGN(h, sans, result) {
   sans.forEach(function (x, i) { if (i % 2 === 0) mt += (i / 2 + 1) + '. '; mt += x + ' '; });
   return s + mt + result;
 }
-function addGamesFromPGN(text, source, user) {
-  var added = [], pgs = parsePGN(text);
+function addGamesFromPGN(text, source, user, limit) {
+  var added = [], pgs = parsePGN(text), seen = {};
+  store.games.forEach(function (g) { if (g.key) seen[g.key] = 1; });
+  if (limit && pgs.length > limit) pgs = pgs.slice(-limit);
   pgs.forEach(function (pg) {
     if (!pg.sans.length) return;
+    var H = pg.headers, key = /^https?:/.test(H.Link || '') ? H.Link : /^https?:\/\/lichess/.test(H.Site || '') ? H.Site : null;
+    if (key && seen[key]) return;
     var b = buildGame(pg); if (b.moves.length < 2) return;
-    var white = pg.headers.White || 'White', black = pg.headers.Black || 'Black', me = null;
+    var white = H.White || 'White', black = H.Black || 'Black', me = null;
     if (user) { var u = user.toLowerCase(); if (white.toLowerCase() === u) me = 0; else if (black.toLowerCase() === u) me = 1; }
-    var rec = { id: uid(), white: white, black: black, result: pg.result, date: (pg.headers.UTCDate || pg.headers.Date || '').replace(/\./g, '-').replace(/\?\?/g, '') || new Date().toISOString().slice(0, 10), source: source, pgn: text.indexOf('[Event') >= 0 ? pgnOf(pg, b) : pgnOf(pg, b), me: me, analysis: null, note: b.error || '' };
+    var ud = (H.UTCDate || H.Date || '').replace(/\./g, '-'), ts = /^\d{4}-\d\d-\d\d$/.test(ud) ? Date.parse(ud + 'T' + (/^\d\d:\d\d:\d\d$/.test(H.UTCTime || '') ? H.UTCTime : '12:00:00') + 'Z') : 0;
+    var op = H.Opening || (H.ECOUrl ? decodeURIComponent(H.ECOUrl.split('/openings/')[1] || '').replace(/-/g, ' ').split(/ \d/)[0] : '') || '';
+    var rec = { id: uid(), white: white, black: black, result: pg.result, date: ud.replace(/\?\?/g, '') || new Date().toISOString().slice(0, 10), source: source, pgn: pgnOf(pg, b), me: me, analysis: null, note: b.error || '',
+      key: key, ts: ts || Date.now(), ctl: H.TimeControl || '', wr: H.WhiteElo && H.WhiteElo !== '?' ? H.WhiteElo : '', br: H.BlackElo && H.BlackElo !== '?' ? H.BlackElo : '', opening: op };
     store.games.unshift(rec); added.push(rec.id);
   });
   if (added.length) save();
@@ -1072,6 +1106,170 @@ function pgnOf(pg, b) {
   var h = Object.assign({}, pg.headers); delete h.FEN; delete h.SetUp;
   if (pg.headers.FEN && pg.headers.FEN !== START) { h.FEN = pg.headers.FEN; h.SetUp = '1'; }
   return makePGN(h, b.sans, pg.result);
+}
+
+/* ===== Linked accounts: Chess.com and Lichess public APIs (read-only, no passwords involved) ===== */
+var Linked = {
+  prof: function () { store.profile = store.profile || {}; store.ratings = store.ratings || {}; return store.profile; },
+  tcLabel: function (ctl) {
+    if (!ctl || ctl === '-') return '';
+    if (ctl.indexOf('/') >= 0) { var d = Math.round(+ctl.split('/')[1] / 86400); return d + ' day' + (d === 1 ? '' : 's'); }
+    var p = ctl.split('+'), b = +p[0], inc = +p[1] || 0;
+    return (b >= 60 ? Math.round(b / 60 * 10) / 10 : b + 's') + '+' + inc;
+  },
+  ago: function (ts) {
+    if (!ts) return '';
+    var s = Math.max(0, (Date.now() - ts) / 1000);
+    if (s < 90) return 'just now'; if (s < 3600) return Math.round(s / 60) + 'm ago'; if (s < 86400) return Math.round(s / 3600) + 'h ago';
+    if (s < 86400 * 30) return Math.round(s / 86400) + 'd ago';
+    return new Date(ts).toISOString().slice(0, 10);
+  },
+  http: function (r, who) {
+    if (r.status === 404) throw new Error('No ' + who + ' user found with that name');
+    if (r.status === 429) throw new Error(who + ' is busy. Try again in a minute');
+    if (!r.ok) throw new Error(who + ' answered ' + r.status);
+    return r;
+  },
+  ccStats: function (u) {
+    var self = this;
+    return fetch('https://api.chess.com/pub/player/' + encodeURIComponent(u.toLowerCase()) + '/stats').then(function (r) { return self.http(r, 'Chess.com').json(); })
+      .then(function (j) { function g(k) { return j[k] && j[k].last ? j[k].last.rating : null; } return { rapid: g('chess_rapid'), blitz: g('chess_blitz'), bullet: g('chess_bullet') }; });
+  },
+  ccPGN: function (u) {
+    var self = this, base = 'https://api.chess.com/pub/player/' + encodeURIComponent(u.toLowerCase()) + '/games/';
+    return fetch(base + 'archives').then(function (r) { return self.http(r, 'Chess.com').json(); }).then(function (a) {
+      var urls = (a.archives || []).slice(-2).reverse(), out = '';
+      return urls.reduce(function (pr, url) {
+        return pr.then(function () { return fetch(url + '/pgn').then(function (r) { return self.http(r, 'Chess.com').text(); }).then(function (t) { out += '\n\n' + t; }); });
+      }, Promise.resolve()).then(function () { return out; });
+    });
+  },
+  liStats: function (u) {
+    var self = this;
+    return fetch('https://lichess.org/api/user/' + encodeURIComponent(u)).then(function (r) { return self.http(r, 'Lichess').json(); })
+      .then(function (j) { var p = j.perfs || {}; function g(k) { return p[k] ? p[k].rating : null; } return { rapid: g('rapid'), blitz: g('blitz'), bullet: g('bullet') }; });
+  },
+  liPGN: function (u) {
+    var self = this;
+    return fetch('https://lichess.org/api/games/user/' + encodeURIComponent(u) + '?max=30&clocks=false&evals=false&opening=true', { headers: { Accept: 'application/x-chess-pgn' } })
+      .then(function (r) { return self.http(r, 'Lichess').text(); });
+  },
+  syncOne: function (site, u) {
+    var self = this, name = site === 'chesscom' ? 'Chess.com' : 'Lichess';
+    return (site === 'chesscom' ? this.ccStats(u) : this.liStats(u)).then(function (r) {
+      self.prof(); store.ratings[site] = Object.assign(r, { at: Date.now() });
+      return site === 'chesscom' ? self.ccPGN(u) : self.liPGN(u);
+    }).then(function (txt) { var ids = addGamesFromPGN(txt, name, u, 30); save(); return ids.length; });
+  },
+  sync: function () {
+    var p = this.prof(), jobs = [];
+    if (p.chesscom) jobs.push(this.syncOne('chesscom', p.chesscom));
+    if (p.lichess) jobs.push(this.syncOne('lichess', p.lichess));
+    return Promise.all(jobs).then(function (c) { p.syncedAt = Date.now(); save(); return c.reduce(function (a, b) { return a + b; }, 0); });
+  },
+  connect: function (site, u) {
+    var p = this.prof(), prev = p[site]; u = (u || '').trim();
+    if (!/^[A-Za-z0-9_-]{2,40}$/.test(u)) return Promise.reject(new Error('Usernames use letters, numbers, - and _'));
+    p[site] = u;
+    return this.syncOne(site, u).then(function (n) { p.syncedAt = Date.now(); save(); return n; })
+      .catch(function (e) { if (prev === undefined) delete p[site]; else p[site] = prev; throw e; });
+  },
+  disconnect: function (site) { var p = this.prof(); delete p[site]; delete store.ratings[site]; save(); },
+  autoSync: function () {
+    var p = this.prof();
+    if (!(p.chesscom || p.lichess) || !navigator.onLine) return;
+    if (p.syncedAt && Date.now() - p.syncedAt < 30 * 60e3) return;
+    this.sync().then(function (n) { if (n > 0 && /^#?\/?(home)?$/.test(location.hash.replace('#', ''))) route(); }).catch(function () { });
+  },
+  friendly: function (e) {
+    var m = (e && e.message) || 'unknown error';
+    if (/Failed to fetch|NetworkError|Load failed/i.test(m)) return 'Could not reach the site. Check your connection, or paste a PGN instead.';
+    return m;
+  }
+};
+
+/* ===== Home hub and Settings ===== */
+function ratingChips(site) {
+  var r = (store.ratings || {})[site]; if (!r) return '';
+  return [['Rapid', r.rapid], ['Blitz', r.blitz], ['Bullet', r.bullet]].map(function (x) { return '<div class="rchip"><span>' + x[0] + '</span><b>' + (x[1] || '–') + '</b></div>'; }).join('');
+}
+function tileHtml(g) {
+  var me = g.me, res = g.result, label, cls;
+  if (me == null) { label = res; cls = 'draw'; }
+  else {
+    var w = (res === '1-0' && me === 0) || (res === '0-1' && me === 1), l = (res === '1-0' && me === 1) || (res === '0-1' && me === 0);
+    label = w ? 'Win' : l ? 'Loss' : res === '1/2-1/2' ? 'Draw' : '–'; cls = w ? 'win' : l ? 'loss' : 'draw';
+  }
+  var wn = esc(g.white) + (g.wr ? ' <span class="muted">(' + g.wr + ')</span>' : ''), bn = esc(g.black) + (g.br ? ' <span class="muted">(' + g.br + ')</span>' : '');
+  return '<div class="tile"><div class="row between"><span class="tc">' + esc(Linked.tcLabel(g.ctl) || g.source) + '</span><span class="res ' + cls + '">' + label + '</span></div>' +
+    '<div class="pl">' + wn + '<br>' + bn + '</div><div class="small muted">' + esc(g.opening || '') + '</div>' +
+    '<div class="row between"><span class="small muted">' + Linked.ago(g.ts) + '</span><a class="btn sm" href="#/analyze/' + g.id + (g.analysis ? '' : '/go') + '">' + (g.analysis ? 'Open' : 'Analyze') + '</a></div></div>';
+}
+function connectForm(idp) {
+  return '<div class="row"><select id="' + idp + 'site"><option value="chesscom">Chess.com</option><option value="lichess">Lichess</option></select>' +
+    '<input type="text" id="' + idp + 'user" placeholder="Your username" autocapitalize="off" autocomplete="off"><button class="b" id="' + idp + 'conn">Connect &amp; pull games</button></div><p class="small muted" id="' + idp + 'msg"></p>';
+}
+function wireConnect(idp, done) {
+  var btn = $('#' + idp + 'conn'); if (!btn) return;
+  btn.onclick = function () {
+    var site = $('#' + idp + 'site').value, user = $('#' + idp + 'user').value, msg = $('#' + idp + 'msg');
+    msg.textContent = 'Looking you up…'; btn.disabled = true;
+    Linked.connect(site, user).then(function (n) { toast(n ? n + ' game(s) pulled' : 'Connected. No new games found yet.'); done(); })
+      .catch(function (e) { msg.textContent = Linked.friendly(e); btn.disabled = false; });
+  };
+}
+
+function viewHome() {
+  var p = Linked.prof(), linked = p.chesscom || p.lichess, v = $('#view');
+  function feat(href, t, d) { return '<a class="card feat" href="' + href + '"><h2>' + t + '</h2><span class="muted">' + d + '</span></a>'; }
+  var h = '<section class="hero"><h1>Turn every game into a lesson.</h1><p>Free engine review, plain-English coaching, and training built from your own mistakes.</p></section>';
+  if (!linked) {
+    h += '<div class="card prompt"><h2>Have you played chess online?</h2><p class="muted">Link your Chess.com or Lichess username and RookLab pulls in your recent games. Only your public username is used, never a password.</p>' +
+      connectForm('o') + '<div class="row"><a class="btn alt sm" href="#/play">I\'m new to online chess</a><a class="btn alt sm" href="#/analyze">Paste a PGN instead</a></div></div>';
+  } else {
+    h += '<div class="card acctcard">' + [['chesscom', 'Chess.com'], ['lichess', 'Lichess']].filter(function (s) { return p[s[0]]; }).map(function (s) {
+      return '<div class="arow"><div><div class="at">@' + esc(p[s[0]]) + '</div><div class="small muted">' + s[1] + '</div></div><div class="rchips">' + ratingChips(s[0]) + '</div></div>';
+    }).join('') + '<div class="row"><button class="b alt sm" id="hsync">Sync games</button><a class="btn alt sm" href="#/settings">Manage accounts</a><span class="small muted" id="hmsg"></span></div></div>';
+    var games = store.games.slice().sort(function (a, b) { return (b.ts || 0) - (a.ts || 0); }).slice(0, 6);
+    h += '<div class="row between sect"><h2>Analyse your games</h2><a href="#/analyze">All games →</a></div>' +
+      (games.length ? '<div class="tiles">' + games.map(tileHtml).join('') + '</div>' : '<p class="muted">No games yet. Press Sync games, or play one here.</p>');
+  }
+  h += '<h2 class="sect">Everything in RookLab</h2><div class="grid3">' +
+    feat('#/analyze', 'Game review', 'Paste a PGN or pull from Chess.com / Lichess. Every move gets a rating, an eval graph and a coach note.') +
+    feat('#/train', 'Mistake training', 'Puzzles rebuilt from your own blunders, with three lives, streaks and spaced repetition.') +
+    feat('#/coach', 'Weakness profile', 'See where your mistakes pile up and what to work on next.') +
+    feat('#/play', 'Play bots', '8 levels, or pass-and-play. Finished games flow straight into review.') +
+    feat('#/openings', 'Openings explorer', 'Walk through ' + BOOK.lines.length + ' named openings and the ideas behind them.') +
+    feat('#/glossary', 'Glossary', 'Plain-English definitions of tactics, strategy and rules terms.') + '</div>';
+  v.innerHTML = h;
+  wireConnect('o', viewHome);
+  var s = $('#hsync');
+  if (s) s.onclick = function () {
+    var m = $('#hmsg'); m.textContent = 'Syncing…'; s.disabled = true;
+    Linked.sync().then(function (n) { toast(n ? n + ' new game(s)' : 'Already up to date'); viewHome(); }).catch(function (e) { m.textContent = Linked.friendly(e); s.disabled = false; });
+  };
+}
+
+function viewSettings() {
+  var p = Linked.prof(), v = $('#view');
+  function row(site, name) {
+    return '<div class="item"><div><div class="t">' + name + '</div><div class="small muted">' + (p[site] ? '@' + esc(p[site]) : 'Not linked') + '</div></div>' +
+      (p[site] ? '<div class="row"><button class="b alt sm" data-sync="' + site + '">Sync</button><button class="b alt sm" data-off="' + site + '">Disconnect</button></div>' : '') + '</div>';
+  }
+  v.innerHTML = '<section class="page"><h1>Settings</h1><div class="split"><div class="card"><h2>Linked accounts</h2>' +
+    '<div class="list">' + row('chesscom', 'Chess.com') + row('lichess', 'Lichess') + '</div><h3>Link an account</h3>' + connectForm('s') +
+    '<p class="small muted">RookLab reads your public games and ratings from the Chess.com and Lichess public APIs. It never asks for your password. Private games are not available through these APIs, and a username is not proof of ownership.</p></div>' +
+    '<div class="card"><h2>RookLab account</h2><p class="muted">' + (Acct.enabled() ? (Acct.sess && Acct.sess.user ? 'Signed in as ' + esc(Acct.sess.user.email) + '.' : 'Not signed in. Sign in to sync across devices.') : 'Accounts are switched off in this copy.') + '</p>' +
+    (Acct.enabled() ? '<a class="btn alt sm" href="#/account">Open account</a>' : '') +
+    '<h3>Engine</h3><p class="muted">' + esc(Engine.name) + '</p><h3>Your data</h3><p class="small muted">Games, reviews and puzzles are stored in this browser. Use Export data in the footer to back them up.</p></div></div></section>';
+  wireConnect('s', viewSettings);
+  $$('[data-off]').forEach(function (b) { b.onclick = function () { Linked.disconnect(b.dataset.off); viewSettings(); }; });
+  $$('[data-sync]').forEach(function (b) {
+    b.onclick = function () {
+      b.disabled = true; b.textContent = 'Syncing…';
+      Linked.syncOne(b.dataset.sync, p[b.dataset.sync]).then(function (n) { toast(n ? n + ' new game(s)' : 'Already up to date'); viewSettings(); }).catch(function (e) { toast(Linked.friendly(e)); viewSettings(); });
+    };
+  });
 }
 
 /* ===== RookLab accounts: Supabase email login + cloud sync + Stripe links (plain fetch, no libraries) ===== */
@@ -1114,6 +1312,9 @@ var Acct = {
     return fetch(ACCOUNT.supabaseUrl + '/auth/v1/otp?redirect_to=' + encodeURIComponent(location.origin + location.pathname), {
       method: 'POST', headers: { apikey: ACCOUNT.supabaseAnonKey, 'Content-Type': 'application/json' }, body: JSON.stringify({ email: email, create_user: true })
     }).then(function (r) { if (!r.ok) return r.json().then(function (j) { throw new Error(j.msg || j.error_description || ('error ' + r.status)); }); });
+  },
+  oauthUrl: function (provider) {
+    return ACCOUNT.supabaseUrl + '/auth/v1/authorize?provider=' + provider + '&redirect_to=' + encodeURIComponent(location.origin + location.pathname);
   },
   ensure: function () {
     var s = this.sess, self = this; if (!s || !s.user) return Promise.resolve(false);
@@ -1180,7 +1381,7 @@ var Acct = {
     clearTimeout(this.timer); this.timer = setTimeout(function () { self.sync(false); }, 4000);
   },
   boot: function () {
-    var nav = $('nav a[data-r="account"]'); if (nav) nav.hidden = !this.enabled();
+    var nav = $('#signin'); if (nav) { nav.hidden = !this.enabled(); nav.textContent = this.sess && this.sess.user ? (this.sess.user.email || '?').charAt(0).toUpperCase() : 'Sign in'; }
     if (!this.enabled() || !this.sess) return;
     var self = this; this.fetchPlan().then(function () { return self.sync(false); }).then(function () { if (self.onChange) self.onChange(); });
   }
@@ -1199,6 +1400,7 @@ function viewAccount(parts) {
     }
     if (!Acct.sess || !Acct.sess.user) {
       v.innerHTML = '<section class="page"><h1>Account</h1><div class="card" style="max-width:480px"><h2>Sign in</h2>' +
+        (location.protocol.indexOf('http') === 0 ? '<a class="btn gbtn" href="' + Acct.oauthUrl('google') + '"><span class="g">G</span> Continue with Google</a><p class="small muted" style="text-align:center">or</p>' : '') +
         '<p class="muted">Enter your email and we will send a sign-in link. No password needed.</p>' +
         '<label class="f">Email</label><input type="text" id="aemail" placeholder="you@example.com" autocapitalize="off" style="width:100%">' +
         '<div class="ctrls"><button class="b" id="alink">Email me a sign-in link</button></div><p class="small muted" id="amsg"></p></div></section>';
@@ -1251,25 +1453,6 @@ function movesHtml(sans, cur, dv) {
   return h;
 }
 function phaseWord(c) { return c === 0 ? 'White' : 'Black'; }
-
-/* ---------------- HOME ---------------- */
-function viewHome() {
-  var due = store.puzzles.filter(function (p) { return p.due <= Date.now() && !p.starter; }).length;
-  var mine = store.puzzles.filter(function (p) { return !p.starter; }).length;
-  $('#view').innerHTML =
-    '<section class="hero"><h1>Your chess lab: test, fix and learn from every mistake.</h1>' +
-    '<p>Review any game with a free in-browser engine, get plain-English coaching on each move, and turn your own blunders into puzzles you practise with spaced repetition.</p>' +
-    '<div class="row"><a class="btn" href="#/analyze">Review a game</a><a class="btn alt" href="#/play">Play a bot</a><a class="btn alt" href="#/train">Train' + (due ? ' (' + due + ' due)' : '') + '</a></div></section>' +
-    '<div class="grid3">' +
-    feat('#/analyze', 'Game review', 'Paste a PGN or import from Lichess / Chess.com. Every move gets a rating, an eval graph and a coach note.') +
-    feat('#/train', 'Mistake training', 'Puzzles rebuilt from your own blunders, with three lives, streaks and spaced repetition.') +
-    feat('#/coach', 'Weakness profile', 'See where your mistakes pile up: opening, middlegame or endgame, and which kind of error.') +
-    feat('#/play', 'Play bots', '8 levels, or pass-and-play. Finished games flow straight into review.') +
-    feat('#/openings', 'Openings explorer', 'Walk through ' + BOOK.lines.length + ' named openings and see the ideas behind them.') +
-    feat('#/glossary', 'Glossary', 'Plain-English definitions of tactics, strategy and rules terms.') +
-    '</div><p class="small muted" style="margin-top:18px">' + store.games.length + ' game(s) saved, ' + mine + ' puzzle(s) from your mistakes. All data stays in this browser.</p>';
-  function feat(href, t, d) { return '<a class="card feat" href="' + href + '"><h2>' + t + '</h2><span class="muted">' + d + '</span></a>'; }
-}
 
 /* ---------------- PLAY ---------------- */
 function viewPlay() {
@@ -1371,7 +1554,7 @@ function analyzeLibrary() {
     '<textarea id="pgn" placeholder="[Event &quot;...&quot;]&#10;1. e4 e5 2. Nf3 ..."></textarea>' +
     '<div class="ctrls"><button class="b" id="addpgn">Add &amp; review</button><button class="b alt" id="sample">Load sample</button>' +
     '<label class="btn alt" style="cursor:pointer">Open .pgn file<input id="file" type="file" accept=".pgn,.txt" hidden></label></div>' +
-    '<h3>Import from an online account</h3><div class="row"><select id="site"><option value="lichess">Lichess</option><option value="chesscom">Chess.com</option></select>' +
+    '<h3>Import from an online account</h3><div class="row"><select id="site"><option value="chesscom">Chess.com</option><option value="lichess">Lichess</option></select>' +
     '<input type="text" id="user" placeholder="username" autocapitalize="off"><button class="b" id="imp">Import recent games</button></div>' +
     '<p class="small muted" id="impmsg">Uses the sites\' public APIs, so this one needs an internet connection.</p></div>' +
     '<div class="card"><h2>My games</h2><div id="glist" class="list"></div></div></div></section>';
@@ -1408,19 +1591,9 @@ function analyzeLibrary() {
   };
   $('#imp').onclick = function () {
     var site = $('#site').value, user = $('#user').value.trim(), msg = $('#impmsg'); if (!user) { toast('Enter a username'); return; }
-    msg.textContent = 'Importing…'; var p;
-    if (site === 'lichess') {
-      p = fetch('https://lichess.org/api/games/user/' + encodeURIComponent(user) + '?max=15&clocks=false&evals=false', { headers: { Accept: 'application/x-chess-pgn' } })
-        .then(function (r) { if (!r.ok) throw new Error('Lichess answered ' + r.status); return r.text(); });
-    } else {
-      p = fetch('https://api.chess.com/pub/player/' + encodeURIComponent(user.toLowerCase()) + '/games/archives').then(function (r) { if (!r.ok) throw new Error('Chess.com answered ' + r.status); return r.json(); })
-        .then(function (a) {
-          var urls = a.archives.slice(-2).reverse(), out = [];
-          return urls.reduce(function (pr, u) { return pr.then(function () { if (out.length >= 15) return; return fetch(u).then(function (r) { return r.json(); }).then(function (j) { j.games.reverse().forEach(function (x) { if (x.pgn && out.length < 15) out.push(x.pgn); }); }); }); }, Promise.resolve()).then(function () { return out.join('\n\n'); });
-        });
-    }
-    p.then(function (txt) { var ids = addGamesFromPGN(txt, site === 'lichess' ? 'Lichess' : 'Chess.com', user); msg.textContent = ids.length ? 'Imported ' + ids.length + ' game(s).' : 'No games found for that user.'; renderList(); })
-      .catch(function (e) { msg.textContent = 'Import failed: ' + e.message + '. Check the username and your connection, or paste a PGN instead.'; });
+    msg.textContent = 'Importing\u2026';
+    Linked.connect(site, user).then(function (n) { msg.textContent = n ? 'Imported ' + n + ' game(s).' : 'Connected. No new games found.'; renderList(); })
+      .catch(function (e) { msg.textContent = 'Import failed: ' + Linked.friendly(e); });
   };
 }
 
@@ -1742,7 +1915,7 @@ function viewGlossary() {
 }
 
 /* ---------------- router, data tools, boot ---------------- */
-var routes = { home: viewHome, play: viewPlay, analyze: viewAnalyze, train: viewTrain, coach: viewCoach, openings: viewOpenings, glossary: viewGlossary, account: viewAccount };
+var routes = { home: viewHome, play: viewPlay, analyze: viewAnalyze, train: viewTrain, coach: viewCoach, openings: viewOpenings, glossary: viewGlossary, account: viewAccount, settings: viewSettings };
 var cleanup = null;
 function route() {
   if (cleanup) { try { cleanup(); } catch (e) { } cleanup = null; }
@@ -1767,11 +1940,11 @@ $('#wipe').onclick = function () {
 };
 Engine.init(); seedPuzzles();
 window.addEventListener('hashchange', function () {
-  if (location.hash.indexOf('access_token=') >= 0 || location.hash.indexOf('error_description=') >= 0) Acct.captureHash().then(function () { route(); Acct.boot(); });
+  if (location.hash.indexOf('access_token=') >= 0 || location.hash.indexOf('error_description=') >= 0) Acct.captureHash().then(function () { route(); Acct.boot(); Linked.autoSync(); });
   else route();
 });
 Acct.loadSess();
-Acct.captureHash().then(function () { route(); Acct.boot(); });
+Acct.captureHash().then(function () { route(); Acct.boot(); Linked.autoSync(); });
 
 })();
 </script>
