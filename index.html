@@ -3208,9 +3208,9 @@ var MIDLV = (function () {
         T('Read their threat', 'After each enemy move ask what it now attacks and what it wants next. Answer that before pursuing your own idea.'),
         T('Forcing-move scan', 'List checks first, then captures, then threats. Forcing moves limit the reply and often lead straight to a win.', '3r2k1/5ppp/8/8/8/8/5PPP/3RR1K1 w - - 0 1')] },
       { name: 'Double hits', topics: [
-        T('Knight double-hit', 'A knight jump can attack two things at once, and a check plus a piece is the strongest version.', '3q3k/8/8/4N3/8/8/8/4K3 w - - 0 1'),
+        T('Knight fork', 'A knight jump can attack two things at once, and a check plus a piece is the strongest version.', '3q3k/8/8/4N3/8/8/8/4K3 w - - 0 1'),
         T('Pawn double-hit', 'A small pawn push that attacks two bigger pieces wins material, since they cannot both step away.', '4k3/8/8/2n1n3/8/3P4/8/3QK3 w - - 0 1'),
-        T('Frozen piece', 'A piece that cannot move without exposing something behind it is easy to pile pressure on.', '4k3/8/4n3/8/3P4/4R3/8/4K3 w - - 0 1'),
+        T('Pinned piece', 'A piece that cannot move without exposing something behind it is easy to pile pressure on.', '4k3/8/4n3/8/3P4/4R3/8/4K3 w - - 0 1'),
         T('Line-up skewer', 'Attack a valuable piece so that when it leaves, the piece behind it falls.')] },
       { name: 'First mates', topics: [
         T('Back-rank mate', 'A king boxed in by its own pawns can be mated by a rook or queen on the back row.', '6k1/5ppp/8/8/8/8/8/R3K3 w - - 0 1'),
@@ -3220,7 +3220,7 @@ var MIDLV = (function () {
     ] },
     { name: 'Intermediate', blurb: 'Tactical patterns that win material, plus classic mating nets.', groups: [
       { name: 'Winning material', topics: [
-        T('Pressure on a frozen piece', 'Add attackers to a piece that is stuck in place until it falls.', '4k3/3n4/8/1B2p3/8/5N2/8/4K3 w - - 0 1'),
+        T('Pressure on a pinned piece', 'Add attackers to a piece that is stuck in place until it falls.', '4k3/3n4/8/1B2p3/8/5N2/8/4K3 w - - 0 1'),
         T('Uncover an attack', 'Move one piece so that another behind it suddenly attacks, ideally with check.', '3k4/8/1q6/8/3B4/8/8/3RK3 w - - 0 1'),
         T('Two checks at once', 'A move that gives check twice leaves only a king move as the answer.'),
         T('Take the guard', 'Capture or chase the piece that defends your real target, then collect the target.', '4k3/8/2n5/1B2p3/8/5N2/8/4K3 w - - 0 1'),
