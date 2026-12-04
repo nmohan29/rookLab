@@ -785,6 +785,7 @@ var ROOKLAB_CONFIG = {
   supabaseAnonKey: 'sb_publishable_Y9OGR-2hmrbK_3ZH4sefrQ_P27lTqDD',  // the public "anon" key (safe to publish)
   paymentLink: 'https://buy.stripe.com/test_cNifZj3WmgcVh0iajn4ow00',      // Stripe Payment Link, e.g. https://buy.stripe.com/xxxx
   portalLink: 'https://billing.stripe.com/p/login/test_cNifZj3WmgcVh0iajn4ow00',       // Stripe Customer Portal link (for cancelling / card updates)
+  freeReviews: 5,  // game reviews a free signed-in user gets before the Pro upgrade prompt appears
   requireLogin: true,  // true = visitors must sign in or create an account before using the site (needs Supabase above)
   stockfish: 'stockfish-19-lite-single.js'  // file name of Stockfish placed next to this page; set '' to always use the built-in engine
 };
@@ -2268,12 +2269,24 @@ var Acct = {
   }
 };
 
+/* Free plan limit: signed-in users on Free get ACCOUNT.freeReviews game reviews, then see the Pro prompt */
+Acct.limited = function () { return this.enabled() && !!(this.sess && this.sess.user) && this.plan !== 'pro'; };
+Acct.used = function () { return store.games.filter(function (g) { return g.analysis; }).length; };
+Acct.cap = function () { return ACCOUNT.freeReviews > 0 ? ACCOUNT.freeReviews : 5; };
+Acct.atLimit = function () { return this.limited() && this.used() >= this.cap(); };
+Acct.payUrl = function () {
+  var u = ACCOUNT.paymentLink; if (!u || !this.sess || !this.sess.user) return '';
+  return u + (u.indexOf('?') >= 0 ? '&' : '?') + 'client_reference_id=' + encodeURIComponent(this.sess.user.id) + '&prefilled_email=' + encodeURIComponent(this.sess.user.email);
+};
+function upgradeCardHtml(extra) {
+  return '<div class="card upgrade"><h2>You\'ve used your ' + Acct.cap() + ' free game reviews</h2><p class="muted">Go Pro for unlimited game reviews, plus your games and training progress synced across devices.' + (extra || '') + '</p><div class="ctrls">' +
+    (ACCOUNT.paymentLink ? '<a class="btn" href="' + esc(Acct.payUrl()) + '">Upgrade to Pro</a>' : '<span class="small muted">Payments are not set up yet.</span>') +
+    '<a class="btn alt" href="#/account">I already paid</a></div></div>';
+}
+
 function viewAccount(parts) {
   var v = $('#view'), thanks = parts && parts[0] === 'thanks', polls = 0, pollT = null;
-  function payUrl() {
-    var u = ACCOUNT.paymentLink, id = Acct.sess.user.id, em = Acct.sess.user.email;
-    return u + (u.indexOf('?') >= 0 ? '&' : '?') + 'client_reference_id=' + encodeURIComponent(id) + '&prefilled_email=' + encodeURIComponent(em);
-  }
+  function payUrl() { return Acct.payUrl(); }
   function draw() {
     if (!Acct.enabled()) {
       v.innerHTML = '<section class="page"><h1>Account</h1><div class="card"><p>Accounts are switched off in this copy of RookLab. Everything else works without them, and your data stays in this browser.</p></div></section>';
@@ -2288,11 +2301,11 @@ function viewAccount(parts) {
     v.innerHTML = '<section class="page"><h1>Account</h1><div class="card" style="max-width:560px"><div class="row between"><div><b>' + esc(Acct.sess.user.email) + '</b><div class="small muted">Signed in</div></div>' +
       '<span class="tag">' + (pro ? 'Pro' : 'Free') + '</span></div>' +
       (thanks && !pro ? '<p class="small muted">Thanks! Confirming your payment…</p>' : '') +
-      '<h3>Cloud sync</h3>' + (pro ? '<p class="small muted">' + (Acct.lastSync ? 'Last synced ' + new Date(Acct.lastSync).toLocaleString() : 'Not synced yet') + (Acct.syncing ? ' · syncing…' : '') + (Acct.err ? ' · last error: ' + esc(Acct.err) : '') + '</p>' +
-        '<div class="ctrls"><button class="b" id="async">Sync now</button>' + (ACCOUNT.portalLink ? '<a class="btn alt" href="' + esc(ACCOUNT.portalLink) + '" target="_blank" rel="noopener">Manage subscription</a>' : '') + '</div>' :
-        '<p class="small muted">Games, reviews and training progress follow you across devices with RookLab Pro.</p><div class="ctrls">' +
-        (ACCOUNT.paymentLink ? '<a class="btn" href="' + esc(payUrl()) + '">Upgrade to Pro</a>' : '<span class="small muted">Payments are not set up yet.</span>') +
-        '<button class="b alt" id="aplan">I already paid: refresh</button></div>') +
+      '<h3>Plan</h3>' + (pro ? '<p class="small muted">RookLab Pro is active: unlimited game reviews' + (Acct.lastSync ? ' · synced ' + new Date(Acct.lastSync).toLocaleString() : '') + (Acct.syncing ? ' · syncing…' : '') + (Acct.err ? ' · last error: ' + esc(Acct.err) : '') + '</p>' +
+        '<div class="ctrls"><button class="b alt" id="async">Sync now</button>' + (ACCOUNT.portalLink ? '<a class="btn alt" href="' + esc(ACCOUNT.portalLink) + '" target="_blank" rel="noopener">Manage subscription</a>' : '') + '</div>' :
+        '<p class="small muted">Free plan: ' + Math.min(Acct.used(), Acct.cap()) + ' of ' + Acct.cap() + ' game reviews used.</p>' +
+        (Acct.atLimit() || thanks ? '<div class="ctrls">' + (ACCOUNT.paymentLink ? '<a class="btn" href="' + esc(payUrl()) + '">Upgrade to Pro</a>' : '<span class="small muted">Payments are not set up yet.</span>') +
+        '<button class="b alt" id="aplan">I already paid: refresh</button></div>' : '')) +
       '<h3>Password</h3><div class="row"><input type="password" id="npw" placeholder="New password (8+ characters)" autocomplete="new-password"><button class="b alt sm" id="setpw">Change password</button></div><p class="small muted" id="pwmsg"></p>' +
       '<div class="ctrls"><button class="b alt sm" id="aout">Sign out</button></div></div></section>';
     var s = $('#async'); if (s) s.onclick = function () { Acct.sync(true); };
@@ -2577,6 +2590,7 @@ var LVL = { fast: { d: 4, ms: 150, n: 'Fast' }, std: { d: 6, ms: 450, n: 'Standa
 function analyzeGame(id, auto) {
   var g = store.games.filter(function (x) { return x.id === id; })[0];
   if (!g) { location.hash = '#/analyze'; return; }
+  if (!g.analysis && Acct.atLimit()) { $('#view').innerHTML = '<section class="page"><div class="row between"><h1 style="margin:0">Game report</h1><a href="#/analyze">\u2190 All games</a></div>' + upgradeCardHtml() + '</section>'; return; }
   var built = buildGame(parsePGN(g.pgn)[0]), N = built.moves.length;
   var cur = 0, evals = g.analysis ? g.analysis.evals : null, dv = evals ? derive(built, evals, g.me) : null, showBest = true, runTok = 0, running = false;
   $('#view').innerHTML =
@@ -2994,6 +3008,7 @@ function viewCoach() {
     '<p>Coach digs the costly moments out of your own games, turns them into puzzles, and keeps bringing them back until the lesson sticks.</p>' +
     '<div class="row">' + primary + '<a class="btn alt" href="#/play">Play a free bot game</a></div></div>' +
     heroArt('r4rk1/ppp2ppp/2n1bn2/3pp3/3P4/2PBPN2/PP3PPP/R1B1K2R w KQ - 0 1', [['Mistake', '?', '#e07b2a'], ['Best', '\u2605 dxe5', '#3a9d6a']]) + '</div>' +
+    (Acct.atLimit() ? upgradeCardHtml() : '') +
     '<div class="grid3 stats"><div class="card"><div class="small muted">Games reviewed</div><div class="acc">' + reviewed + '</div><div class="small muted">of ' + store.games.length + ' saved</div></div>' +
     '<div class="card"><div class="small muted">Lessons from your games</div><div class="acc">' + mine.length + '</div><div class="small muted">' + due.length + ' due today</div></div>' +
     '<div class="card"><div class="small muted">Unreviewed games</div><div class="acc">' + unrev.length + '</div><div class="small muted">' + (unrev.length ? '<a href="#/analyze/' + unrev[0].id + '/go">Review the newest</a>' : 'all caught up') + '</div></div></div>' +
