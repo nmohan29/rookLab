@@ -324,6 +324,8 @@ input[type=password]{background:var(--card);color:var(--ink);border:1px solid va
     <a href="#/play" data-r="play">Play</a>
     <a href="#/train" data-r="train">Train</a>
     <a href="#/coach" data-r="coach">Coach</a>
+    <a href="#/middlegame" data-r="middlegame">Middlegame</a>
+    <a href="#/endgame" data-r="endgame">Endgame</a>
     <a href="#/openings" data-r="openings">Openings</a>
   </nav>
   <div class="right"><button class="themebtn" id="themebtn" aria-label="Toggle dark mode"></button><a href="#/settings" data-r="settings">Settings</a><a href="#/account" data-r="account" class="signin" id="signin">Sign in</a></div>
@@ -2278,8 +2280,8 @@ Acct.payUrl = function () {
   var u = ACCOUNT.paymentLink; if (!u || !this.sess || !this.sess.user) return '';
   return u + (u.indexOf('?') >= 0 ? '&' : '?') + 'client_reference_id=' + encodeURIComponent(this.sess.user.id) + '&prefilled_email=' + encodeURIComponent(this.sess.user.email);
 };
-function upgradeCardHtml(extra) {
-  return '<div class="card upgrade"><h2>You\'ve used your ' + Acct.cap() + ' free game reviews</h2><p class="muted">Go Pro for unlimited game reviews, plus your games and training progress synced across devices.' + (extra || '') + '</p><div class="ctrls">' +
+function upgradeCardHtml(heading, text) {
+  return '<div class="card upgrade" style="margin:12px 0"><h2>' + (heading || 'You\'ve used your ' + Acct.cap() + ' free game reviews') + '</h2><p class="muted">' + (text || 'Go Pro for unlimited game reviews, plus your games and training progress synced across devices.') + '</p><div class="ctrls">' +
     (ACCOUNT.paymentLink ? '<a class="btn" href="' + esc(Acct.payUrl()) + '">Upgrade to Pro</a>' : '<span class="small muted">Payments are not set up yet.</span>') +
     '<a class="btn alt" href="#/account">I already paid</a></div></div>';
 }
@@ -3021,10 +3023,8 @@ function viewCoach() {
     step(2, 'Revisit the position', 'Play it out on the board with hints and feedback, and jump back to the source game when you need context.') +
     step(3, 'Make it stick', 'Missed puzzles return on a spaced schedule (1, 3, 7 and 21 days) until you solve them cleanly.') + '</div>' +
     '<h2 class="sect">Why train on your own games</h2><div class="card"><p class="muted" style="margin:0">Stock puzzles teach patterns in general. Your own mistakes show the patterns <i>you</i> miss, in positions you really reached. Link an account or paste some games, review them, and Coach builds your queue. It all runs in your browser.</p></div>' +
-    '<h2 class="sect">Middlegame strategy guide</h2><p class="muted" style="margin-top:-4px">Strong players judge a middlegame by its <b>imbalances</b>: the ways the two sides differ. Each time you reach a quiet position, run a quick check: list each side\'s imbalances, decide which are lasting and which will fade, then pick a plan that uses yours and limits theirs. Look for forcing tactics first. Open any example on the analysis board and press Strategy to see RookLab spot them.</p><div class="grid3">' +
-    STRAT.map(function (x) { return '<div class="card step"><h3>' + esc(x[0]) + '</h3><p class="muted">' + esc(x[1]) + '</p><a class="btn alt sm" href="#/board/fen/' + encodeURIComponent(x[2]) + '">Try an example</a></div>'; }).join('') + '</div>' +
-    '<h2 class="sect">Endgame and planning guide</h2><p class="muted" style="margin-top:-4px">Games are often decided in the ending, and the same planning habits help earlier. These short notes are RookLab\'s own summaries of well-known endgame ideas. Open an example and use the engine to test them.</p><div class="grid3">' +
-    ENDG.map(function (x) { return '<div class="card step"><h3>' + esc(x[0]) + '</h3><p class="muted">' + esc(x[1]) + '</p><a class="btn alt sm" href="#/board/fen/' + encodeURIComponent(x[2]) + '">Try an example</a></div>'; }).join('') + '</div>' +
+    '<h2 class="sect">Strategy guides</h2><div class="grid3"><a class="card feat" href="#/middlegame" style="text-decoration:none;color:inherit"><h2>Middlegame planning</h2><span class="muted">Imbalances, plans and one hands-on puzzle for each idea.</span></a>' +
+    '<a class="card feat" href="#/endgame" style="text-decoration:none;color:inherit"><h2>Endgame planning</h2><span class="muted">Opposition, rook endings, bishops and more, with a puzzle to try.</span></a></div>' +
     '<div id="cprof"></div>' +
     '<h2 class="sect">Questions</h2>' +
     faq('Which sites can I pull games from?', 'Chess.com and Lichess, by username, from the Home or Settings page. You can also paste a PGN or open a .pgn file.') +
@@ -3079,7 +3079,69 @@ function viewOpenings() {
 }
 
 /* ---------------- router, data tools, boot ---------------- */
-var routes = { about: viewAbout, home: viewHome, play: viewPlay, analyze: viewAnalyze, board: viewBoard, train: viewTrain, coach: viewCoach, openings: viewOpenings, account: viewAccount, settings: viewSettings };
+
+/* ---------------- MIDDLEGAME / ENDGAME GUIDES with one free puzzle per category ---------------- */
+function viewLearn(cat) {
+  var isMid = cat === 'mid', list = isMid ? STRAT : ENDG, board, cur = 0, busy = false, done = false, startPos;
+  store.learn = store.learn || {};
+  var title = isMid ? 'Middlegame planning' : 'Endgame planning';
+  var intro = isMid
+    ? 'Strong players read a middlegame by its imbalances, the ways the two sides differ, then pick a plan that uses theirs and limits the opponent\'s. Read each idea, then test it on the board.'
+    : 'Games are often decided in the ending, and the same planning habits help earlier. These are short summaries in RookLab\'s own words. Read each idea, then test it on the board.';
+  function tried() { return store.learn[cat]; }
+  function locked(i) { return Acct.limited() && tried() != null && tried() !== i; }
+  function upgradeHtml() {
+    if (!(Acct.limited() && tried() != null)) return '';
+    return upgradeCardHtml('You\'ve tried your free ' + (isMid ? 'middlegame' : 'endgame') + ' puzzle', 'Go Pro to solve every puzzle in this guide and unlock the rest of RookLab.');
+  }
+  function cards() {
+    return list.map(function (x, i) {
+      var lk = locked(i);
+      return '<div class="card step"><h3>' + esc(x[0]) + '</h3><p class="muted">' + esc(x[1]) + '</p><div class="row">' +
+        (lk ? '<span class="tag">Pro</span>' : '<button class="b sm" data-solve="' + i + '">' + (tried() === i ? 'Back to puzzle' : 'Solve a puzzle') + '</button>') +
+        '<a class="btn alt sm" href="#/board/fen/' + encodeURIComponent(x[2]) + '">Open on board</a></div></div>';
+    }).join('');
+  }
+  $('#view').innerHTML = '<section class="page"><h1>' + title + '</h1><p class="muted" style="max-width:720px">' + intro + '</p><div id="lupg"></div>' +
+    '<div class="split"><div class="boardcol"><div id="b"></div></div><aside class="card"><h2 id="lt" style="margin-top:0"></h2><p class="muted" id="ld"></p><div id="lp"></div><div id="lm" class="coach" hidden></div><div class="ctrls" id="lc"></div></aside></div>' +
+    '<h2 class="sect">All ideas</h2><div class="grid3" id="lcards"></div></section>';
+  board = new Board($('#b'), { interactive: true, canMove: function () { return !busy && !done; }, onMove: onMove });
+  function refresh() { $('#lupg').innerHTML = upgradeHtml(); $('#lcards').innerHTML = cards(); $$('[data-solve]').forEach(function (bt) { bt.onclick = function () { load(+bt.dataset.solve); window.scrollTo(0, 0); }; }); }
+  function load(i) {
+    if (locked(i)) return;
+    cur = i; busy = false; done = false; var x = list[i]; startPos = parseFEN(x[2]);
+    board.flip = startPos.turn === 1; board.set(startPos, null, []);
+    $('#lt').textContent = x[0]; $('#ld').textContent = x[1];
+    $('#lp').innerHTML = '<p><b>' + phaseWord(startPos.turn) + ' to move.</b> Play a move that fits this idea. ' + (tried() == null && Acct.limited() ? '<span class="muted small">You get one free puzzle in this guide.</span>' : '') + '</p>';
+    $('#lm').hidden = true; $('#lc').innerHTML = '<button class="b alt sm" id="lhint">Hint</button>';
+    $('#lhint').onclick = function () { busy = true; Engine.ask(toFEN(startPos), LVL.fast.d, LVL.fast.ms).then(function (r) { busy = false; var bm = r.best ? moveFromUciSafe(startPos, uci(r.best)) : null; if (bm && !done) { board.hint = bm.f; board.render(); } }); };
+    refresh();
+  }
+  function say(kind, html) { var m = $('#lm'); m.hidden = false; m.innerHTML = '<div class="hd"><span class="dotc c-' + kind + '"></span>' + (kind === 'best' ? 'Good move' : 'Not the best choice') + '</div>' + html; }
+  function onMove(m) {
+    if (busy || done) return;
+    busy = true; var pos = startPos, after = makeMove(pos, m), cfg = LVL.std;
+    if (tried() == null) { store.learn[cat] = cur; save(); }
+    board.set(after, m, []); $('#lc').innerHTML = ''; $('#lm').hidden = false; $('#lm').innerHTML = '<p class="muted">Checking your move with the engine…</p>';
+    Engine.ask(toFEN(pos), cfg.d, cfg.ms).then(function (r0) {
+      var best = r0.best ? moveFromUciSafe(pos, uci(r0.best)) : null, bestSan = best ? sanOf(pos, best) : '';
+      if (gameStatus(after) === 'checkmate') return { loss: 0, bestSan: bestSan };
+      return Engine.ask(toFEN(after), cfg.d, cfg.ms).then(function (r1) { return { loss: Math.max(0, wp(r0.score) - wp(-r1.score)), bestSan: bestSan }; });
+    }).then(function (res) {
+      busy = false; done = true; var ok = res.loss < 8, played = sanOf(pos, m);
+      say(ok ? 'best' : 'blunder', '<p><b>' + esc(played) + '</b> ' + (ok ? 'keeps the position in good shape.' : 'gives up some of your advantage.') + (res.bestSan && res.bestSan !== played ? ' The engine\'s first choice was <b>' + esc(res.bestSan) + '</b>.' : '') + '</p><p class="muted">Idea to remember: ' + esc(list[cur][1]) + '</p>');
+      $('#lc').innerHTML = '<button class="b alt sm" id="lagain">Try again</button><a class="btn alt sm" href="#/board/fen/' + encodeURIComponent(list[cur][2]) + '">Open on board</a>';
+      $('#lagain').onclick = function () { load(cur); };
+      refresh();
+    }).catch(function () { busy = false; done = false; board.set(startPos, null, []); say('blunder', '<p>The engine could not check that move. Try again.</p>'); });
+  }
+  load(tried() != null ? tried() : 0);
+  return function () { };
+}
+function viewMiddlegame() { return viewLearn('mid'); }
+function viewEndgame() { return viewLearn('end'); }
+
+var routes = { middlegame: viewMiddlegame, endgame: viewEndgame, about: viewAbout, home: viewHome, play: viewPlay, analyze: viewAnalyze, board: viewBoard, train: viewTrain, coach: viewCoach, openings: viewOpenings, account: viewAccount, settings: viewSettings };
 var cleanup = null;
 function route() {
   if (cleanup) { try { cleanup(); } catch (e) { } cleanup = null; }
