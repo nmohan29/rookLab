@@ -3271,7 +3271,7 @@ function viewLearn(cat) {
     return upgradeCardHtml('You\'ve tried your free ' + (isMid ? 'middlegame' : 'endgame') + ' puzzle', 'Go Pro to solve every puzzle in this guide and unlock the rest of RookLab.');
   }
   function card(x, i) {
-    if (!x[2]) return '<div class="card step"><h3>' + esc(x[0]) + '</h3><p class="muted">' + esc(x[1]) + '</p><div class="row"><span class="tag">Puzzle coming soon</span></div></div>';
+    if (!x[2]) return '';
     var lk = locked(i);
     return '<div class="card step"><h3>' + esc(x[0]) + '</h3><p class="muted">' + esc(x[1]) + '</p><div class="row">' +
       (lk ? '<span class="tag">Pro</span>' : '<button class="b sm" data-solve="' + i + '">' + (tried() === i ? 'Back to puzzle' : 'Solve a puzzle') + '</button>') +
@@ -3283,7 +3283,7 @@ function viewLearn(cat) {
     MIDLV.forEach(function (L) {
       h += '<h2 class="sect" style="grid-column:1/-1">' + esc(L.name) + '</h2><p class="muted" style="grid-column:1/-1;margin-top:-6px">' + esc(L.blurb) + '</p>';
       L.groups.forEach(function (G) {
-        h += '<h3 style="grid-column:1/-1;margin:10px 0 0">' + esc(G.name) + '</h3>';
+        if (G.topics.some(function (t) { return t[2]; })) h += '<h3 style="grid-column:1/-1;margin:10px 0 0">' + esc(G.name) + '</h3>';
         G.topics.forEach(function (t) { h += card(t, i++); });
       });
     });
