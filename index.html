@@ -312,6 +312,48 @@ input[type=password]{background:var(--card);color:var(--ink);border:1px solid va
 .side{font-size:12px;font-weight:700;padding:2px 10px;border-radius:99px;background:var(--line);color:var(--ink)}
 .side.s0{background:#f4f1ea;color:#2a2622;border:1px solid var(--line)}.side.s1{background:#2f3a3d;color:#f1f1ee}
 
+/* ===== Kids mode ===== */
+.kidsbtn{border:2px solid var(--accent);background:transparent;color:var(--accent);border-radius:999px;padding:5px 12px;font:700 13px system-ui;cursor:pointer}
+.kidsbtn:hover{background:var(--accent);color:var(--accent-ink)}
+.starchip{background:#FFC83D;color:#5a3d00;border-radius:999px;padding:4px 12px;font:800 14px system-ui}
+html[data-kids]{--bg:#FFF6DC;--card:#FFFFFF;--ink:#2B1B5E;--mute:#6B5C94;--line:#F0DFA8;--accent:#7C4DFF;--accent-ink:#fff;--amber:#FF9F1C;font-size:18px}
+html[data-kids] body{background-image:radial-gradient(circle at 12px 12px,rgba(124,77,255,.10) 3px,transparent 4px);background-size:44px 44px;font-family:"Trebuchet MS","Segoe UI",system-ui,sans-serif}
+html[data-kids] nav a,html[data-kids] #themebtn,html[data-kids] .right a[data-r=settings]{display:none}
+html[data-kids] nav a[data-r=home],html[data-kids] nav a[data-r=play]{display:inline-block;font-size:17px;font-weight:700}
+html[data-kids] .card{border-radius:22px;border:2px solid var(--line)}
+html[data-kids] .btn,html[data-kids] button.b{border-radius:999px;font-weight:800;padding:10px 20px}
+.btn.big{font-size:20px;padding:14px 28px}
+.kids h1{font-family:"Trebuchet MS",system-ui,sans-serif;font-size:32px}
+.khero{display:flex;gap:18px;align-items:center;flex-wrap:wrap;margin-bottom:18px}
+.mascot{width:130px;height:auto;animation:kbob 2.4s ease-in-out infinite}
+@keyframes kbob{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+.kbubble{background:#fff;border:3px solid var(--accent);border-radius:24px;padding:14px 20px;position:relative;font-size:19px;max-width:560px}
+.kbubble p{margin:0}
+.kbubble h1{margin:0 0 6px}
+.ktot{margin-top:8px;font-weight:800;color:#B26B00}
+.kmap{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:16px}
+.kcard{display:flex;flex-direction:column;align-items:center;gap:6px;text-decoration:none;color:var(--ink);background:#fff;border:3px solid var(--line);border-radius:26px;padding:18px 12px;box-shadow:0 5px 0 var(--line);transition:transform .12s}
+.kcard:hover{transform:translateY(-4px);border-color:var(--accent)}
+.kcard.got{background:#F1EAFF;border-color:var(--accent)}
+.kcard b{font-size:19px;text-align:center}
+.knum{width:44px;height:44px;border-radius:50%;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;font:800 22px system-ui}
+.kgo{background:var(--amber);color:#fff;border-radius:999px;padding:5px 16px;font-weight:800}
+.kstar{color:#d9cfa3;font-size:24px}.kstar.on{color:#FFB400}
+.kst.big .kstar{font-size:40px}
+.kteach{display:flex;gap:10px;align-items:center}
+.kteach .mascot{width:92px;flex:none}
+.kside .kbubble{font-size:18px;padding:10px 16px}
+.kdots{display:flex;gap:8px;margin:12px 0}
+.kdot{width:16px;height:16px;border-radius:50%;background:var(--line)}.kdot.cur{background:var(--amber)}.kdot.on{background:#35C07E}
+.kbadge{text-align:center;margin-top:12px;position:relative;overflow:hidden;border-radius:20px;padding:10px}
+.kmedal{width:92px;height:92px;border-radius:50%;margin:0 auto 8px;background:radial-gradient(circle at 35% 30%,#FFE58A,#FFB400);border:5px solid #FF9F1C;color:#fff;font-size:52px;display:flex;align-items:center;justify-content:center;animation:kpop .6s cubic-bezier(.2,1.6,.4,1)}
+@keyframes kpop{from{transform:scale(0) rotate(-40deg)}to{transform:scale(1) rotate(0)}}
+.kconf{position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle,#FF6B9D 3px,transparent 4px) 10% 20%/60px 60px,radial-gradient(circle,#35C07E 3px,transparent 4px) 40% 60%/70px 70px,radial-gradient(circle,#4DABF7 3px,transparent 4px) 70% 30%/50px 50px;background-repeat:no-repeat;animation:kfall 2.2s linear 2}
+@keyframes kfall{from{background-position:10% -40px,40% -60px,70% -30px;opacity:1}to{background-position:10% 260px,40% 300px,70% 280px;opacity:0}}
+@media (max-width:640px){.mascot{width:96px}.kbubble{font-size:17px}}
+html[data-kids] .sq.hint{box-shadow:inset 0 0 0 5px #FF9F1C;animation:khint 1s ease-in-out infinite}
+@keyframes khint{50%{box-shadow:inset 0 0 0 9px #FF9F1C}}
+
 </style>
 </head>
 <body>
@@ -328,15 +370,11 @@ input[type=password]{background:var(--card);color:var(--ink);border:1px solid va
     <a href="#/endgame" data-r="endgame">Endgame</a>
     <a href="#/openings" data-r="openings">Openings</a>
   </nav>
-  <div class="right"><button class="themebtn" id="themebtn" aria-label="Toggle dark mode"></button><a href="#/settings" data-r="settings">Settings</a><a href="#/account" data-r="account" class="signin" id="signin">Sign in</a></div>
+  <div class="right"><span class="starchip" id="starchip" hidden></span><button class="kidsbtn" id="kidsbtn" aria-label="Kids mode">Kids mode</button><button class="themebtn" id="themebtn" aria-label="Toggle dark mode"></button><a href="#/settings" data-r="settings">Settings</a><a href="#/account" data-r="account" class="signin" id="signin">Sign in</a></div>
 </header>
 <main id="view"></main>
 <footer>
   <span>Support: <a href="mailto:support@rooklab.site">support@rooklab.site</a></span>
-  <span id="engname"></span>
-  <button class="b alt sm" id="exp">Export data</button>
-  <label class="btn alt sm" style="cursor:pointer;padding:5px 10px;font-size:14px">Import data<input id="impf" type="file" accept=".json" hidden></label>
-  <button class="b alt sm" id="wipe">Reset</button>
 </footer>
 <noscript>This app needs JavaScript.</noscript>
 <script id="core-src">
@@ -1298,6 +1336,7 @@ var BOARDS = {
   plum:   { n: 'Plum',   lt: '#EFE9F2', dk: '#8A74A8', fr: '#58476F' },
   walnut: { n: 'Walnut', lt: '#E4C9A0', dk: '#9A6B45', fr: '#5A3E29' }
 };
+var KIDBOARD = { n: 'Kids', lt: '#FFF3C4', dk: '#7CCFBE', fr: '#7C4DFF' };
 var PIECESETS = { classic: 'Classic', flat: 'Flat', glyph: 'Text' };
 var PIECE_SPRITE = '<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true"><defs>' +
   '<symbol id="pP" viewBox="0 0 45 45"><circle cx="22.5" cy="13" r="5.3"/><path d="M17.3 20.2h10.4l-1.2 2.4h-8z"/><path d="M18.8 22.6c-1.7 4.4-4.4 7.8-5.3 12.4h18c-.9-4.6-3.6-8-5.3-12.4z"/><path d="M11.5 35h22v4.2h-22z"/></symbol>' +
@@ -1315,13 +1354,15 @@ function pieceHtml(t, color) {
 }
 
 var Look = {
-  board: 'lab', pieces: 'classic', mode: 'auto',
-  load: function () { var p = (store.prefs = store.prefs || {}); this.board = BOARDS[p.board] ? p.board : 'lab'; this.pieces = PIECESETS[p.pieces] ? p.pieces : 'classic'; this.mode = ['auto', 'light', 'dark'].indexOf(p.mode) >= 0 ? p.mode : 'auto'; this.apply(); },
+  board: 'lab', pieces: 'classic', mode: 'auto', kids: false,
+  load: function () { var p = (store.prefs = store.prefs || {}); this.board = BOARDS[p.board] ? p.board : 'lab'; this.pieces = PIECESETS[p.pieces] ? p.pieces : 'classic'; this.mode = ['auto', 'light', 'dark'].indexOf(p.mode) >= 0 ? p.mode : 'auto'; this.kids = !!p.kids; this.apply(); },
   apply: function () {
-    var b = BOARDS[this.board], r = document.documentElement;
+    var b = this.kids ? KIDBOARD : BOARDS[this.board], r = document.documentElement, mode = this.kids ? 'light' : this.mode;
+    if (this.kids) r.setAttribute('data-kids', '1'); else r.removeAttribute('data-kids');
     r.style.setProperty('--lt', b.lt); r.style.setProperty('--dk', b.dk); r.style.setProperty('--frame', b.fr);
     document.body.dataset.pieces = this.pieces;
-    if (this.mode === 'auto') r.removeAttribute('data-theme'); else r.setAttribute('data-theme', this.mode);
+    if (mode === 'auto') r.removeAttribute('data-theme'); else r.setAttribute('data-theme', mode);
+    var kb = document.getElementById('kidsbtn'); if (kb) kb.textContent = this.kids ? 'Grown-up mode' : 'Kids mode';
     var tb = document.getElementById('themebtn'); if (tb) { var dark = this.mode === 'dark' || (this.mode === 'auto' && window.matchMedia && matchMedia('(prefers-color-scheme:dark)').matches); tb.textContent = dark ? '\u2600' : '\u263E'; tb.title = dark ? 'Switch to light mode' : 'Switch to dark mode'; }
     if (!document.getElementById('sprite')) { var d = document.createElement('div'); d.id = 'sprite'; d.innerHTML = PIECE_SPRITE; document.body.insertBefore(d, document.body.firstChild); }
   },
@@ -2131,8 +2172,9 @@ function viewSettings() {
     '<p class="small muted">RookLab reads your public games and ratings from the Chess.com and Lichess public APIs. It never asks for your password. Private games are not available through these APIs, and a username is not proof of ownership.</p></div>' +
     '<div class="card"><h2>RookLab account</h2><p class="muted">' + (Acct.enabled() ? (Acct.sess && Acct.sess.user ? 'Signed in as ' + esc(Acct.sess.user.email) + '.' : 'Not signed in. Sign in to sync across devices.') : 'Accounts are switched off in this copy.') + '</p>' +
     (Acct.enabled() ? '<a class="btn alt sm" href="#/account">Open account</a>' : '') +
-    lookPanel() + '<h3>Engine</h3><p class="muted">' + esc(Engine.name) + '</p><h3>Your data</h3><p class="small muted">Games, reviews and puzzles are stored in this browser. Use Export data in the footer to back them up.</p><h3>About</h3><p class="small muted"><a href="#/about">About &amp; credits</a> · Support: <a href="mailto:support@rooklab.site">support@rooklab.site</a></p></div></div></section>';
+    lookPanel() + '<h3>Engine</h3><p class="muted">' + esc(Engine.name) + '</p><h3>Your data</h3><p class="small muted">Games, reviews and puzzles are stored in this browser. Use the buttons below to back them up or restore them.</p><div class="ctrls"><button class="b alt sm" id="exp">Export data</button><label class="btn alt sm" style="cursor:pointer">Import data<input id="impf" type="file" accept=".json" hidden></label><button class="b alt sm" id="wipe">Reset</button></div><h3>About</h3><p class="small muted"><a href="#/about">About &amp; credits</a> · Support: <a href="mailto:support@rooklab.site">support@rooklab.site</a></p></div></div></section>';
   wireConnect('s', viewSettings);
+  $('#exp').onclick = exportData; $('#impf').onchange = importData; $('#wipe').onclick = wipeData;
   $$('[data-mode]').forEach(function (b) { b.onclick = function () { Look.set('mode', b.dataset.mode); viewSettings(); }; });
   $$('[data-board]').forEach(function (b) { b.onclick = function () { Look.set('board', b.dataset.board); viewSettings(); }; });
   $$('[data-pset]').forEach(function (b) { b.onclick = function () { Look.set('pieces', b.dataset.pset); viewSettings(); }; });
@@ -2153,7 +2195,7 @@ function viewAbout() {
     '<li><b>Games:</b> optional imports use the public APIs of Chess.com and Lichess, under their own terms. RookLab never asks for a password and only reads public data.</li>' +
     '<li><b>Artwork:</b> the pieces, icons, logo and illustrations were drawn for RookLab.</li>' +
     '<li><b>Content:</b> opening names are factual labels, the explanations are generated by RookLab\'s own code, and the sample game (Morphy vs. Duke of Brunswick and Count Isouard, 1858) is in the public domain.</li></ul>' +
-    '<h3>Your data</h3><p>Games, reviews and settings stay in your browser unless you sign in to sync. Use Export data in the footer to back them up.</p></div></section>';
+    '<h3>Your data</h3><p>Games, reviews and settings stay in your browser unless you sign in to sync. Use Export data on the Settings page to back them up.</p></div></section>';
 }
 
 /* ===== RookLab accounts: Supabase email login + cloud sync + Stripe links (plain fetch, no libraries) ===== */
@@ -3080,31 +3122,104 @@ function viewOpenings() {
 
 /* ---------------- router, data tools, boot ---------------- */
 
+
+/* ---------------- MIDDLEGAME curriculum: levels > groups > topics (original wording) ---------------- */
+var MIDLV = (function () {
+  function T(t, x, f) { return [t, x, f || null]; }
+  var adv = STRAT.map(function (s) { return [s[0], s[1], s[2]]; });
+  return [
+    { name: 'Beginner', blurb: 'Notice what is undefended, make double hits, and finish simple mates.', groups: [
+      { name: 'Spot and grab', topics: [
+        T('Spot the loose piece', 'A piece nobody guards can simply be taken. Before every move, look for enemy pieces with no defender, and keep your own guarded.', 'rnbqkb1r/ppp1pppp/8/3p4/3n4/5N2/PPPPBPPP/RNBQK2R w KQkq - 0 1'),
+        T('Tally the guards', 'Count how many of your pieces attack a square and how many defend it. A trade only works when your count and piece values come out ahead.'),
+        T('Swap smart', 'Trade when it helps: when you are ahead, when it removes a strong enemy piece, or when it breaks up their king cover. Avoid trades that help them.'),
+        T('Read their threat', 'After each enemy move ask what it now attacks and what it wants next. Answer that before pursuing your own idea.'),
+        T('Forcing-move scan', 'List checks first, then captures, then threats. Forcing moves limit the reply and often lead straight to a win.', '3r2k1/5ppp/8/8/8/8/5PPP/3RR1K1 w - - 0 1')] },
+      { name: 'Double hits', topics: [
+        T('Knight double-hit', 'A knight jump can attack two things at once, and a check plus a piece is the strongest version.', '3q3k/8/8/4N3/8/8/8/4K3 w - - 0 1'),
+        T('Pawn double-hit', 'A small pawn push that attacks two bigger pieces wins material, since they cannot both step away.', '4k3/8/8/2n1n3/8/3P4/8/3QK3 w - - 0 1'),
+        T('Frozen piece', 'A piece that cannot move without exposing something behind it is easy to pile pressure on.', '4k3/8/4n3/8/3P4/4R3/8/4K3 w - - 0 1'),
+        T('Line-up skewer', 'Attack a valuable piece so that when it leaves, the piece behind it falls.')] },
+      { name: 'First mates', topics: [
+        T('Back-rank mate', 'A king boxed in by its own pawns can be mated by a rook or queen on the back row.', '6k1/5ppp/8/8/8/8/8/R3K3 w - - 0 1'),
+        T('Queen and king mate', 'Your queen gives the check while your king takes away the escape squares.', '7k/8/6K1/8/8/8/8/1Q6 w - - 0 1'),
+        T('Corner rook mate', 'A knight can seal the escape squares while a rook delivers the final check.', '7k/6p1/5N2/8/8/8/8/R3K3 w - - 0 1'),
+        T('Two-bishop cross', 'Bishops on neighbouring diagonals cover the squares around a king and finish the job.', '2kr4/3p4/8/8/5B2/8/4B3/4K3 w - - 0 1')] }
+    ] },
+    { name: 'Intermediate', blurb: 'Tactical patterns that win material, plus classic mating nets.', groups: [
+      { name: 'Winning material', topics: [
+        T('Pressure on a frozen piece', 'Add attackers to a piece that is stuck in place until it falls.', '4k3/3n4/8/1B2p3/8/5N2/8/4K3 w - - 0 1'),
+        T('Uncover an attack', 'Move one piece so that another behind it suddenly attacks, ideally with check.', '3k4/8/1q6/8/3B4/8/8/3RK3 w - - 0 1'),
+        T('Two checks at once', 'A move that gives check twice leaves only a king move as the answer.'),
+        T('Take the guard', 'Capture or chase the piece that defends your real target, then collect the target.', '4k3/8/2n5/1B2p3/8/5N2/8/4K3 w - - 0 1'),
+        T('Overworked defender', 'One piece guarding two things cannot do both. Hit one and the other drops.', '2r3k1/5ppp/2n5/8/8/8/5PPP/2R1R1K1 w - - 0 1'),
+        T('Trapped piece', 'A piece with no safe squares can be won even if it is not attacked right now.'),
+        T('Pull-away', 'Force a defender off its post so something else becomes loose.'),
+        T('Lure square', 'Tempt a piece onto a square where it can be captured with gain.'),
+        T('Queening tricks', 'A far-advanced pawn can win by force when pieces are tied to stopping it.', '8/P5k1/8/8/8/8/5K2/1r6 w - - 0 1'),
+        T('In-between move', 'Instead of the expected reply, insert a stronger forcing move first.'),
+        T('Last-gasp capture', 'Before a piece is lost, grab something with it.')] },
+      { name: 'Classic mates', topics: [
+        T('Smothered mate', 'A king hemmed in by its own pieces can be mated by a lone knight.', '6rk/6pp/8/4N3/8/1Q6/8/6K1 w - - 0 1'),
+        T('Rook and knight mate', 'A rook on the file and a knight guarding the escape squares finish a king on the edge.', '8/4N1pk/8/8/8/R7/8/4K3 w - - 0 1'),
+        T('Hook mate', 'A rook backed by a knight and pawn closes the corner.'),
+        T('Mate in two', 'Find a quiet or forcing first move that leaves no defence to the second.')] }
+    ] },
+    { name: 'Advanced', blurb: 'Attacking plans, combinations, and long-term strategy.', groups: [
+      { name: 'Attack and calculation', topics: [
+        T('Move order', 'The same moves in a different order can fail or win. Test the most forcing order first.'),
+        T('Clear the way', 'Move a piece off a line so a rook or bishop behind it gets to work.', '6k1/5ppp/8/8/3N4/8/3R1PPP/3R2K1 w - - 0 1'),
+        T('Cut the line', 'Drop a piece between an enemy piece and what it protects.'),
+        T('X-ray defence', 'A piece can defend through another piece along a line.'),
+        T('Bishop sac on h7', 'A classic sacrifice against a castled king when the follow-up attack is ready.'),
+        T('Weak f-pawn strike', 'The f7 or f2 square is guarded only by the king early on, so it draws attacks.'),
+        T('Chase the bare king', 'Checks that drive an exposed king into your pieces.'),
+        T('Pay to break through', 'Give material to open lines when the attack that follows is decisive.'),
+        T('Only move to survive', 'When defending, look for the single move that holds everything together.'),
+        T('Strike back', 'Answer an attack with a bigger threat of your own.'),
+        T('Hidden resources', 'When the position looks lost, check for stalemate tricks, perpetual check and surprise defences.')] },
+      { name: 'Plans, pieces and pawn structures', topics: adv }
+    ] }
+  ];
+})();
+function midFlat() { var a = []; MIDLV.forEach(function (L, li) { L.groups.forEach(function (G, gi) { G.topics.forEach(function (t) { a.push({ l: li, g: gi, x: t }); }); }); }); return a; }
+
 /* ---------------- MIDDLEGAME / ENDGAME GUIDES with one free puzzle per category ---------------- */
 function viewLearn(cat) {
-  var isMid = cat === 'mid', list = isMid ? STRAT : ENDG, board, cur = 0, busy = false, done = false, startPos;
+  var isMid = cat === 'mid', flat = isMid ? midFlat() : null, list = isMid ? flat.map(function (o) { return o.x; }) : ENDG, key = isMid ? 'mid2' : cat, board, cur = 0, busy = false, done = false, startPos;
   store.learn = store.learn || {};
   var title = isMid ? 'Middlegame planning' : 'Endgame planning';
   var intro = isMid
     ? 'Strong players read a middlegame by its imbalances, the ways the two sides differ, then pick a plan that uses theirs and limits the opponent\'s. Read each idea, then test it on the board.'
     : 'Games are often decided in the ending, and the same planning habits help earlier. These are short summaries in RookLab\'s own words. Read each idea, then test it on the board.';
-  function tried() { return store.learn[cat]; }
+  function tried() { var v = store.learn[key]; return (v != null && list[v] && list[v][2]) ? v : null; }
   function locked(i) { return Acct.limited() && tried() != null && tried() !== i; }
   function upgradeHtml() {
     if (!(Acct.limited() && tried() != null)) return '';
     return upgradeCardHtml('You\'ve tried your free ' + (isMid ? 'middlegame' : 'endgame') + ' puzzle', 'Go Pro to solve every puzzle in this guide and unlock the rest of RookLab.');
   }
+  function card(x, i) {
+    if (!x[2]) return '<div class="card step"><h3>' + esc(x[0]) + '</h3><p class="muted">' + esc(x[1]) + '</p><div class="row"><span class="tag">Puzzle coming soon</span></div></div>';
+    var lk = locked(i);
+    return '<div class="card step"><h3>' + esc(x[0]) + '</h3><p class="muted">' + esc(x[1]) + '</p><div class="row">' +
+      (lk ? '<span class="tag">Pro</span>' : '<button class="b sm" data-solve="' + i + '">' + (tried() === i ? 'Back to puzzle' : 'Solve a puzzle') + '</button>') +
+      '<a class="btn alt sm" href="#/board/fen/' + encodeURIComponent(x[2]) + '">Open on board</a></div></div>';
+  }
   function cards() {
-    return list.map(function (x, i) {
-      var lk = locked(i);
-      return '<div class="card step"><h3>' + esc(x[0]) + '</h3><p class="muted">' + esc(x[1]) + '</p><div class="row">' +
-        (lk ? '<span class="tag">Pro</span>' : '<button class="b sm" data-solve="' + i + '">' + (tried() === i ? 'Back to puzzle' : 'Solve a puzzle') + '</button>') +
-        '<a class="btn alt sm" href="#/board/fen/' + encodeURIComponent(x[2]) + '">Open on board</a></div></div>';
-    }).join('');
+    if (!isMid) return list.map(card).join('');
+    var h = '', i = 0;
+    MIDLV.forEach(function (L) {
+      h += '<h2 class="sect" style="grid-column:1/-1">' + esc(L.name) + '</h2><p class="muted" style="grid-column:1/-1;margin-top:-6px">' + esc(L.blurb) + '</p>';
+      L.groups.forEach(function (G) {
+        h += '<h3 style="grid-column:1/-1;margin:10px 0 0">' + esc(G.name) + '</h3>';
+        G.topics.forEach(function (t) { h += card(t, i++); });
+      });
+    });
+    return h;
   }
   $('#view').innerHTML = '<section class="page"><h1>' + title + '</h1><p class="muted" style="max-width:720px">' + intro + '</p><div id="lupg"></div>' +
     '<div class="split"><div class="boardcol"><div id="b"></div></div><aside class="card"><h2 id="lt" style="margin-top:0"></h2><p class="muted" id="ld"></p><div id="lp"></div><div id="lm" class="coach" hidden></div><div class="ctrls" id="lc"></div></aside></div>' +
-    '<h2 class="sect">All ideas</h2><div class="grid3" id="lcards"></div></section>';
+    '<h2 class="sect">' + (isMid ? 'Levels and topics' : 'All ideas') + '</h2><div class="grid3" id="lcards"></div></section>';
   board = new Board($('#b'), { interactive: true, canMove: function () { return !busy && !done; }, onMove: onMove });
   function refresh() { $('#lupg').innerHTML = upgradeHtml(); $('#lcards').innerHTML = cards(); $$('[data-solve]').forEach(function (bt) { bt.onclick = function () { load(+bt.dataset.solve); window.scrollTo(0, 0); }; }); }
   function load(i) {
@@ -3121,7 +3236,7 @@ function viewLearn(cat) {
   function onMove(m) {
     if (busy || done) return;
     busy = true; var pos = startPos, after = makeMove(pos, m), cfg = LVL.std;
-    if (tried() == null) { store.learn[cat] = cur; save(); }
+    if (tried() == null) { store.learn[key] = cur; save(); }
     board.set(after, m, []); $('#lc').innerHTML = ''; $('#lm').hidden = false; $('#lm').innerHTML = '<p class="muted">Checking your move with the engine…</p>';
     Engine.ask(toFEN(pos), cfg.d, cfg.ms).then(function (r0) {
       var best = r0.best ? moveFromUciSafe(pos, uci(r0.best)) : null, bestSan = best ? sanOf(pos, best) : '';
@@ -3135,42 +3250,135 @@ function viewLearn(cat) {
       refresh();
     }).catch(function () { busy = false; done = false; board.set(startPos, null, []); say('blunder', '<p>The engine could not check that move. Try again.</p>'); });
   }
-  load(tried() != null ? tried() : 0);
+  var first = tried(); if (first == null) { first = 0; while (list[first] && !list[first][2]) first++; } load(first);
   return function () { };
 }
 function viewMiddlegame() { return viewLearn('mid'); }
 function viewEndgame() { return viewLearn('end'); }
 
-var routes = { middlegame: viewMiddlegame, endgame: viewEndgame, about: viewAbout, home: viewHome, play: viewPlay, analyze: viewAnalyze, board: viewBoard, train: viewTrain, coach: viewCoach, openings: viewOpenings, account: viewAccount, settings: viewSettings };
+/* ---------------- KIDS MODE: story lessons with stars and badges (ages 5 to 8) ---------------- */
+function kd() { store.kids = store.kids || { stars: 0, done: {} }; return store.kids; }
+function sqIdx(n) { return (8 - +n[1]) * 8 + 'abcdefgh'.indexOf(n[0]); }
+var MASCOT = '<svg class="mascot" viewBox="0 0 120 130" aria-hidden="true"><ellipse cx="60" cy="122" rx="38" ry="6" fill="rgba(0,0,0,.12)"/><path d="M24 20h14v12h12V20h20v12h12V20h14v38H24z" fill="#FFC83D" stroke="#C98A00" stroke-width="3" stroke-linejoin="round"/><path d="M30 58h60l6 50H24z" fill="#FFD966" stroke="#C98A00" stroke-width="3" stroke-linejoin="round"/><path d="M18 108h84v12H18z" fill="#7C4DFF" stroke="#5A34C7" stroke-width="3" stroke-linejoin="round"/><circle cx="48" cy="78" r="9" fill="#fff" stroke="#3a2a00" stroke-width="2.5"/><circle cx="74" cy="78" r="9" fill="#fff" stroke="#3a2a00" stroke-width="2.5"/><circle cx="50" cy="79" r="4.5" fill="#3a2a00"/><circle cx="76" cy="79" r="4.5" fill="#3a2a00"/><path d="M48 94q13 12 26 0" fill="none" stroke="#3a2a00" stroke-width="3.5" stroke-linecap="round"/><circle cx="37" cy="92" r="5" fill="#FF8FA3" opacity=".75"/><circle cx="85" cy="92" r="5" fill="#FF8FA3" opacity=".75"/></svg>';
+var KLESSONS = [
+  { id: 'pawn', title: 'Pawn Path', badge: 'Pawn Pioneer', intro: 'Pawns march forward, one step at a time. Ready?', rounds: [
+    { fen: '4k3/8/8/8/8/8/4P3/4K3 w - - 0 1', goals: ['e4'], say: 'On its very first move, a pawn can hop TWO squares! Move the pawn to the glowing square.' },
+    { fen: '4k3/8/8/8/3p4/4P3/8/4K3 w - - 0 1', goals: ['d4'], say: 'Pawns walk straight, but they capture sideways! Take the other pawn.' },
+    { fen: '8/4P3/8/8/8/8/k7/4K3 w - - 0 1', goals: ['e8'], say: 'Almost there! Walk to the very top and your pawn becomes a super piece. Pick a queen!' }] },
+  { id: 'rook', title: 'Rook Roller', badge: 'Rook Roller', intro: 'Rooks roll in straight lines, up, down, left and right.', rounds: [
+    { fen: '4k3/8/8/8/8/8/8/R3K3 w - - 0 1', goals: ['a8'], say: 'Roll your rook all the way up to the glowing square!' },
+    { fen: '4k3/8/8/8/3R2p1/8/8/4K3 w - - 0 1', goals: ['g4'], say: 'Roll sideways and gobble up the pawn!' }] },
+  { id: 'bishop', title: 'Bishop Glide', badge: 'Bishop Glider', intro: 'Bishops slide corner to corner, along the diagonals.', rounds: [
+    { fen: '4k3/8/8/8/8/8/8/2B1K3 w - - 0 1', goals: ['h6'], say: 'Slide your bishop on the diagonal to the glowing square!' },
+    { fen: '4k3/8/8/1p6/8/8/8/4KB2 w - - 0 1', goals: ['b5'], say: 'Glide up the diagonal and capture the pawn!' }] },
+  { id: 'knight', title: 'Knight Hop', badge: 'Knight Hopper', intro: 'Knights jump in an L shape, and they can hop over anything!', rounds: [
+    { fen: '4k3/8/8/8/8/8/8/1N2K3 w - - 0 1', goals: ['c3'], say: 'Make an L jump: two squares, then one to the side. Hop to the glowing square!' },
+    { fen: '4k3/8/8/8/8/8/5PPP/4K1N1 w - - 0 1', goals: ['f3'], say: 'Your knight is stuck behind pawns, but knights can jump over them! Hop to the glowing square.' },
+    { fen: '4k3/8/5p2/8/4N3/8/8/4K3 w - - 0 1', goals: ['f6'], say: 'Jump and capture the pawn!' }] },
+  { id: 'queen', title: 'Queen Power', badge: 'Queen Champion', intro: 'The queen is the strongest piece. She moves like a rook AND a bishop!', rounds: [
+    { fen: '4k3/8/8/8/8/8/8/3QK3 w - - 0 1', goals: ['h5'], say: 'Zoom your queen along the diagonal to the glowing square!' },
+    { fen: '4k3/8/8/3q4/8/8/8/3QK3 w - - 0 1', goals: ['d5'], say: 'Queen takes queen! Go for it.' }] },
+  { id: 'king', title: 'King Steps', badge: 'King Keeper', intro: 'The king is the most important piece. He moves just one step.', rounds: [
+    { fen: '4k3/8/8/8/8/8/8/4K3 w - - 0 1', goals: ['e2'], say: 'Take one small step forward with your king!' },
+    { fen: '4k3/8/8/8/8/8/r7/4K3 w - - 0 1', goals: ['d1', 'f1'], say: 'Careful! The enemy rook watches the whole row in front of you. Step to a safe square.' }] },
+  { id: 'mate', title: 'Checkmate!', badge: 'Mate Maker', intro: 'Checkmate means the enemy king is trapped. That wins the game!', rounds: [
+    { fen: '6k1/5ppp/8/8/8/8/8/R3K3 w - - 0 1', goals: 'mate', say: 'The black king is hiding behind his pawns. Roll your rook to the top row to trap him!' },
+    { fen: '7k/8/6K1/8/8/8/8/1Q6 w - - 0 1', goals: 'mate', say: 'Your king helps your queen. Find the move that traps the king for good!' }] }
+];
+function kidsStarsTotal() { var d = kd().done, n = 0; Object.keys(d).forEach(function (k) { n += d[k]; }); return n; }
+function paintStars() { var c = $('#starchip'); if (!c) return; c.hidden = !Look.kids; c.textContent = '★ ' + kidsStarsTotal(); }
+function kidSfx(kind) {
+  try {
+    var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; var ctx = new AC(), t = ctx.currentTime, notes = kind === 'win' ? [523, 659, 784, 1047] : [220];
+    notes.forEach(function (f, i) { var o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'triangle'; o.frequency.value = f; g.gain.setValueAtTime(0.0001, t + i * .12); g.gain.exponentialRampToValueAtTime(0.18, t + i * .12 + .02); g.gain.exponentialRampToValueAtTime(0.0001, t + i * .12 + .25); o.connect(g); g.connect(ctx.destination); o.start(t + i * .12); o.stop(t + i * .12 + .3); });
+  } catch (e) { }
+}
+function speak(text) { try { if (!window.speechSynthesis) return; speechSynthesis.cancel(); var u = new SpeechSynthesisUtterance(text); u.rate = 0.9; u.pitch = 1.2; speechSynthesis.speak(u); } catch (e) { } }
+function starsHtml(n) { var h = ''; for (var i = 0; i < 3; i++) h += '<span class="kstar' + (i < n ? ' on' : '') + '">★</span>'; return h; }
+function viewKids(parts) {
+  if (!Look.kids) Look.set('kids', true);
+  paintStars();
+  if (parts && parts[0]) return viewKidLesson(parts[0]);
+  var done = kd().done, total = kidsStarsTotal(), fin = Object.keys(done).length;
+  $('#view').innerHTML = '<section class="page kids"><div class="khero"><div>' + MASCOT + '</div><div class="kbubble"><h1>Hi, I\'m Rooky!</h1><p>Let\'s learn chess together. Pick an adventure and collect stars!</p><div class="ktot">★ ' + total + ' stars &middot; ' + fin + ' of ' + KLESSONS.length + ' badges</div></div></div>' +
+    '<div class="kmap">' + KLESSONS.map(function (l, i) {
+      var n = done[l.id] || 0;
+      return '<a class="kcard' + (n ? ' got' : '') + '" href="#/kids/' + l.id + '"><span class="knum">' + (i + 1) + '</span><b>' + esc(l.title) + '</b><span class="kst">' + starsHtml(n) + '</span><span class="kgo">' + (n ? 'Play again' : 'Start') + '</span></a>';
+    }).join('') + '</div>' +
+    '<div class="card" style="margin-top:22px;text-align:center"><h2>Ready to play a real game?</h2><p class="muted">When you know how all the pieces move, play against the computer.</p><a class="btn big" href="#/play">Play a game</a></div></section>';
+}
+function viewKidLesson(id) {
+  var L = KLESSONS.filter(function (x) { return x.id === id; })[0]; if (!L) { location.hash = '#/kids'; return; }
+  var ri = 0, board, locked = false, pos;
+  $('#view').innerHTML = '<section class="page kids"><div class="row between"><h1 style="margin:0">' + esc(L.title) + '</h1><a href="#/kids" class="btn alt">← All adventures</a></div>' +
+    '<div class="split"><div class="boardcol"><div id="b"></div></div><aside class="card kside"><div class="kteach">' + MASCOT + '<div class="kbubble" id="ksay"></div></div><div class="kdots" id="kdots"></div><div class="ctrls" id="kc"></div><div id="kwin"></div></aside></div></section>';
+  board = new Board($('#b'), { interactive: true, canMove: function () { return !locked; }, onMove: onMove });
+  function say(t) { $('#ksay').innerHTML = '<p>' + esc(t) + '</p>'; $('#ksay').dataset.t = t; }
+  function dots() { $('#kdots').innerHTML = L.rounds.map(function (r, i) { return '<span class="kdot' + (i < ri ? ' on' : i === ri ? ' cur' : '') + '"></span>'; }).join(''); }
+  function round() {
+    var R = L.rounds[ri]; locked = false; pos = parseFEN(R.fen); board.flip = false; board.set(pos, null, []);
+    if (R.goals !== 'mate') { board.hint = sqIdx(R.goals[0]); board.render(); }
+    say((ri === 0 ? L.intro + ' ' : '') + R.say); dots();
+    $('#kc').innerHTML = '<button class="b alt" id="klisten">Read it to me</button>'; $('#klisten').onclick = function () { speak($('#ksay').dataset.t); };
+    $('#kwin').innerHTML = '';
+  }
+  function good(m, after) { var R = L.rounds[ri]; if (R.goals === 'mate') return gameStatus(after) === 'checkmate'; return R.goals.some(function (g) { return sqIdx(g) === m.t; }); }
+  function onMove(m) {
+    if (locked) return; locked = true; var after = makeMove(pos, m);
+    board.set(after, m, []);
+    if (good(m, after)) {
+      kidSfx('win');
+      if (ri + 1 < L.rounds.length) { say('Yay! Great job! Here comes the next one.'); ri++; setTimeout(round, 1200); }
+      else finish();
+    } else {
+      kidSfx('no'); say('Oops, not quite! No problem. Let\'s try again.'); setTimeout(function () { board.set(pos, null, []); var R = L.rounds[ri]; if (R.goals !== 'mate') { board.hint = sqIdx(R.goals[0]); board.render(); } locked = false; }, 1100);
+    }
+  }
+  function finish() {
+    var d = kd().done, first = !d[L.id]; d[L.id] = 3; save(); paintStars(); ri = L.rounds.length; dots();
+    var idx = KLESSONS.indexOf(L), next = KLESSONS[idx + 1];
+    say('You did it! You are amazing!');
+    $('#kc').innerHTML = '';
+    $('#kwin').innerHTML = '<div class="kbadge"><div class="kconf" aria-hidden="true"></div><div class="kmedal">★</div><h2>' + esc(L.badge) + '</h2><div class="kst big">' + starsHtml(3) + '</div><p class="muted">' + (first ? 'New badge earned!' : 'Badge already collected.') + '</p>' +
+      '<div class="ctrls" style="justify-content:center">' + (next ? '<a class="btn big" href="#/kids/' + next.id + '">Next: ' + esc(next.title) + '</a>' : '<a class="btn big" href="#/play">Play a game!</a>') + '<a class="btn alt" href="#/kids">All adventures</a></div></div>';
+  }
+  round();
+  return function () { try { speechSynthesis.cancel(); } catch (e) { } };
+}
+
+var routes = { kids: viewKids, middlegame: viewMiddlegame, endgame: viewEndgame, about: viewAbout, home: viewHome, play: viewPlay, analyze: viewAnalyze, board: viewBoard, train: viewTrain, coach: viewCoach, openings: viewOpenings, account: viewAccount, settings: viewSettings };
 var cleanup = null;
 function route() {
   if (cleanup) { try { cleanup(); } catch (e) { } cleanup = null; }
   var parts = (location.hash.slice(2) || 'home').split('/'), name = parts.shift(), fn = routes[name] || viewHome;
+  if (Look.kids && (name === 'home' || !routes[name])) { name = 'kids'; parts = []; fn = viewKids; }
+  paintStars();
   $$('nav a').forEach(function (a) { a.classList.toggle('on', a.dataset.r === name); });
   window.scrollTo(0, 0);
-  if (Acct.enabled() && ROOKLAB_CONFIG.requireLogin && !Acct.signedIn() && name !== 'about') { viewGate(); return; }
+  if (Acct.enabled() && ROOKLAB_CONFIG.requireLogin && !Acct.signedIn() && name !== 'about' && name !== 'kids' && !Look.kids) { viewGate(); return; }
   var c = fn(parts); if (typeof c === 'function') cleanup = c;
 }
-$('#exp').onclick = function () {
+function exportData() {
   var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(store)], { type: 'application/json' }));
   a.download = 'rooklab-backup-' + new Date().toISOString().slice(0, 10) + '.json'; a.click();
-};
-$('#impf').onchange = function (e) {
+}
+function importData(e) {
   var f = e.target.files[0]; if (!f) return; var r = new FileReader();
   r.onload = function () {
     try { var d = JSON.parse(r.result); if (!d.games || !d.puzzles) throw 0; d.deleted = d.deleted || []; store = d; save(); toast('Backup restored'); route(); } catch (x) { toast('That file is not a RookLab backup'); }
   };
   r.readAsText(f);
-};
-$('#wipe').onclick = function () {
+}
+function wipeData() {
   if (confirm('Delete all saved games, puzzles and progress in this browser?')) { store = { games: [], puzzles: [], deleted: (store.games || []).map(function (g) { return g.id; }) }; save(); seedPuzzles(); route(); }
-};
+}
 Engine.init(); seedPuzzles();
 window.addEventListener('hashchange', function () {
   if (location.hash.indexOf('access_token=') >= 0 || location.hash.indexOf('error_description=') >= 0) Acct.captureHash().then(function () { route(); Acct.boot(); Linked.autoSync(); });
   else route();
 });
 Look.load(); $('#themebtn').onclick = function () { Look.toggle(); };
+$('#kidsbtn').onclick = function () { if (Look.kids) { Look.set('kids', false); location.hash = '#/home'; route(); } else { Look.set('kids', true); location.hash = '#/kids'; route(); } paintStars(); };
 $('#signin').onclick = function (e) { if (!Acct.signedIn()) { e.preventDefault(); openAuth('in'); } };
 Acct.loadSess();
 Acct.captureHash().then(function () { route(); Acct.boot(); Linked.autoSync(); });
