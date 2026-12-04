@@ -332,7 +332,7 @@ input[type=password]{background:var(--card);color:var(--ink);border:1px solid va
 </header>
 <main id="view"></main>
 <footer>
-  <span><a href="#/about">About &amp; credits</a></span>
+  <span>Support: <a href="mailto:support@rooklab.site">support@rooklab.site</a></span>
   <span id="engname"></span>
   <button class="b alt sm" id="exp">Export data</button>
   <label class="btn alt sm" style="cursor:pointer;padding:5px 10px;font-size:14px">Import data<input id="impf" type="file" accept=".json" hidden></label>
@@ -2131,7 +2131,7 @@ function viewSettings() {
     '<p class="small muted">RookLab reads your public games and ratings from the Chess.com and Lichess public APIs. It never asks for your password. Private games are not available through these APIs, and a username is not proof of ownership.</p></div>' +
     '<div class="card"><h2>RookLab account</h2><p class="muted">' + (Acct.enabled() ? (Acct.sess && Acct.sess.user ? 'Signed in as ' + esc(Acct.sess.user.email) + '.' : 'Not signed in. Sign in to sync across devices.') : 'Accounts are switched off in this copy.') + '</p>' +
     (Acct.enabled() ? '<a class="btn alt sm" href="#/account">Open account</a>' : '') +
-    lookPanel() + '<h3>Engine</h3><p class="muted">' + esc(Engine.name) + '</p><h3>Your data</h3><p class="small muted">Games, reviews and puzzles are stored in this browser. Use Export data in the footer to back them up.</p></div></div></section>';
+    lookPanel() + '<h3>Engine</h3><p class="muted">' + esc(Engine.name) + '</p><h3>Your data</h3><p class="small muted">Games, reviews and puzzles are stored in this browser. Use Export data in the footer to back them up.</p><h3>About</h3><p class="small muted"><a href="#/about">About &amp; credits</a> · Support: <a href="mailto:support@rooklab.site">support@rooklab.site</a></p></div></div></section>';
   wireConnect('s', viewSettings);
   $$('[data-mode]').forEach(function (b) { b.onclick = function () { Look.set('mode', b.dataset.mode); viewSettings(); }; });
   $$('[data-board]').forEach(function (b) { b.onclick = function () { Look.set('board', b.dataset.board); viewSettings(); }; });
