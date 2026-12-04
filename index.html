@@ -2345,20 +2345,16 @@ function viewAccount(parts) {
     v.innerHTML = '<section class="page"><h1>Account</h1><div class="card" style="max-width:560px"><div class="row between"><div><b>' + esc(Acct.sess.user.email) + '</b><div class="small muted">Signed in</div></div>' +
       '<span class="tag">' + (pro ? 'Pro' : 'Free') + '</span></div>' +
       (thanks && !pro ? '<p class="small muted">Thanks! Confirming your payment…</p>' : '') +
-      '<h3>Plan</h3>' + (pro ? '<p class="small muted">RookLab Pro is active: unlimited game reviews' + (Acct.lastSync ? ' · synced ' + new Date(Acct.lastSync).toLocaleString() : '') + (Acct.syncing ? ' · syncing…' : '') + (Acct.err ? ' · last error: ' + esc(Acct.err) : '') + '</p>' +
+      (pro ? '<div class="card upgrade" style="margin:12px 0"><h2>' + (thanks ? 'You\'re Pro. Thank you!' : 'RookLab Pro is active') + '</h2><p class="muted">Every puzzle, every game review move and the full Coach are unlocked.</p><div class="ctrls"><a class="btn" href="#/home">Return to RookLab</a><a class="btn alt" href="#/middlegame">Middlegame puzzles</a><a class="btn alt" href="#/endgame">Endgame puzzles</a></div></div>' : '') +
+      '<h3>Plan</h3>' + (pro ? '<p class="small muted">Pro features are unlocked' + (Acct.lastSync ? ' · synced ' + new Date(Acct.lastSync).toLocaleString() : '') + (Acct.syncing ? ' · syncing…' : '') + (Acct.err ? ' · last error: ' + esc(Acct.err) : '') + '</p>' +
         '<div class="ctrls"><button class="b alt" id="async">Sync now</button>' + (ACCOUNT.portalLink ? '<a class="btn alt" href="' + esc(ACCOUNT.portalLink) + '" target="_blank" rel="noopener">Manage subscription</a>' : '') + '</div>' :
         '<p class="small muted">Free plan: the first 5 moves of every game review.</p>' +
         (Acct.limited() || thanks ? '<div class="ctrls">' + (ACCOUNT.paymentLink ? '<a class="btn" href="' + esc(payUrl()) + '">Upgrade to Pro</a>' : '<span class="small muted">Payments are not set up yet.</span>') +
         '<button class="b alt" id="aplan">I already paid: refresh</button></div>' : '')) +
-      '<h3>Password</h3><div class="row"><input type="password" id="npw" placeholder="New password (8+ characters)" autocomplete="new-password"><button class="b alt sm" id="setpw">Change password</button></div><p class="small muted" id="pwmsg"></p>' +
       '<div class="ctrls"><button class="b alt sm" id="aout">Sign out</button></div></div></section>';
     var s = $('#async'); if (s) s.onclick = function () { Acct.sync(true); };
     var p = $('#aplan'); if (p) p.onclick = function () { Acct.fetchPlan().then(function (pl) { toast(pl === 'pro' ? 'Pro is active' : 'Still on Free. It can take a minute after paying.'); Acct.sync(false).then(draw); draw(); }); };
     $('#aout').onclick = function () { Acct.signOut(); draw(); };
-    $('#setpw').onclick = function () {
-      var pw = $('#npw').value, m = $('#pwmsg'); if (pw.length < 8) { m.textContent = 'Use at least 8 characters.'; return; }
-      Acct.setPassword(pw).then(function () { m.textContent = 'Password updated.'; $('#npw').value = ''; }).catch(function (e) { m.textContent = e.message; });
-    };
   }
   Acct.onChange = draw; draw();
   if (thanks && Acct.sess) {
@@ -3239,8 +3235,10 @@ function viewLearn(cat) {
     }).then(function (res) {
       busy = false; done = true; var ok = res.loss < 8, played = sanOf(pos, m);
       say(ok ? 'best' : 'blunder', '<p><b>' + esc(played) + '</b> ' + (ok ? 'keeps the position in good shape.' : 'gives up some of your advantage.') + (res.bestSan && res.bestSan !== played ? ' The engine\'s first choice was <b>' + esc(res.bestSan) + '</b>.' : '') + '</p><p class="muted">Idea to remember: ' + esc(list[cur][1]) + '</p>');
-      $('#lc').innerHTML = '<button class="b alt sm" id="lagain">Try again</button><a class="btn alt sm" href="#/board/fen/' + encodeURIComponent(list[cur][2]) + '">Open on board</a>';
+      var nx = -1; for (var j = cur + 1; j < list.length; j++) { if (list[j][2] && !locked(j)) { nx = j; break; } }
+      $('#lc').innerHTML = (nx >= 0 ? '<button class="b sm" id="lnext">Next puzzle</button>' : '') + '<button class="b alt sm" id="lagain">Try again</button><a class="btn alt sm" href="#/board/fen/' + encodeURIComponent(list[cur][2]) + '">Open on board</a>';
       $('#lagain').onclick = function () { load(cur); };
+      var ln = $('#lnext'); if (ln) ln.onclick = function () { load(nx); };
       refresh();
     }).catch(function () { busy = false; done = false; board.set(startPos, null, []); say('blunder', '<p>The engine could not check that move. Try again.</p>'); });
   }
