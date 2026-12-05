@@ -388,6 +388,34 @@ button.b.alt:hover,.btn.alt:hover{background:var(--line)}
 header.top .right a.signin{background:var(--accent);color:var(--accent-ink)}
 input[type=text],input[type=password],input[type=email],select,textarea{border-radius:12px;background:var(--card);border-color:var(--line)}
 input:focus,select:focus,textarea:focus{outline:2px solid var(--amber);outline-offset:1px}
+/* ===== Home focus (weaknesses + training) ===== */
+.focus{margin:22px 0 8px;padding:22px;border-radius:22px;border:1px solid var(--line);background:linear-gradient(135deg,rgba(229,96,77,.13),rgba(224,176,74,.10) 45%,rgba(91,155,213,.12));position:relative;overflow:hidden}
+.fhead{display:flex;justify-content:space-between;align-items:center;gap:18px}
+.fhead h2{font-size:26px;margin:2px 0 4px}.fhead p{margin:0;color:var(--mute);max-width:560px}
+.fkick{font-size:12px;letter-spacing:1.4px;text-transform:uppercase;font-weight:700;color:#E8954A}
+.fring{width:104px;height:104px;border-radius:50%;display:grid;place-items:center;flex:none}
+.fring>div{width:80px;height:80px;border-radius:50%;background:var(--card);display:flex;flex-direction:column;align-items:center;justify-content:center}
+.fring b{font-size:22px}.fring span{font-size:11px;color:var(--mute)}
+.fsub{margin:20px 0 10px;font-size:17px}
+.fhead+.fsteps{margin-top:18px}
+.fweak{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.fw{background:var(--card);border:1px solid var(--line);border-top:4px solid var(--c);border-radius:16px;padding:14px 16px;display:flex;flex-direction:column;gap:6px}
+.fw h3{margin:2px 0 0;font-size:16px}.fw p{margin:0;color:var(--mute);font-size:14px;flex:1}
+.fw .btn{align-self:flex-start;background:var(--c);color:#1C1712;margin-top:4px}
+.fbadge{font-weight:800;font-size:12px;padding:2px 9px;border-radius:99px;background:var(--c);color:#1C1712}
+.fcount{font-weight:700;color:var(--c)}
+.fbar{height:8px;border-radius:99px;background:var(--line);overflow:hidden}
+.fbar i{display:block;height:100%;border-radius:99px;background:var(--c)}
+.fphase{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.fp{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:8px}
+.fhot{font-size:11px;font-weight:700;padding:1px 8px;border-radius:99px;background:#E5604D;color:#fff;margin-left:4px;vertical-align:1px}
+.fsteps{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.fstep{display:flex;gap:12px;align-items:flex-start;text-decoration:none;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;transition:transform .12s}
+.fstep:hover{transform:translateY(-2px);border-color:var(--sc)}
+.fstep b{flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:var(--sc);color:#1C1712;font-size:16px}
+.fstep h3{margin:2px 0 2px;font-size:15px}.fstep span{color:var(--mute);font-size:13px}
+.fstep.c1{--sc:#E5604D}.fstep.c2{--sc:#E8954A}.fstep.c3{--sc:#4FAF7A}.fstep.c4{--sc:#5B9BD5}.fstep.c5{--sc:#9B7BD4}
+@media (max-width:640px){.fhead{flex-direction:column-reverse;align-items:flex-start}.focus{padding:16px}}
 /* ===== Account page ===== */
 .acctwrap{display:grid;grid-template-columns:220px minmax(0,1fr);gap:28px;align-items:start;max-width:1000px}
 .acctnav{position:sticky;top:76px;display:flex;flex-direction:column;gap:4px}
@@ -420,6 +448,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--amber);outline-o
     <a href="#/play" data-r="play">Play</a>
     <a href="#/train" data-r="train">Train</a>
     <a href="#/coach" data-r="coach">Coach</a>
+    <a href="#/strategy" data-r="strategy">Strategy</a>
     <a href="#/middlegame" data-r="middlegame">Middlegame</a>
     <a href="#/endgame" data-r="endgame">Endgame</a>
     <a href="#/openings" data-r="openings">Openings</a>
@@ -2246,6 +2275,69 @@ var Linked = {
   }
 };
 
+
+/* ===== Home: weaknesses and training plan ===== */
+var TAG2TRAIN = {
+  'missed-mate': ['#/middlegame', 'Mating patterns', 'Middlegame puzzles'],
+  'allowed-mate': ['#/middlegame', 'King safety & mating threats', 'Middlegame puzzles'],
+  'missed-capture': ['#/middlegame', 'Tactics: forks, pins & captures', 'Middlegame puzzles'],
+  'hung-piece': ['#/train', 'Blunder-check drills', 'Your mistake puzzles'],
+  'allowed-capture': ['#/train', 'Defending loose pieces', 'Your mistake puzzles'],
+  'threw-away': ['#/endgame', 'Converting a winning position', 'Endgame puzzles'],
+  'positional': ['#/strategy', 'Plans & pawn structure', 'the Strategy course']
+};
+var PHASE2TRAIN = { Opening: ['#/openings', 'Openings explorer'], Middlegame: ['#/middlegame', 'Middlegame puzzles'], Endgame: ['#/endgame', 'Endgame puzzles'] };
+function homeFocusHtml() {
+  var S, due = store.puzzles.filter(function (x) { return !x.starter && x.due <= Date.now(); }).length;
+  try { S = profileStats(); } catch (e) { S = { games: [] }; }
+  if (!S.games.length) {
+    return '<div class="focus"><div class="fhead"><div><div class="fkick">Your training plan</div><h2>Find your weaknesses</h2><p>Review a few of your games and RookLab shows where your points slip away, then builds training around it.</p></div></div>' +
+      '<div class="fsteps">' +
+      '<a class="fstep c1" href="#/analyze"><b>1</b><div><h3>Review 3 games</h3><span>Every move gets a rating and a coach note.</span></div></a>' +
+      '<a class="fstep c2" href="#/coach"><b>2</b><div><h3>See your weak spots</h3><span>Mistakes are grouped by type and phase.</span></div></a>' +
+      '<a class="fstep c3" href="#/train"><b>3</b><div><h3>Train on your own blunders</h3><span>Each mistake becomes a puzzle to fix.</span></div></a>' +
+      '</div></div>';
+  }
+  var phases = ['Opening', 'Middlegame', 'Endgame'], mv = S.mv, er = S.er;
+  var avg = S.accs.length ? S.accs.reduce(function (a, b) { return a + b; }, 0) / S.accs.length : null;
+  var rates = phases.map(function (p) { return mv[p] >= 5 ? er[p] / mv[p] * 100 : 0; });
+  var worstI = rates.indexOf(Math.max.apply(null, rates)), worst = rates[worstI] > 0 ? phases[worstI] : null;
+  var tagList = Object.keys(S.tags).sort(function (a, b) { return S.tags[b] - S.tags[a]; }), totTags = tagList.reduce(function (a, t) { return a + S.tags[t]; }, 0);
+  var accCol = avg == null ? 'var(--mute)' : avg >= 85 ? '#4FAF7A' : avg >= 70 ? '#E0B04A' : '#E5604D';
+  var deg = avg == null ? 0 : Math.round(avg * 3.6);
+  var sev = ['#E5604D', '#E8954A', '#E0B04A'];
+  var h = '<div class="focus"><div class="fhead"><div><div class="fkick">Your training plan</div><h2>Where your games slip</h2><p>From ' + S.games.length + ' reviewed game' + (S.games.length === 1 ? '' : 's') + '. Fix the top items first: they cost you the most points.</p></div>' +
+    '<div class="fring" style="background:conic-gradient(' + accCol + ' ' + deg + 'deg, var(--line) 0)"><div><b>' + (avg == null ? '–' : Math.round(avg) + '%') + '</b><span>accuracy</span></div></div></div>';
+  // weaknesses
+  h += '<h3 class="fsub">&#9888;&#65039; Top weaknesses</h3><div class="fweak">';
+  if (tagList.length) {
+    h += tagList.slice(0, 3).map(function (t, i) {
+      var tr = TAG2TRAIN[t] || ['#/train', 'Mistake training', 'Your mistake puzzles'], pct = Math.round(S.tags[t] / totTags * 100);
+      return '<div class="fw" style="--c:' + sev[i] + '"><div class="row between"><span class="fbadge">#' + (i + 1) + '</span><span class="fcount">' + S.tags[t] + '&times;</span></div>' +
+        '<h3>' + esc(TAGTXT[t] || t) + '</h3><div class="fbar"><i style="width:' + pct + '%"></i></div><p>' + esc(ADVICE[t] || '') + '</p>' +
+        '<a class="btn sm" href="' + tr[0] + '">Train: ' + esc(tr[1]) + ' &rarr;</a></div>';
+    }).join('');
+  } else h += '<div class="fw" style="--c:#4FAF7A"><h3>No costly mistakes found</h3><p>Your reviewed games are clean. Review a few tougher games to find the next thing to improve.</p><a class="btn sm" href="#/analyze">Review another game &rarr;</a></div>';
+  h += '</div>';
+  // phases
+  h += '<h3 class="fsub">&#128200; Mistakes by phase <span class="small muted" style="font-weight:400">per 100 moves</span></h3><div class="fphase">' + phases.map(function (p, i) {
+    var r = rates[i], col = mv[p] < 5 ? 'var(--line)' : r >= 6 ? '#E5604D' : r >= 3 ? '#E0B04A' : '#4FAF7A', w = Math.min(100, r / 10 * 100);
+    return '<div class="fp"><div class="row between"><b>' + p + (p === worst ? ' <span class="fhot">weakest</span>' : '') + '</b><span>' + (mv[p] < 5 ? 'few moves' : r.toFixed(1)) + '</span></div><div class="fbar" style="--c:' + col + '"><i style="width:' + Math.max(3, w) + '%"></i></div></div>';
+  }).join('') + '</div>';
+  // plan
+  var plan = [];
+  if (due) plan.push(['#/train', due + ' mistake puzzle' + (due === 1 ? '' : 's') + ' due', 'Replay positions from your own games until the right move is automatic.', 'c1']);
+  if (tagList[0]) { var t0 = TAG2TRAIN[tagList[0]] || ['#/train', 'Mistake training', 'Your mistake puzzles']; plan.push([t0[0], t0[1], 'Your most common error: ' + (TAGTXT[tagList[0]] || '').toLowerCase() + '. Practise it in ' + t0[2] + '.', 'c2']); }
+  if (worst) plan.push([PHASE2TRAIN[worst][0], 'Strengthen your ' + worst.toLowerCase(), 'That is where most of your mistakes happen. Work through the ' + PHASE2TRAIN[worst][1] + '.', 'c3']);
+  var sk = Object.keys(S.imbT).filter(function (k) { return IMB2STRAT[k] != null; }).sort(function (a, b) { return S.imbT[b] - S.imbT[a]; })[0];
+  if (sk) { var st = STRAT[IMB2STRAT[sk]]; plan.push(['#/board/fen/' + encodeURIComponent(st[2]), 'Study: ' + st[0], 'This theme was on the board in many of your costly positions.', 'c4']); }
+  plan.push(['#/analyze', 'Review your next game', 'Each review sharpens this plan.', 'c5']);
+  h += '<h3 class="fsub">&#127919; Today\'s training</h3><div class="fsteps">' + plan.slice(0, 4).map(function (x, i) {
+    return '<a class="fstep ' + x[3] + '" href="' + x[0] + '"><b>' + (i + 1) + '</b><div><h3>' + esc(x[1]) + '</h3><span>' + esc(x[2]) + '</span></div></a>';
+  }).join('') + '</div><div class="row" style="margin-top:12px"><a class="btn alt sm" href="#/coach">Full weakness profile &rarr;</a></div></div>';
+  return h;
+}
+
 /* ===== Home hub and Settings ===== */
 function ratingChips(site) {
   var r = (store.ratings || {})[site]; if (!r) return '';
@@ -2288,11 +2380,13 @@ function viewHome() {
   if (!linked) {
     h += '<div class="card prompt"><h2>Bring your games into the lab</h2><p class="muted">Link your Chess.com or Lichess username and RookLab pulls in your recent games. Only your public username is used, never a password.</p>' +
       connectForm('o') + '<div class="row"><a class="btn alt sm" href="#/play">I\'m new here</a><a class="btn alt sm" href="#/analyze">Paste a PGN instead</a></div></div>';
+    h += homeFocusHtml();
   } else {
     h += '<div class="card acctcard">' + [['chesscom', 'Chess.com'], ['lichess', 'Lichess']].filter(function (s) { return p[s[0]]; }).map(function (s) {
       return '<div class="arow"><div><div class="at">@' + esc(p[s[0]]) + '</div><div class="small muted">' + s[1] + '</div></div><div class="rchips">' + ratingChips(s[0]) + '</div></div>';
     }).join('') + '<div class="row"><button class="b alt sm" id="hsync">Sync games</button><a class="btn alt sm" href="#/settings">Manage accounts</a><span class="small muted" id="hmsg"></span></div></div>';
     var games = store.games.slice().sort(function (a, b) { return (b.ts || 0) - (a.ts || 0); }).slice(0, 6);
+    h += homeFocusHtml();
     h += '<div class="row between sect"><h2>Fresh from your games</h2><a href="#/analyze">All games →</a></div>' +
       (games.length ? '<div class="tiles">' + games.map(tileHtml).join('') + '</div>' : '<p class="muted">No games yet. Press Sync games, or play one here.</p>');
   }
@@ -2512,7 +2606,7 @@ function viewAccount(parts) {
     v.innerHTML = '<section class="page"><h1 style="margin-bottom:2px">Account</h1><p class="muted" style="margin-top:0">Your RookLab account, your plan, and the chess sites your games come from.</p>' +
       '<div class="acctwrap"><nav class="acctnav">' +
         '<a href="#" data-ago="asec1" class="on">&#128100;&ensp;Account</a><a href="#" data-ago="asec2">&#128279;&ensp;Connected accounts</a>' +
-        '<a href="#/settings">&#127912;&ensp;Appearance</a><a href="#/settings">&#128190;&ensp;Your data</a><a href="#/coach">&#10024;&ensp;Coach</a><a href="#/middlegame">&#9823;&ensp;Middlegame</a><a href="#/endgame">&#9818;&ensp;Endgame</a>' +
+        '<a href="#/settings">&#127912;&ensp;Appearance</a><a href="#/settings">&#128190;&ensp;Your data</a><a href="#/coach">&#10024;&ensp;Coach</a><a href="#/strategy">&#9819;&ensp;Strategy</a><a href="#/middlegame">&#9823;&ensp;Middlegame</a><a href="#/endgame">&#9818;&ensp;Endgame</a>' +
         '<a href="#" data-ago="asec3">&#8617;&ensp;Sign out</a></nav><div class="acctmain">' +
       (thanks && !pro ? '<div class="card upgrade" style="margin-bottom:16px"><p class="muted" style="margin:0">Thanks! Confirming your payment…</p></div>' : '') +
       (thanks && pro ? '<div class="card upgrade" style="margin-bottom:16px"><h2>You\'re Pro. Thank you!</h2><p class="muted">Every puzzle, every game review move and the full Coach are unlocked.</p><div class="ctrls"><a class="btn" href="#/home">Return to RookLab</a><a class="btn alt" href="#/middlegame">Middlegame puzzles</a><a class="btn alt" href="#/endgame">Endgame puzzles</a></div></div>' : '') +
@@ -3133,7 +3227,7 @@ function viewTrain() {
 }
 
 /* ---------------- COACH (weakness profile) ---------------- */
-function coachProfile() {
+function profileStats() {
   var games = store.games.filter(function (g) { return g.analysis; });
   var phases = ['Opening', 'Middlegame', 'Endgame'], mv = { Opening: 0, Middlegame: 0, Endgame: 0 }, er = { Opening: 0, Middlegame: 0, Endgame: 0 }, tags = {}, accs = [], recent = [], inacc = 0, anyBoth = false, imbT = {}, imbN = 0;
   games.forEach(function (g) {
@@ -3151,6 +3245,11 @@ function coachProfile() {
       if (a != null) { accs.push(a); recent.push({ g: g, a: a }); }
     } catch (e) { }
   });
+  return { games: games, mv: mv, er: er, tags: tags, accs: accs, recent: recent, inacc: inacc, anyBoth: anyBoth, imbT: imbT, imbN: imbN };
+}
+function coachProfile() {
+  var S = profileStats(), games = S.games, mv = S.mv, er = S.er, tags = S.tags, accs = S.accs, recent = S.recent, inacc = S.inacc, anyBoth = S.anyBoth, imbT = S.imbT, imbN = S.imbN;
+  var phases = ['Opening', 'Middlegame', 'Endgame'];
   var v = $('#cprof');
   if (!games.length) {
     v.innerHTML = '<div class="card"><h2>Your weakness profile</h2><p class="muted">No reviewed games yet. Review a few games and this section will show where your mistakes cluster.</p><a class="btn" href="#/analyze">Review a game</a></div>';
@@ -3240,7 +3339,7 @@ function viewCoach() {
     step(2, 'Revisit the position', 'Play it out on the board with hints and feedback, and jump back to the source game when you need context.') +
     step(3, 'Make it stick', 'Missed puzzles return on a spaced schedule (1, 3, 7 and 21 days) until you solve them cleanly.') + '</div>' +
     '<h2 class="sect">Why train on your own games</h2><div class="card"><p class="muted" style="margin:0">Stock puzzles teach patterns in general. Your own mistakes show the patterns <i>you</i> miss, in positions you really reached. Link an account or paste some games, review them, and Coach builds your queue. It all runs in your browser.</p></div>' +
-    '<h2 class="sect">Strategy guides</h2><div class="grid3"><a class="card feat" href="#/middlegame" style="text-decoration:none;color:inherit"><h2>Middlegame planning</h2><span class="muted">Imbalances, plans and one hands-on puzzle for each idea.</span></a>' +
+    '<h2 class="sect">Strategy guides</h2><div class="grid3"><a class="card feat" href="#/strategy" style="text-decoration:none;color:inherit"><h2>Strategy course</h2><span class="muted">Bishop pair, development, bishop vs knight, maneuvering and space, each with a position to play.</span></a><a class="card feat" href="#/middlegame" style="text-decoration:none;color:inherit"><h2>Middlegame planning</h2><span class="muted">Imbalances, plans and one hands-on puzzle for each idea.</span></a>' +
     '<a class="card feat" href="#/endgame" style="text-decoration:none;color:inherit"><h2>Endgame planning</h2><span class="muted">Opposition, rook endings, bishops and more, with a puzzle to try.</span></a></div>' +
     '<div id="cprof"></div>' +
     '<h2 class="sect">Questions</h2>' +
@@ -3357,21 +3456,60 @@ var MIDLV = (function () {
     ] }
   ];
 })();
+
+/* ---------------- STRATEGY course: core middlegame concepts (original wording; positions checked with Stockfish) ---------------- */
+var STRATLV = (function () {
+  function T(t, x, f) { return [t, x, f]; }
+  return [
+    { name: '1. The bishop pair', blurb: 'Two bishops together control both square colours. Learn when they dominate, and when they do not.', groups: [
+      { name: 'Bishop pair', topics: [
+        T('Unleash the bishop pair', 'White has the bishop pair, while Black has already given up one bishop for a knight. Bishops want open lines, so the plan is to bring every piece into play and prepare the e3-e4 break that opens the centre. Avoid locking the pawns on the bishops\' colours.', 'r2qr1k1/pb3ppp/1pn2n2/2pp4/3P4/P1PBPPN1/6PP/R1BQ1RK1 w - - 2 13'),
+        T('When the bishop pair is blunted', 'White has the bishop pair, but the centre is locked by pawn chains, so the bishops have few open diagonals. Black\'s knights are happy here: keep the position closed, and route a knight toward f4 or another strong square.', 'r1bqk2r/pp2nppp/3p1n2/2pPp3/2P1P2N/2PB4/P4PPP/R1BQK2R b KQkq - 2 10')] }] },
+    { name: '2. Lead in development', blurb: 'More pieces in play is a temporary edge. Use it quickly, before the opponent catches up.', groups: [
+      { name: 'Development', topics: [
+        T('Develop with tempo', 'White is ahead in development and Black\'s king is still in the centre. Bring a new piece into the game with a threat or a pin, so the opponent must react instead of catching up.', 'rn2kb1r/pp2qppp/2p2n2/4p3/2B1P3/1QN5/PPP2PPP/R1B1K2R w KQkq - 0 9'),
+        T('Open the centre', 'White has castled and has active pieces, while Black\'s king is still on e8. Open lines with a central pawn break: open files and diagonals help the better-developed side.', 'r1bqk2r/ppp2ppp/2np1n2/8/2B1P3/2P2N2/P4PPP/R1BQ1RK1 w kq - 1 9'),
+        T('Cash in a big lead', 'Black has pushed a pawn instead of developing, and the king is stuck in the centre. When your lead is large, a piece sacrifice that rips the position open can be worth more than the material.', 'rn2kb1r/p3qppp/2p2n2/1p2p1B1/2B1P3/1QN5/PPP2PPP/R3K2R w KQkq - 0 10')] }] },
+    { name: '3. Bishop versus knight', blurb: 'Neither minor piece is better in general. The pawn structure decides.', groups: [
+      { name: 'Minor pieces', topics: [
+        T('Bishop on an open board', 'With pawns on both wings and an open centre, a long-range bishop is stronger than a knight. Use your king actively and keep the knight from finding a safe central square.', '8/pp2nkpp/8/8/8/6P1/PPB2PKP/8 w - - 0 30'),
+        T('Bishop in the endgame', 'A passed pawn far from the action is hard for a knight to stop, because the knight is slow to switch sides. The bishop can support the pawn and watch the other wing at the same time.', '8/5pk1/6p1/P7/8/6P1/2n2PK1/3B4 w - - 0 1'),
+        T('When the knight wins', 'Black\'s bishop is hemmed in by its own pawns on dark squares, while White\'s knight sits on a protected central square. Keep the knight there and bring your king forward to exploit the weak light squares.', '5bk1/p4p1p/1p1p2p1/3Np3/4P3/1P4P1/P4P1P/6K1 w - - 0 1'),
+        T('Choose which minor piece to keep', 'Ask which piece will be stronger after a trade. Here giving up a bishop for the f6 knight removes a defender of d5 and leaves Black with weakened pawns, so White\'s knights can claim the d5 outpost.', 'r1bqkb1r/5ppp/p1np1n2/1p2p1B1/4P3/N1N5/PPP2PPP/R2QKB1R w KQkq - 0 9'),
+        T('Equal minor pieces', 'With knight against knight and a symmetrical structure, small edges decide. Centralise your king first: in the endgame it is a strong piece, and the side whose king arrives first usually gets the better chances.', '6k1/pp3ppp/4n3/8/8/2N3P1/PP3P1P/6K1 w - - 0 1')] }] },
+    { name: '4. Maneuvering', blurb: 'When nothing is forced, improve your pieces one at a time and send each to its best square.', groups: [
+      { name: 'Finding the best squares', topics: [
+        T('The long knight tour', 'A classic plan in closed positions: the knight on d2 has no future there, so it travels via f1 to g3 or e3, where it eyes f5 and d5 and helps on the kingside.', 'r4rk1/2qbbppp/p2p1n2/npp1p3/3PP3/2P2N1P/PPBN1PP1/R1BQR1K1 w - - 3 13'),
+        T('Trade off your bad bishop', 'Black\'s light-squared bishop is blocked by its own pawns on e6 and d5. A quiet pawn move opens a new route, so the bishop can come out to a6 and trade itself for White\'s good bishop.', 'rnbqk2r/pp2nppp/4p3/2ppP3/3P4/P1P2N2/2P2PPP/R1BQKB1R b KQkq - 2 7'),
+        T('A route to the outpost', 'White already has one knight on d5. The second knight is badly placed on a3, so it reroutes via c2 to e3, where it can support d5 or replace the first knight after a trade.', 'r2qk2r/5pbp/p1np4/1p1Npb2/8/N1P5/PP3PPP/R2QKB1R w KQkq - 0 13')] }] },
+    { name: '5. Space', blurb: 'More room means more freedom for your pieces. Know how to gain it, use it and survive without it.', groups: [
+      { name: 'Space', topics: [
+        T('Gain space with a pawn', 'Advancing a central pawn with tempo pushes an enemy piece back and claims ground. The side with more space can shift pieces from wing to wing behind its pawns.', 'r1bq1rk1/ppp2pbp/2np1np1/4p3/2PPP3/2N2N2/PP2BPPP/R1BQ1RK1 w - - 2 8'),
+        T('Attack where you have space', 'The pawn chain points to the queenside, so that is where White has more room. Play there with pawn breaks and pieces, instead of reacting to Black\'s plans on the other wing.', 'r1bq1rk1/pppnn1bp/3p4/3Pp1p1/2P1Pp2/2N2P2/PP2BBPP/R2QNRK1 w - - 0 13'),
+        T('Cramped? Trade pieces', 'Black has less space against White\'s pawns on c4 and e4. With fewer pieces on the board, a cramped position is easier to handle, so trade where you can and prepare a pawn break later.', 'r1bq1rk1/pp2ppbp/2np1np1/8/2PNP3/2N1B3/PP2BPPP/R2Q1RK1 b - - 1 9')] }] },
+    { name: 'Bonus: Colour complexes', blurb: 'When a key bishop is gone, every square of its colour can become a target.', groups: [
+      { name: 'Colour complex', topics: [
+        T('Attack the dark squares', 'Black\'s king relies on the bishop on g7 to guard the dark squares around it. Trade that bishop off, and the dark squares near the king become weak for your queen and pieces to use.', '2rq1rk1/pp1bppb1/3p1np1/4n2p/3NP2P/1BN1BP2/PPPQ2P1/2KR3R w - - 0 13')] }] }
+  ];
+})();
+function stratFlat() { var a = []; STRATLV.forEach(function (L, li) { L.groups.forEach(function (G, gi) { G.topics.forEach(function (t) { a.push({ l: li, g: gi, x: t }); }); }); }); return a; }
 function midFlat() { var a = []; MIDLV.forEach(function (L, li) { L.groups.forEach(function (G, gi) { G.topics.forEach(function (t) { a.push({ l: li, g: gi, x: t }); }); }); }); return a; }
 
 /* ---------------- MIDDLEGAME / ENDGAME GUIDES with one free puzzle per category ---------------- */
 function viewLearn(cat) {
-  var isMid = cat === 'mid', flat = isMid ? midFlat() : null, list = isMid ? flat.map(function (o) { return o.x; }) : ENDG, key = isMid ? 'mid2' : cat, board, cur = 0, busy = false, done = false, startPos;
+  var isStrat = cat === 'strat', isMid = cat === 'mid' || isStrat, LVS = isStrat ? STRATLV : MIDLV, flat = isStrat ? stratFlat() : cat === 'mid' ? midFlat() : null, list = isMid ? flat.map(function (o) { return o.x; }) : ENDG, key = cat === 'mid' ? 'mid2' : cat, board, cur = 0, busy = false, done = false, startPos;
   store.learn = store.learn || {};
-  var title = isMid ? 'Middlegame planning' : 'Endgame planning';
-  var intro = isMid
+  var title = isStrat ? 'Strategy course' : isMid ? 'Middlegame planning' : 'Endgame planning';
+  var intro = isStrat
+    ? 'Five core middlegame concepts and a bonus: the bishop pair, development, bishop versus knight, maneuvering and space. Each lesson explains the idea, then gives you a real position to find a move that fits it. Several moves can be right, and the engine checks yours.'
+    : isMid
     ? 'Strong players read a middlegame by its imbalances, the ways the two sides differ, then pick a plan that uses theirs and limits the opponent\'s. Read each idea, then test it on the board.'
     : 'Games are often decided in the ending, and the same planning habits help earlier. These are short summaries in RookLab\'s own words. Read each idea, then test it on the board.';
   function tried() { var v = store.learn[key]; return (v != null && list[v] && list[v][2]) ? v : null; }
   function locked(i) { return Acct.limited() && tried() != null && tried() !== i; }
   function upgradeHtml() {
     if (!(Acct.limited() && tried() != null)) return '';
-    return upgradeCardHtml('You\'ve tried your free ' + (isMid ? 'middlegame' : 'endgame') + ' puzzle', 'Go Pro to solve every puzzle in this guide and unlock the rest of RookLab.');
+    return upgradeCardHtml('You\'ve tried your free ' + (isStrat ? 'strategy' : isMid ? 'middlegame' : 'endgame') + ' puzzle', 'Go Pro to solve every puzzle in this guide and unlock the rest of RookLab.');
   }
   function card(x, i) {
     if (!x[2]) return '';
@@ -3383,7 +3521,7 @@ function viewLearn(cat) {
   function cards() {
     if (!isMid) return list.map(card).join('');
     var h = '', i = 0;
-    MIDLV.forEach(function (L) {
+    LVS.forEach(function (L) {
       h += '<h2 class="sect" style="grid-column:1/-1">' + esc(L.name) + '</h2><p class="muted" style="grid-column:1/-1;margin-top:-6px">' + esc(L.blurb) + '</p>';
       L.groups.forEach(function (G) {
         if (G.topics.some(function (t) { return t[2]; })) h += '<h3 style="grid-column:1/-1;margin:10px 0 0">' + esc(G.name) + '</h3>';
@@ -3394,7 +3532,7 @@ function viewLearn(cat) {
   }
   $('#view').innerHTML = '<section class="page"><h1>' + title + '</h1><p class="muted" style="max-width:720px">' + intro + '</p>' +
     '<div class="split"><div class="boardcol"><div id="b"></div></div><aside class="card"><div id="lupg"></div><h2 id="lt" style="margin-top:0"></h2><p class="muted" id="ld"></p><div id="lp"></div><div id="lm" class="coach" hidden></div><div class="ctrls" id="lc"></div></aside></div>' +
-    '<h2 class="sect">' + (isMid ? 'Levels and topics' : 'All ideas') + '</h2><div class="grid3" id="lcards"></div></section>';
+    '<h2 class="sect">' + (isStrat ? 'Lessons' : isMid ? 'Levels and topics' : 'All ideas') + '</h2><div class="grid3" id="lcards"></div></section>';
   board = new Board($('#b'), { interactive: true, canMove: function () { return !busy && !done; }, onMove: onMove });
   function refresh() { $('#lupg').innerHTML = upgradeHtml(); $('#lcards').innerHTML = cards(); $$('[data-solve]').forEach(function (bt) { bt.onclick = function () { load(+bt.dataset.solve); window.scrollTo(0, 0); }; }); }
   function load(i) {
@@ -3431,6 +3569,7 @@ function viewLearn(cat) {
   return function () { };
 }
 function viewMiddlegame() { return viewLearn('mid'); }
+function viewStrategy() { return viewLearn('strat'); }
 function viewEndgame() { return viewLearn('end'); }
 
 /* ---------------- KIDS MODE: story lessons with stars and badges (ages 5 to 8) ---------------- */
@@ -3523,7 +3662,7 @@ function viewKidLesson(id) {
   return function () { try { speechSynthesis.cancel(); } catch (e) { } };
 }
 
-var routes = { kids: viewKids, middlegame: viewMiddlegame, endgame: viewEndgame, about: viewAbout, home: viewHome, play: viewPlay, analyze: viewAnalyze, board: viewBoard, train: viewTrain, coach: viewCoach, openings: viewOpenings, account: viewAccount, settings: viewSettings };
+var routes = { kids: viewKids, strategy: viewStrategy, middlegame: viewMiddlegame, endgame: viewEndgame, about: viewAbout, home: viewHome, play: viewPlay, analyze: viewAnalyze, board: viewBoard, train: viewTrain, coach: viewCoach, openings: viewOpenings, account: viewAccount, settings: viewSettings };
 var cleanup = null;
 function route() {
   if (cleanup) { try { cleanup(); } catch (e) { } cleanup = null; }
