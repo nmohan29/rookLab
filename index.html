@@ -42,6 +42,7 @@ body.wide main{max-width:1500px}
 .stratcol{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto;border-top:4px solid var(--accent)}
 .stratcol .sthd{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}.stratcol .sthd h3{margin:0;font-size:17px}
 .stratcol .stratx,.stratfab{display:none}
+.tacbox{border:1px solid rgba(224,164,88,.55);background:rgba(224,164,88,.10);border-radius:12px;padding:10px 12px;margin:6px 0}.tachd{font-weight:700;font-size:16px;margin-bottom:4px}.tactag{display:inline-block;background:#E0A458;color:#1C1712;font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;padding:2px 8px;border-radius:99px;margin-right:4px;vertical-align:2px}
 .moves>p{grid-column:1/-1}
 @media(max-width:1299px){.split3{grid-template-columns:minmax(0,560px) minmax(280px,1fr)}.stratcol{position:fixed;top:0;right:0;bottom:0;width:min(380px,92vw);max-height:none;z-index:60;border-radius:14px 0 0 14px;margin:0;transform:translateX(105%);transition:transform .22s ease;box-shadow:-8px 0 30px rgba(0,0,0,.35)}.stratcol.open{transform:none}.stratcol .stratx{display:inline-flex}.stratfab{display:block;position:fixed;right:0;top:42%;z-index:59;writing-mode:vertical-rl;padding:14px 8px;border:0;border-radius:10px 0 0 10px;background:var(--accent);color:var(--accent-ink);font:600 14px Outfit,system-ui;cursor:pointer;box-shadow:-3px 3px 12px rgba(0,0,0,.3)}.stratfab.hide{display:none}}
 @media(max-width:860px){.split3{grid-template-columns:1fr}}
@@ -2223,13 +2224,59 @@ function wireStratCol() {
   fab.onclick = function () { set(true); }; $('#stratx').onclick = function () { set(false); };
   var o = false; try { o = !!localStorage.getItem('rooklab.stratopen'); } catch (e) { } set(o);
 }
+/* When the engine's move is a concrete tactic, name it and explain it (used instead of general plans) */
+function tacticNote(pos, m) {
+  var after = makeMove(pos, m), col = m.p >> 3, en = 1 - col, t = m.p & 7, san = sanOf(pos, m), st = gameStatus(after);
+  var pn = NAMES[t], who = sideWord(en), motifs = []; try { motifs = motifsOf(pos, m); } catch (e) { }
+  function sq(x) { return sqName(x); }
+  function link(k) { return REC[k] ? ' <a href="' + REC[k][1] + '">Practise ' + esc(REC[k][0].toLowerCase()) + ' &rarr;</a>' : ''; }
+  if (st === 'checkmate') {
+    var mk = motifs[0] || 'mate', nm = mk === 'smothered' ? 'Smothered mate' : mk === 'back-rank' ? 'Back-rank mate' : 'Checkmate';
+    return { name: nm, key: mk, html: '<b>' + esc(san) + '</b> is checkmate. Nothing else matters here.' + link(mk) };
+  }
+  var A = attMap(after), check = inCheck(after);
+  /* what the moved piece hits: the king, anything undefended (pawns too), or anything worth more than the attacker */
+  var hits = attacksFrom(after.b, m.t).filter(function (x) {
+    var q = after.b[x]; if (!q || (q >> 3) !== en) return false; var k = q & 7;
+    return k === 6 || !A[en][x].length || PV[k] > PV[t];
+  });
+  var other = hits.filter(function (x) { return (after.b[x] & 7) !== 6; });
+  function desc(x) { var q = after.b[x], k = q & 7, loose = !A[en][x].length; return 'the ' + NAMES[k] + ' on ' + sq(x) + (loose ? ' (it has no defender)' : ''); }
+  var forkName = t === 2 ? 'Knight fork' : t === 1 ? 'Pawn fork' : t === 5 ? 'Queen fork (double attack)' : 'Double attack';
+  var forkKey = t === 2 ? 'knight-fork' : t === 1 ? 'pawn-fork' : 'double';
+  if (check && other.length) {
+    var best = other.slice().sort(function (a, b) { return PV[after.b[b] & 7] - PV[after.b[a] & 7]; })[0];
+    return { name: forkName, key: forkKey, html: '<b>' + esc(san) + '</b> gives check and at the same time attacks ' + other.map(desc).join(' and ') + '. ' + who + ' must answer the check first, so ' + sideWord(col) + ' can take ' + (other.length > 1 ? 'one of them' : 'it') + ' next with ' + (t === 1 ? fileName(m.t) : ['', '', 'N', 'B', 'R', 'Q', 'K'][t]) + 'x' + sq(best) + '. Before playing it, check that every way of answering the check still leaves the target hanging.' + link(forkKey) };
+  }
+  if (other.length >= 2) {
+    return { name: forkName, key: forkKey, html: '<b>' + esc(san) + '</b> attacks two things at once: ' + other.map(desc).join(' and ') + '. ' + who + ' cannot save both.' + link(forkKey) };
+  }
+  if (motifs.indexOf('discovered') >= 0) return { name: 'Discovered attack', key: 'discovered', html: '<b>' + esc(san) + '</b> moves out of the way and uncovers an attack by the piece behind it, so two threats appear at once.' + link('discovered') };
+  if (motifs.indexOf('skewer') >= 0) return { name: 'Skewer', key: 'skewer', html: '<b>' + esc(san) + '</b> attacks a valuable piece with a less valuable one behind it on the same line. When the front piece moves, the one behind falls.' + link('skewer') };
+  if (motifs.indexOf('pin') >= 0) return { name: 'Pin', key: 'pin', html: '<b>' + esc(san) + '</b> pins a piece to a more valuable one (or the king) behind it. Pile up on the pinned piece: it cannot run away.' + link('pin') };
+  if (m.c) {
+    var cv = PV[m.c & 7], rec = A[en][m.t].length;
+    if (!rec || cv > PV[t]) return { name: 'Winning material', key: 'loose', html: '<b>' + esc(san) + '</b> takes ' + (rec ? 'a ' + NAMES[m.c & 7] + ' worth more than your ' + pn : 'an undefended ' + NAMES[m.c & 7]) + '. Grab material when it is free, after checking your opponent has no strong reply.' + link('loose') };
+  }
+  return null;
+}
+/* imbalances + plan, but only the tactic when the engine's move is a concrete tactic */
+function stratFullHtml(pos, side, bestUci) {
+  var pl = strategyPlanHtml(pos, side, bestUci);
+  if (pl.indexOf('<!--tactic-->') === 0) return pl;
+  return '<p class="small muted">Strategic imbalances in the current position.</p>' + imbalancesHtml(pos) + pl;
+}
 function strategyPlanHtml(pos, side, bestUci) {
-  var list = imbalances(pos), mine = [], seen = {}, h = '<h3>A plan for ' + sideWord(side) + '</h3>' + (pos.turn === side ? endgamePlanHtml(pos) : '');
-  /* engine anchor: concrete moves come before general plans */
+  var list = imbalances(pos), mine = [], seen = {}, h = '<h3>A plan for ' + sideWord(side) + '</h3>';
+  /* engine anchor: when the engine's move is a concrete tactic, show only that tactic */
   if (bestUci && pos.turn === side) {
     var bm = moveFromUciSafe(pos, bestUci);
-    if (bm) h += '<p><b>Engine\'s move:</b> ' + esc(sanOf(pos, bm)) + ', which ' + esc(describeMove(pos, bm)) + '.' + (threatsBy(pos, attMap(pos), side).some(function (t) { return t.gain >= 2; }) || bm.c || inCheck(makeMove(pos, bm)) ? ' <span class="muted">There is something concrete here, so calculate before following a general plan.</span>' : '') + '</p>';
-  }
+    if (bm) {
+      var tn = null; try { tn = tacticNote(pos, bm); } catch (e) { tn = null; }
+      if (tn) return '<!--tactic-->' + h + '<div class="tacbox"><div class="tachd"><span class="tactag">Tactic</span> ' + esc(tn.name) + '</div><p>' + tn.html + '</p><p class="small muted">There is a concrete tactic here, so general plans can wait.</p></div>';
+      h += (pos.turn === side ? endgamePlanHtml(pos) : '') + '<p><b>Engine\'s move:</b> ' + esc(sanOf(pos, bm)) + ', which ' + esc(describeMove(pos, bm)) + '.' + (threatsBy(pos, attMap(pos), side).some(function (t) { return t.gain >= 2; }) || bm.c || inCheck(makeMove(pos, bm)) ? ' <span class="muted">There is something concrete here, so calculate before following a general plan.</span>' : '') + '</p>';
+    } else h += endgamePlanHtml(pos);
+  } else if (pos.turn === side) h += endgamePlanHtml(pos);
   list.forEach(function (x) {
     if (x.adv < 0 || seen[x.key]) return; seen[x.key] = 1;
     var t = planTip(x.key, pos, side, x); if (!t) return;
@@ -2477,7 +2524,7 @@ function viewBoard(parts) {
   function stratTab() {
     var el = $('#t-str'); if (!el) return; if (editing) { el.innerHTML = '<p class="small muted">Finish editing the position to see strategy notes.</p>'; return; }
     var p = pos();
-    try { el.innerHTML = '<p class="small muted">Strategic imbalances in the current position.</p>' + imbalancesHtml(p) + strategyPlanHtml(p, p.turn, (ecache[toFEN(p)] || {}).b) + (engineOn && !ecache[toFEN(p)] && playable(p) ? '<p class="small muted">The engine\'s move appears here once it has finished thinking.</p>' : ''); } catch (e) { el.innerHTML = '<p class="muted">No strategy notes for this position.</p>'; }
+    try { el.innerHTML = stratFullHtml(p, p.turn, (ecache[toFEN(p)] || {}).b) + (engineOn && !ecache[toFEN(p)] && playable(p) ? '<p class="small muted">The engine\'s move appears here once it has finished thinking.</p>' : ''); } catch (e) { el.innerHTML = '<p class="muted">No strategy notes for this position.</p>'; }
   }
   function showTab(k) {
     tabNow = k;
@@ -2511,7 +2558,7 @@ function viewBoard(parts) {
     };
     $$('.qb').forEach(function (b) {
       b.onclick = function () {
-        var p = pos(), k = b.dataset.q, h = k === 'imb' ? imbalancesHtml(p) + strategyPlanHtml(p, p.turn, (ecache[toFEN(p)] || {}).b) : k === 'threat' ? threatsHtml(p) : k === 'plan' ? planHtml(p) : openingIdeaHtml(p, null, (bookEntry(posKey(p)) || {}).named);
+        var p = pos(), k = b.dataset.q, h = k === 'imb' ? stratFullHtml(p, p.turn, (ecache[toFEN(p)] || {}).b).replace(/<p class="small muted">Strategic imbalances in the current position.<\/p>/, '') : k === 'threat' ? threatsHtml(p) : k === 'plan' ? planHtml(p) : openingIdeaHtml(p, null, (bookEntry(posKey(p)) || {}).named);
         $('#qa').innerHTML = '<div class="hd">' + esc(b.textContent) + '</div>' + h; $('#qa').hidden = false;
         $$('.qb').forEach(function (x) { x.classList.toggle('on', x === b); });
       };
@@ -3531,7 +3578,7 @@ function analyzeGame(id, auto) {
     $('#coach').innerHTML = coachHtml();
     bars(); badge(d); engine();
     $('#moves').innerHTML = movesHtml(built.sans, cur, dvs()); chipsRender();
-    try { $('#strat').innerHTML = gated() ? proCard('Strategy notes after move 5 are for Pro members') : '<p class="small muted">Strategic imbalances in the current position.</p>' + imbalancesHtml(built.positions[cur]) + strategyPlanHtml(built.positions[cur], g.me != null ? g.me : built.positions[cur].turn, evals && evals[cur] && evals[cur].b); } catch (e) { }
+    try { $('#strat').innerHTML = gated() ? proCard('Strategy notes after move 5 are for Pro members') : stratFullHtml(built.positions[cur], g.me != null ? g.me : built.positions[cur].turn, evals && evals[cur] && evals[cur].b); } catch (e) { }
     var curBtn = $('#moves .cur'); if (curBtn) curBtn.scrollIntoView({ block: 'nearest' });
     var gc = $('#gcur'); if (gc && evals) { var x = cur / (evals.length - 1 || 1) * 400; gc.setAttribute('x1', x); gc.setAttribute('x2', x); }
   }
@@ -4331,7 +4378,7 @@ function viewKidLesson(id) {
 /* ===== Private Study tab: open your own annotated PGN (e.g. an endgame manual you own), browse it, train on it, analyse with the engine.
    Nothing from the PGN is stored in this site's code or repository: the file is read from your computer and kept only in this browser (IndexedDB).
    The tab is shown only to the admin accounts below (stored as SHA-256 hashes, so the addresses are not published). ===== */
-var STUDY_ADMINS = ['6c2699a8c8f5525da86629d7b14c1627b2a070046e8d01f0b268bb40a994644f', 'ea1e18db0536a948820ff6ccfd48d6a1adf322ede6a189bf01a8180ca1485e0b', '7eb42720a72c1c0bc29280983da1c2f0a762227da7fd4085365f325a6f691d59'];
+var STUDY_ADMINS = ['6c2699a8c8f5525da86629d7b14c1627b2a070046e8d01f0b268bb40a994644f', 'ea1e18db0536a948820ff6ccfd48d6a1adf322ede6a189bf01a8180ca1485e0b', '7eb42720a72c1c0bc29280983da1c2f0a762227da7fd4085365f325a6f691d59', 'fb837406d8c3b1b72b5c103510c3d14b372359ee5ca2a5aa69e810e89472fb99'];
 var studyAdminCache = {};
 function sha256Hex(t) { return crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)).then(function (b) { return Array.prototype.map.call(new Uint8Array(b), function (x) { return ('0' + x.toString(16)).slice(-2); }).join(''); }); }
 function isStudyAdmin() {
