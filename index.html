@@ -112,6 +112,10 @@ label.f{display:block;font-size:13px;color:var(--mute);margin:10px 0 3px}
 .hero p{font-size:18px;color:var(--mute);max-width:620px}
 .list{display:flex;flex-direction:column;gap:8px}
 .item{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card)}
+.item.gwin{border-color:rgba(58,157,106,.55);border-left:5px solid #3a9d6a;background:linear-gradient(90deg,rgba(58,157,106,.20),var(--card) 70%)}
+.item.gloss{border-color:rgba(214,72,72,.55);border-left:5px solid #d64848;background:linear-gradient(90deg,rgba(214,72,72,.20),var(--card) 70%)}
+.item.gdraw{border-left:5px solid #9a9a9a}
+.wl{display:inline-block;min-width:22px;text-align:center;font-weight:700;font-size:12px;padding:1px 7px;border-radius:99px;margin-right:6px;color:#fff;vertical-align:1px}.wl.w{background:#3a9d6a}.wl.l{background:#d64848}.wl.d{background:#8a8a8a}
 .item .t{font-weight:600}
 .bar{height:10px;border-radius:6px;background:var(--line);overflow:hidden}
 .bar>i{display:block;height:100%;background:var(--mistake)}
@@ -3342,6 +3346,13 @@ function viewPlay() {
 }
 
 /* ---------------- ANALYZE ---------------- */
+/* won / lost / drawn from the user's side ('w' | 'l' | 'd'), or '' when we don't know which side the user played */
+function gameOutcome(g) {
+  var r = String(g.result || '').trim();
+  if (r === '1/2-1/2' || r === '½-½') return g.me != null ? 'd' : '';
+  if (g.me == null || (r !== '1-0' && r !== '0-1')) return '';
+  return (r === '1-0') === (g.me === 0) ? 'w' : 'l';
+}
 function viewAnalyze(rest) { return rest && rest[0] ? analyzeGame(rest[0], rest[1] === 'go') : analyzeLibrary(); }
 
 function gameTitle(g) { return esc(g.white) + ' vs ' + esc(g.black); }
@@ -3370,7 +3381,9 @@ function analyzeLibrary() {
       if (g.analysis) {
         try { var b = buildGame(parsePGN(g.pgn)[0]), dv = derive(b, g.analysis.evals, g.me), s = dv.summary; var a = g.me != null ? s[g.me].acc : (s[0].acc + s[1].acc) / 2; acc = a != null ? ' · accuracy ' + Math.round(a) + '%' : ''; } catch (e) { }
       }
-      return '<div class="item"><div><div class="t">' + gameTitle(g) + '</div><div class="small muted">' + esc(g.result) + ' · ' + esc(g.date) + ' · ' + esc(g.source) + (g.analysis ? ' · reviewed' + acc : '') + '</div></div>' +
+      var oc = gameOutcome(g), ocl = oc === 'w' ? ' gwin' : oc === 'l' ? ' gloss' : oc === 'd' ? ' gdraw' : '';
+      var badge = oc ? '<span class="wl ' + oc + '">' + (oc === 'w' ? 'Won' : oc === 'l' ? 'Lost' : 'Draw') + '</span>' : '';
+      return '<div class="item' + ocl + '"><div><div class="t">' + badge + gameTitle(g) + '</div><div class="small muted">' + esc(g.result) + ' · ' + esc(g.date) + ' · ' + esc(g.source) + (g.analysis ? ' · reviewed' + acc : '') + '</div></div>' +
         '<div class="row"><a class="btn sm" href="#/analyze/' + g.id + (g.analysis ? '' : '/go') + '">' + (g.analysis ? 'Open' : 'Review') + '</a><button class="b alt sm" data-del="' + g.id + '">Delete</button></div></div>';
     }).join('');
   }
