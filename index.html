@@ -2216,6 +2216,15 @@ var Linked = {
     return this.syncOne(site, u, true).then(function (n) { p.syncedAt = Date.now(); save(); return n; })
       .catch(function (e) { if (prev === undefined) delete p[site]; else p[site] = prev; throw e; });
   },
+  /* remove every game pulled from a site (any account) and unlink it so auto-sync doesn't pull them back */
+  clearSite: function (site) {
+    var p = this.prof(), n = this.pulled(site).length, nm = this.siteName(site);
+    if (!n && !p[site]) return false;
+    if (!confirm('Remove all ' + n + ' game' + (n === 1 ? '' : 's') + ' pulled from ' + nm + ', with their reviews and training puzzles?' + (p[site] ? '\n\nThis also disconnects ' + p[site] + ' so they are not pulled in again. You can connect any ' + nm + ' account afterwards.' : ''))) return false;
+    this.removeGames(site); delete p[site]; delete store.ratings[site]; save();
+    toast(n + ' ' + nm + ' game' + (n === 1 ? '' : 's') + ' removed');
+    return true;
+  },
   /* disconnect a site and remove the games pulled from it; returns false if the user cancels */
   disconnect: function (site) {
     var p = this.prof(), n = this.pulled(site).length;
@@ -2740,9 +2749,15 @@ function analyzeLibrary() {
     '<h3>Import from an online account</h3><div class="row"><select id="site"><option value="chesscom">Chess.com</option><option value="lichess">Lichess</option></select>' +
     '<input type="text" id="user" placeholder="username" autocapitalize="off"><button class="b" id="imp">Import recent games</button></div>' +
     '<p class="small muted" id="impmsg">Uses the sites\' public APIs, so this one needs an internet connection.</p></div>' +
-    '<div class="card"><h2>My games</h2><div id="glist" class="list"></div></div></div></section>';
+    '<div class="card"><h2>My games</h2><div id="gclear" class="ctrls" style="margin-top:-4px"></div><div id="glist" class="list"></div></div></div></section>';
   function renderList() {
-    var el = $('#glist');
+    var el = $('#glist'), gc = $('#gclear');
+    gc.innerHTML = ['lichess', 'chesscom'].map(function (site) {
+      var n = Linked.pulled(site).length, lk = Linked.prof()[site];
+      return (n || lk) ? '<button class="b alt sm" data-clear="' + site + '">Clear ' + Linked.siteName(site) + ' games (' + n + ')</button>' : '';
+    }).join('');
+    gc.hidden = !gc.innerHTML;
+    $$('[data-clear]').forEach(function (b) { b.onclick = function () { if (Linked.clearSite(b.dataset.clear)) renderList(); }; });
     if (!store.games.length) { el.innerHTML = '<p class="muted">No games yet. Paste one on the left or play a bot.</p>'; return; }
     el.innerHTML = store.games.map(function (g) {
       var acc = '';
