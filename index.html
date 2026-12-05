@@ -388,6 +388,17 @@ button.b.alt:hover,.btn.alt:hover{background:var(--line)}
 header.top .right a.signin{background:var(--accent);color:var(--accent-ink)}
 input[type=text],input[type=password],input[type=email],select,textarea{border-radius:12px;background:var(--card);border-color:var(--line)}
 input:focus,select:focus,textarea:focus{outline:2px solid var(--amber);outline-offset:1px}
+/* ===== Private study ===== */
+.studywrap{display:grid;grid-template-columns:280px minmax(0,1fr);gap:16px;align-items:start}
+.studylist{max-height:80vh;overflow:auto;padding:12px;position:sticky;top:70px}
+.sch{font-weight:700;font-size:13px;margin:12px 0 4px;color:var(--mute)}
+.sitem{display:block;width:100%;text-align:left;border:0;background:transparent;color:var(--ink);padding:5px 8px;border-radius:8px;font:13px Outfit,system-ui;cursor:pointer}
+.sitem:hover{background:var(--line)}.sitem.on{background:var(--accent);color:var(--accent-ink)}
+.studytext{max-height:62vh;overflow:auto;line-height:1.6;font-size:14px}
+.smv{border:0;background:transparent;color:var(--ink);font:500 14px Outfit,system-ui;padding:1px 3px;border-radius:5px;cursor:pointer}
+.smv.mn{font-weight:700}.smv.on{background:var(--accent);color:var(--accent-ink)}
+.scm{color:var(--mute)}.svar{color:var(--mute);font-size:13px}
+@media (max-width:900px){.studywrap{grid-template-columns:1fr}.studylist{position:static;max-height:40vh}}
 /* ===== Coach chat ===== */
 .cch{border:1px solid var(--line);border-radius:16px;padding:12px;margin:10px 0;background:linear-gradient(160deg,rgba(91,155,213,.08),rgba(155,123,212,.06))}
 .cchd{font-weight:700;margin-bottom:6px}
@@ -476,6 +487,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--amber);outline-o
     <a href="#/middlegame" data-r="middlegame">Middlegame</a>
     <a href="#/endgame" data-r="endgame">Endgame</a>
     <a href="#/openings" data-r="openings">Openings</a>
+    <a href="#/study" data-r="study" id="navstudy" hidden>Study</a>
   </nav>
   <div class="right"><span class="starchip" id="starchip" hidden></span><button class="kidsbtn" id="kidsbtn" aria-label="Beginner mode">Beginner mode</button><button class="themebtn" id="themebtn" aria-label="Toggle dark mode"></button><a href="#/settings" data-r="settings">Settings</a><a href="#/account" data-r="account" class="signin" id="signin">Sign in</a></div>
 </header>
@@ -4284,13 +4296,184 @@ function viewKidLesson(id) {
   return function () { try { speechSynthesis.cancel(); } catch (e) { } };
 }
 
-var routes = { kids: viewKids, strategy: viewStrategy, structures: viewStructures, middlegame: viewMiddlegame, endgame: viewEndgame, about: viewAbout, home: viewHome, play: viewPlay, analyze: viewAnalyze, board: viewBoard, train: viewTrain, coach: viewCoach, openings: viewOpenings, account: viewAccount, settings: viewSettings };
+/* ===== Private Study tab: open your own annotated PGN (e.g. an endgame manual you own), browse it, train on it, analyse with the engine.
+   Nothing from the PGN is stored in this site's code or repository: the file is read from your computer and kept only in this browser (IndexedDB).
+   The tab is shown only to the admin accounts below (stored as SHA-256 hashes, so the addresses are not published). ===== */
+var STUDY_ADMINS = ['6c2699a8c8f5525da86629d7b14c1627b2a070046e8d01f0b268bb40a994644f', 'ea1e18db0536a948820ff6ccfd48d6a1adf322ede6a189bf01a8180ca1485e0b', '7eb42720a72c1c0bc29280983da1c2f0a762227da7fd4085365f325a6f691d59'];
+var studyAdminCache = {};
+function sha256Hex(t) { return crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)).then(function (b) { return Array.prototype.map.call(new Uint8Array(b), function (x) { return ('0' + x.toString(16)).slice(-2); }).join(''); }); }
+function isStudyAdmin() {
+  var e = Acct.sess && Acct.sess.user && Acct.sess.user.email; if (!e || !window.crypto || !crypto.subtle) return Promise.resolve(false);
+  e = e.trim().toLowerCase(); if (studyAdminCache[e] != null) return Promise.resolve(studyAdminCache[e]);
+  return sha256Hex(e).then(function (h) { return (studyAdminCache[e] = STUDY_ADMINS.indexOf(h) >= 0); }).catch(function () { return false; });
+}
+function paintStudyNav() { isStudyAdmin().then(function (ok) { var a = $('#navstudy'); if (a) a.hidden = !ok; }); }
+var StudyDB = {
+  open: function () { return new Promise(function (res, rej) { var r = indexedDB.open('rooklab-study', 1); r.onupgradeneeded = function () { r.result.createObjectStore('files'); }; r.onsuccess = function () { res(r.result); }; r.onerror = function () { rej(r.error); }; }); },
+  get: function (k) { return this.open().then(function (db) { return new Promise(function (res) { var q = db.transaction('files').objectStore('files').get(k); q.onsuccess = function () { res(q.result || null); }; q.onerror = function () { res(null); }; }); }); },
+  set: function (k, v) { return this.open().then(function (db) { return new Promise(function (res) { var t = db.transaction('files', 'readwrite'); t.objectStore('files').put(v, k); t.oncomplete = function () { res(true); }; t.onerror = function () { res(false); }; }); }); },
+  del: function (k) { return this.open().then(function (db) { return new Promise(function (res) { var t = db.transaction('files', 'readwrite'); t.objectStore('files').delete(k); t.oncomplete = function () { res(true); }; }); }); }
+};
+function fixText(t) {
+  t = String(t || '').replace(/StartBracket/g, '(').replace(/EndBracket/g, ')').replace(/\[%[^\]]*\]/g, '').replace(/\s+/g, ' ').trim();
+  if (/[Â-â][\u0080-¿–-›]/.test(t)) { try { t = decodeURIComponent(escape(t)); } catch (e) { } }
+  return t;
+}
+/* split a multi-game PGN into games: headers now, moves parsed when a game is opened */
+function studySplit(text) {
+  var out = [], re = /((?:\[[A-Za-z0-9_]+\s+"(?:[^"\\]|\\.)*"\]\s*)+)([\s\S]*?)(?=\n\s*\[[A-Za-z0-9_]+\s+"|$)/g, m;
+  while ((m = re.exec(text))) {
+    var H = {}; m[1].replace(/\[([A-Za-z0-9_]+)\s+"((?:[^"\\]|\\.)*)"\]/g, function (_, k, v) { H[k] = fixText(v); return ''; });
+    out.push({ h: H, body: m[2] });
+    if (!m[0].length) re.lastIndex++;
+  }
+  return out;
+}
+var NAGS = { 1: '!', 2: '?', 3: '!!', 4: '??', 5: '!?', 6: '?!', 7: '□', 10: '=', 13: '∞', 14: '⩲', 15: '⩱', 16: '±', 17: '∓', 18: '+−', 19: '−+', 22: '⨀', 32: '⟳', 36: '→', 40: '→', 132: '⇆', 140: '∆', 146: 'N' };
+function studyParse(g) {
+  var start; try { start = g.h.FEN ? parseFEN(g.h.FEN) : parseFEN(START); } catch (e) { start = parseFEN(START); }
+  var root = { pos: start, comments: [], line: [] }, nodes = [], stack = [], line = root.line, pos = start, pend = [], broken = false, anchorPrev = null;
+  var tok = /\{([^}]*)\}|(\()|(\))|\$(\d+)|(\d+\.+)|(O-O-O|O-O|0-0-0|0-0|[KQRBN]?[a-h]?[1-8]?x?[a-h][1-8](?:=?[QRBN])?)[+#]?([!?]{0,2})|(1-0|0-1|1\/2-1\/2|\*)|;[^\n]*/g, m;
+  function last() { return line[line.length - 1]; }
+  while ((m = tok.exec(g.body))) {
+    if (m[1] != null) { var c = fixText(m[1]); if (!c) continue; if (last()) last().comments.push(c); else if (line === root.line) root.comments.push(c); else pend.push(c); }
+    else if (m[2]) { var an = last(); if (!an) continue; stack.push({ line: line, pos: pos, broken: broken, pend: pend }); var nl = []; an.vars.push(nl); line = nl; pos = an.before; broken = false; pend = []; nl.anchor = an; }
+    else if (m[3]) { if (!stack.length) continue; var st = stack.pop(); line = st.line; pos = st.pos; broken = st.broken; pend = st.pend; }
+    else if (m[4]) { if (last()) last().nags.push(NAGS[+m[4]] || ''); }
+    else if (m[6]) {
+      if (broken) continue;
+      var legal = legalMoves(pos, false), mv = parseSAN(pos, m[6].replace(/0/g, 'O'), legal);
+      if (!mv) { broken = true; continue; }
+      var prev = last() || (line.anchor ? line.anchor.prev : null);
+      var nd = { id: nodes.length, san: sanOf(pos, mv, legal), m: mv, before: pos, pos: makeMove(pos, mv), comments: [], pre: pend, nags: m[7] ? [m[7]] : [], vars: [], prev: prev, next: null, main: line === root.line };
+      pend = []; if (last()) last().next = nd; line.push(nd); nodes.push(nd); pos = nd.pos;
+    }
+  }
+  root.nodes = nodes; return root;
+}
+function viewStudy() {
+  var v = $('#view');
+  v.innerHTML = '<section class="page"><p class="muted">Checking access…</p></section>';
+  var alive = true, board = null, games = [], gi = -1, T = null, cur = null, train = false, tExpect = null, flip = false, engOn = false, etok = 0, info = null, filt = '', exOnly = false;
+  isStudyAdmin().then(function (ok) {
+    if (!alive) return;
+    if (!ok) { v.innerHTML = '<section class="page"><h1>Not available</h1><p class="muted">This page is not available for your account.</p><a class="btn" href="#/home">Back to RookLab</a></section>'; return; }
+    StudyDB.get('pgn').then(function (rec) { if (!alive) return; if (rec && rec.text) { games = studySplit(rec.text); draw(rec.name); } else drawEmpty(); });
+  });
+  function drawEmpty(msg) {
+    v.innerHTML = '<section class="page"><h1>Private study</h1><p class="muted" style="max-width:720px">Open an annotated PGN file from your computer, for example the PGN edition of an endgame manual you own. It is read and kept only in this browser and never uploaded or added to the site, so it stays private. You can then browse every position with the author\'s notes, train on them as puzzles and analyse with the engine.</p>' +
+      '<div class="card" style="max-width:640px"><label class="btn" style="cursor:pointer">Open PGN file<input type="file" id="spgn" accept=".pgn,.txt" hidden></label><p class="small muted" id="smsg">' + (msg || '') + '</p></div></section>';
+    $('#spgn').onchange = loadFile;
+  }
+  function loadFile(e) {
+    var f = e.target.files[0]; if (!f) return; var r = new FileReader();
+    r.onload = function () { var t = String(r.result), gs = studySplit(t); if (!gs.length) { toast('No games found in that file'); return; } StudyDB.set('pgn', { name: f.name, text: t, at: Date.now() }).then(function () { games = gs; gi = -1; draw(f.name); toast(gs.length + ' positions loaded'); }); };
+    r.readAsText(f);
+  }
+  function label(g) { return (g.h.Black && g.h.Black !== '?' ? g.h.Black : '') || ((g.h.White || '') + ' - ' + (g.h.Black || '')); }
+  function chapter(g) { return g.h.White && g.h.White !== '?' ? g.h.White : (g.h.Event || 'Positions'); }
+  function draw(name) {
+    v.innerHTML = '<section class="page"><div class="row between"><h1 style="margin:0">Private study</h1><div class="row"><span class="small muted">' + esc(name || '') + ' · ' + games.length + ' positions</span><label class="btn alt sm" style="cursor:pointer">Replace file<input type="file" id="spgn" accept=".pgn,.txt" hidden></label><button class="b alt sm" id="sdel">Remove from this browser</button></div></div>' +
+      '<div class="studywrap"><aside class="card studylist"><input type="text" id="sfind" placeholder="Search chapters and positions…" style="width:100%"><label class="small" style="display:block;margin:6px 0"><input type="checkbox" id="sex"> Exercises only</label><div id="slist"></div></aside>' +
+      '<div class="studymain"><div id="shead"></div><div class="split"><div class="boardcol"><div class="ebar" id="sebar"></div><div id="sb"></div>' +
+      '<div class="ctrls" style="justify-content:center"><button class="b alt sm" id="sfirst">⏮</button><button class="b alt sm" id="sprev">‹</button><button class="b alt sm" id="snext">›</button><button class="b alt sm" id="slast">⏭</button><button class="b alt sm" id="sflip">Flip</button></div>' +
+      '<div class="engstrip"><label><input type="checkbox" id="seng"> Engine</label> <span id="sengo" class="small"></span></div></div>' +
+      '<aside class="card"><div class="tabs"><button data-st="read" class="on">Read</button><button data-st="train">Train</button></div><div id="sctl" class="ctrls"></div><div id="sfeed" class="coach" hidden></div><div id="stext" class="studytext"></div></aside></div></div></div></section>';
+    $('#spgn').onchange = loadFile;
+    $('#sdel').onclick = function () { if (!confirm('Remove the PGN from this browser? You can open it again any time.')) return; StudyDB.del('pgn').then(function () { games = []; drawEmpty('Removed.'); }); };
+    $('#sfind').oninput = function (e) { filt = e.target.value.toLowerCase(); list(); };
+    $('#sex').onchange = function (e) { exOnly = e.target.checked; list(); };
+    board = new Board($('#sb'), { interactive: true, canMove: function () { return !!T; }, onMove: onMove });
+    $('#sfirst').onclick = function () { go(null); }; $('#sprev').onclick = function () { if (cur) go(cur.prev); };
+    $('#snext').onclick = function () { var n = cur ? cur.next : T && T.line[0]; if (n) go(n); };
+    $('#slast').onclick = function () { var n = cur || (T && T.line[0]); while (n && n.next) n = n.next; if (n) go(n); };
+    $('#sflip').onclick = function () { flip = !flip; board.flip = flip; render(); };
+    $('#seng').onchange = function (e) { engOn = e.target.checked; think(); };
+    $$('[data-st]').forEach(function (b) { b.onclick = function () { $$('[data-st]').forEach(function (x) { x.classList.toggle('on', x === b); }); train = b.dataset.st === 'train'; if (T) open(gi); }; });
+    list(); var first = games.findIndex(function (g) { return g.h.FEN; }); open(Math.max(0, first));
+  }
+  function list() {
+    var h = '', lastCh = null, n = 0;
+    games.forEach(function (g, i) {
+      var l = label(g), ch = chapter(g), ex = /exercise/i.test(l);
+      if (exOnly && !ex) return; if (filt && (ch + ' ' + l).toLowerCase().indexOf(filt) < 0) return;
+      if (ch !== lastCh) { h += '<div class="sch">' + esc(ch) + '</div>'; lastCh = ch; }
+      n++;
+      h += '<button class="sitem' + (i === gi ? ' on' : '') + '" data-g="' + i + '">' + (ex ? '<span class="tag">Ex</span> ' : '') + esc(l) + '</button>';
+    });
+    $('#slist').innerHTML = h || '<p class="small muted">Nothing matches.</p>';
+    $$('[data-g]', $('#slist')).forEach(function (b) { b.onclick = function () { open(+b.dataset.g); }; });
+  }
+  function open(i) {
+    gi = i; var g = games[i]; T = studyParse(g); cur = null; info = null; tExpect = T.line[0] || null;
+    flip = T.pos.turn === 1; board.flip = flip;
+    $('#shead').innerHTML = '<div class="small muted">' + esc(chapter(g)) + '</div><h2 style="margin:2px 0 8px">' + esc(label(g)) + '</h2>';
+    $$('.sitem', $('#slist')).forEach(function (b) { b.classList.toggle('on', +b.dataset.g === i); });
+    $('#sfeed').hidden = true;
+    if (train) {
+      $('#sctl').innerHTML = T.line.length ? '<button class="b alt sm" id="shint">Hint</button><button class="b alt sm" id="sshow">Show move</button><button class="b alt sm" id="sreset">Restart</button>' : '';
+      $('#stext').innerHTML = T.line.length ? '<p><b>' + sideWord(T.pos.turn) + ' to move.</b> Find the book\'s moves. The notes appear as you go.</p>' : '<p class="muted">This entry has no moves to train on. Switch to Read.</p>';
+      var hb = $('#shint'); if (hb) hb.onclick = function () { if (tExpect) { board.hint = tExpect.m.f; board.render(); } };
+      var sb = $('#sshow'); if (sb) sb.onclick = function () { if (tExpect) accept(tExpect, true); };
+      var rb = $('#sreset'); if (rb) rb.onclick = function () { open(gi); };
+    } else { $('#sctl').innerHTML = '<a class="btn alt sm" id="sanal" href="#">Open in Analysis board</a>'; $('#sanal').onclick = function (e) { e.preventDefault(); location.hash = '#/board/fen/' + encodeURIComponent(toFEN(posNow())); }; text(); }
+    render(); think();
+  }
+  function posNow() { return cur ? cur.pos : T.pos; }
+  function go(n) { if (train) return; cur = n; render(); mark(); think(); }
+  function render() { if (!T) return; var p = posNow(), last = cur ? { f: cur.m.f, t: cur.m.t } : null, ar = []; if (engOn && info && info.best && info.fen === toFEN(p)) ar.push({ f: info.best.f, t: info.best.t, color: '#3a9d6a' }); board.set(p, last, ar); setEvalBar($('#sebar'), engOn && info && info.fen === toFEN(p) ? (p.turn === 0 ? info.cp : -info.cp) : null, board.flip); }
+  function think() {
+    var o = $('#sengo'); if (!o) return; if (!engOn || !T) { o.textContent = ''; render(); return; }
+    var p = posNow(), my = ++etok, f = toFEN(p); if (!playable(p)) { o.textContent = gameStatus(p); return; }
+    o.textContent = 'thinking…'; Engine.queue.length = 0;
+    Engine.ask(f, LVL.deep.d, LVL.deep.ms).then(function (r) { if (my !== etok || !alive) return; var b = r.best ? moveFromUciSafe(p, uci(r.best)) : null; info = { fen: f, cp: r.score, best: b }; var w = p.turn === 0 ? r.score : -r.score; o.innerHTML = '<b>' + evalStr(w) + '</b>' + (b ? ' · best: <b>' + esc(sanOf(p, b)) + '</b>' : ''); render(); });
+  }
+  function mv(nd) { var num = nd.before.turn === 0 ? nd.before.full + '. ' : (nd.prev == null || nd.pre.length ? nd.before.full + '... ' : ''); return '<button class="smv' + (nd.main ? ' mn' : '') + '" data-n="' + nd.id + '">' + num + esc(nd.san) + esc(nd.nags.join('')) + '</button>'; }
+  function lineHtml(l, depth) {
+    var h = '';
+    l.forEach(function (nd, k) {
+      if (nd.pre.length) h += '<span class="scm">' + esc(nd.pre.join(' ')) + '</span> ';
+      h += mv(nd) + ' ';
+      if (nd.comments.length) h += '<span class="scm">' + esc(nd.comments.join(' ')) + '</span> ';
+      nd.vars.forEach(function (vl) { h += '<span class="svar">(' + lineHtml(vl, depth + 1) + ')</span> '; });
+    });
+    return h;
+  }
+  function text() { $('#stext').innerHTML = (T.comments.length ? '<p class="scm">' + esc(T.comments.join(' ')) + '</p>' : '') + '<div class="smoves">' + lineHtml(T.line, 0) + '</div>'; $$('[data-n]', $('#stext')).forEach(function (b) { b.onclick = function () { go(T.nodes[+b.dataset.n]); }; }); mark(); }
+  function mark() { $$('[data-n]', $('#stext')).forEach(function (b) { b.classList.toggle('on', cur && +b.dataset.n === cur.id); }); var o = $('[data-n].on', $('#stext')); if (o) o.scrollIntoView({ block: 'nearest' }); }
+  function feed(kind, h) { var f = $('#sfeed'); f.hidden = false; f.innerHTML = '<div class="hd"><span class="dotc c-' + kind + '"></span>' + (kind === 'best' ? 'Correct' : kind === 'good' ? 'Book continuation' : 'Not the book move') + '</div>' + h; }
+  function accept(nd, shown) {
+    cur = nd; board.hint = -1; render(); think();
+    var notes = (nd.comments.join(' ')); feed(shown ? 'good' : 'best', '<p><b>' + esc(nd.san) + esc(nd.nags.join('')) + '</b>' + (shown ? ' is the book move.' : '') + '</p>' + (notes ? '<p>' + esc(notes) + '</p>' : ''));
+    var rep = nd.next; tExpect = rep && rep.next ? rep.next : null;
+    if (rep) setTimeout(function () { if (!alive || cur !== nd) return; cur = rep; render(); think(); var rn = rep.comments.join(' '); if (rn) $('#sfeed').innerHTML += '<p class="small"><b>' + esc(rep.san) + '</b> ' + esc(rn) + '</p>'; if (!tExpect) done(); }, 600);
+    else done();
+  }
+  function done() { $('#stext').innerHTML = '<p><b>Line complete.</b> Switch to Read to see the full notes, or pick the next position.</p>'; $('#sctl').innerHTML = '<button class="b alt sm" id="sreset">Restart</button><button class="b sm" id="snextp">Next position</button>'; $('#sreset').onclick = function () { open(gi); }; $('#snextp').onclick = function () { for (var j = gi + 1; j < games.length; j++) if (games[j].h.FEN) { open(j); return; } }; }
+  function onMove(m) {
+    var p = posNow(), u = uci(m), san = sanOf(p, m);
+    if (!train) {
+      var kids = [cur ? cur.next : T.line[0]].concat(cur && cur.next ? cur.next.vars.map(function (l) { return l[0]; }) : (!cur ? [] : [])).filter(Boolean);
+      var hit = kids.filter(function (k) { return uci(k.m) === u; })[0];
+      if (hit) { go(hit); return; }
+      location.hash = '#/board/fen/' + encodeURIComponent(toFEN(makeMove(p, m))); return;
+    }
+    if (!tExpect) return;
+    if (uci(tExpect.m) === u) { accept(tExpect, false); return; }
+    var side = tExpect.vars.map(function (l) { return l[0]; }).filter(function (k) { return uci(k.m) === u; })[0];
+    board.set(p, cur ? { f: cur.m.f, t: cur.m.t } : null, []);
+    feed('blunder', '<p><b>' + esc(san) + '</b> is not the main line.' + (side && side.comments.length ? ' The book looks at it as a side line: ' + esc(side.comments.join(' ')) : '') + '</p><p class="small muted">Try again, use Hint, or Show move.</p>');
+  }
+  return function () { alive = false; etok++; };
+}
+
+var routes = { study: viewStudy, kids: viewKids, strategy: viewStrategy, structures: viewStructures, middlegame: viewMiddlegame, endgame: viewEndgame, about: viewAbout, home: viewHome, play: viewPlay, analyze: viewAnalyze, board: viewBoard, train: viewTrain, coach: viewCoach, openings: viewOpenings, account: viewAccount, settings: viewSettings };
 var cleanup = null;
 function route() {
   if (cleanup) { try { cleanup(); } catch (e) { } cleanup = null; }
   var parts = (location.hash.slice(2) || 'home').split('/'), name = parts.shift(), fn = routes[name] || viewHome;
   if (Look.kids && (name === 'home' || !routes[name])) { name = 'kids'; parts = []; fn = viewKids; }
-  paintStars();
+  paintStars(); paintStudyNav();
   $$('nav a').forEach(function (a) { a.classList.toggle('on', a.dataset.r === name); });
   window.scrollTo(0, 0);
   if (Acct.enabled() && ROOKLAB_CONFIG.requireLogin && !Acct.signedIn() && name !== 'about' && name !== 'kids' && !Look.kids) { viewGate(); return; }
