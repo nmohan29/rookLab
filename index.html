@@ -4353,7 +4353,7 @@ function studyParse(g) {
   root.nodes = nodes; return root;
 }
 var STUDY_LIBS = {
-  study: { key: 'pgn', title: 'Private study', intro: 'Open an annotated PGN file from your computer, for example the PGN edition of an endgame manual you own.' },
+  study: { key: 'pgn', title: 'Private study', intro: 'Open annotated PGN files from your computer, for example the PGN editions of books you own. Each file becomes its own collection that you can switch between.' },
   traps: { key: 'traps', title: 'Opening traps', intro: 'Open the PGN files of an opening-traps course you own (you can pick several parts at once). In Train mode you play the side that sets or punishes the trap, and the other side\'s moves are played for you.', auto: true }
 };
 function viewTraps() { return viewStudy('traps'); }
@@ -4361,16 +4361,29 @@ function viewStudy(lib) {
   var L = STUDY_LIBS[lib] || STUDY_LIBS.study;
   var v = $('#view');
   v.innerHTML = '<section class="page"><p class="muted">Checking access…</p></section>';
+  var colls = [], cid = null, lastKey = 'rooklab.study.' + L.key;
   var alive = true, board = null, games = [], gi = -1, T = null, cur = null, train = false, tExpect = null, tUser = 0, flip = false, engOn = false, etok = 0, info = null, filt = '', exOnly = false;
   isStudyAdmin().then(function (ok) {
     if (!alive) return;
     if (!ok) { v.innerHTML = '<section class="page"><h1>Not available</h1><p class="muted">This page is not available for your account.</p><a class="btn" href="#/home">Back to RookLab</a></section>'; return; }
-    StudyDB.get(L.key).then(function (rec) { if (!alive) return; if (rec && rec.text) { games = splitAll(rec); draw(rec.name); } else drawEmpty(); });
+    StudyDB.get(L.key + ':idx').then(function (idx) {
+      colls = idx || [];
+      if (colls.length) return;
+      return StudyDB.get(L.key).then(function (old) { if (!old || !old.text) return; var id = 'c' + Date.now(); return StudyDB.set(L.key + ':c:' + id, old).then(function () { colls = [{ id: id, name: niceName(old.name) }]; return StudyDB.set(L.key + ':idx', colls).then(function () { return StudyDB.del(L.key); }); }); });
+    }).then(function () { if (!alive) return; if (!colls.length) { drawEmpty(); return; } var last = null; try { last = localStorage.getItem(lastKey); } catch (e) { } openColl(colls.some(function (c) { return c.id === last; }) ? last : colls[0].id); });
   });
   function drawEmpty(msg) {
     v.innerHTML = '<section class="page"><h1>' + L.title + '</h1><p class="muted" style="max-width:720px">' + L.intro + ' It is read and kept only in this browser and never uploaded or added to the site, so it stays private. You can then browse every position with the author\'s notes, train on them as puzzles and analyse with the engine.</p>' +
-      '<div class="card" style="max-width:640px"><label class="btn" style="cursor:pointer">Open PGN file' + (L.auto ? 's' : '') + '<input type="file" id="spgn" accept=".pgn,.txt"' + (L.auto ? ' multiple' : '') + ' hidden></label><p class="small muted" id="smsg">' + (msg || '') + '</p></div></section>';
+      '<div class="card" style="max-width:640px"><label class="btn" style="cursor:pointer">Open PGN files<input type="file" id="spgn" accept=".pgn,.txt" multiple hidden></label><span class="small muted" style="margin-left:8px">' + (L.auto ? 'Select all parts of one course together.' : 'Select several files at once: each becomes its own collection.') + '</span><p class="small muted" id="smsg">' + (msg || '') + '</p></div></section>';
     $('#spgn').onchange = loadFile;
+  }
+  function niceName(n) { return String(n || 'Collection').split(',')[0].replace(/\.(pgn|txt)$/i, '').replace(/[_]+/g, ' ').trim(); }
+  function openColl(id) {
+    StudyDB.get(L.key + ':c:' + id).then(function (rec) {
+      if (!alive) return; if (!rec) { colls = colls.filter(function (c) { return c.id !== id; }); StudyDB.set(L.key + ':idx', colls); if (colls.length) openColl(colls[0].id); else drawEmpty(); return; }
+      cid = id; try { localStorage.setItem(lastKey, id); } catch (e) { }
+      games = splitAll(rec); gi = -1; draw(rec.name);
+    });
   }
   function partOf(name) { var m = /part[ _-]*(\d+)/i.exec(name || ''); return m ? 'Part ' + m[1] : ''; }
   function splitAll(rec) {
@@ -4382,23 +4395,34 @@ function viewStudy(lib) {
     var fl = Array.prototype.slice.call(e.target.files || []); if (!fl.length) return;
     fl.sort(function (a, b) { return a.name.localeCompare(b.name, undefined, { numeric: true }); });
     Promise.all(fl.map(function (f) { return new Promise(function (res) { var r = new FileReader(); r.onload = function () { res({ name: f.name, text: String(r.result) }); }; r.readAsText(f); }); })).then(function (files) {
-      var rec = { name: files.map(function (f) { return f.name; }).join(', '), text: files.map(function (f) { return f.text; }).join('\n\n'), files: files, at: Date.now() }, gs = splitAll(rec);
-      if (!gs.length) { toast('No games found in that file'); return; }
-      StudyDB.set(L.key, rec).then(function () { games = gs; gi = -1; draw(rec.name); toast(gs.length + ' positions loaded'); });
+      /* Traps: all selected parts form one collection. Study: each file becomes its own collection (one per book). */
+      var groups = L.auto ? [files] : files.map(function (f) { return [f]; }), t0 = Date.now();
+      var recs = groups.map(function (fs, k) { return { id: 'c' + (t0 + k), rec: { name: fs.map(function (f) { return f.name; }).join(', '), files: fs, at: t0 } }; })
+        .filter(function (x) { return splitAll(x.rec).length; });
+      if (!recs.length) { toast('No games found in those files'); return; }
+      Promise.all(recs.map(function (x) { return StudyDB.set(L.key + ':c:' + x.id, x.rec); })).then(function () {
+        recs.forEach(function (x) { colls.push({ id: x.id, name: niceName(x.rec.name) }); });
+        colls.sort(function (a, b) { return a.name.localeCompare(b.name, undefined, { numeric: true }); });
+        return StudyDB.set(L.key + ':idx', colls);
+      }).then(function () { toast(recs.length + ' collection' + (recs.length === 1 ? '' : 's') + ' added'); openColl(recs[0].id); });
     });
   }
   function hasMoves(g) { return /\d+\.\s*[KQRBNOa-h]/.test(g.body.replace(/\{[^}]*\}/g, '')); }
   function label(g) { return (g.h.Black && g.h.Black !== '?' ? g.h.Black : '') || ((g.h.White || '') + ' - ' + (g.h.Black || '')); }
   function chapter(g) { return (g.part ? g.part + ' · ' : '') + (g.h.White && g.h.White !== '?' ? g.h.White : (g.h.Event || 'Positions')); }
   function draw(name) {
-    v.innerHTML = '<section class="page"><div class="row between"><h1 style="margin:0">' + L.title + '</h1><div class="row"><span class="small muted">' + esc(name || '') + ' · ' + games.length + ' positions</span><label class="btn alt sm" style="cursor:pointer">Replace file' + (L.auto ? 's' : '') + '<input type="file" id="spgn" accept=".pgn,.txt"' + (L.auto ? ' multiple' : '') + ' hidden></label><button class="b alt sm" id="sdel">Remove from this browser</button></div></div>' +
+    v.innerHTML = '<section class="page"><div class="row between"><h1 style="margin:0">' + L.title + '</h1><div class="row"><select id="scoll" title="Collection">' + colls.map(function (c) { return '<option value="' + esc(c.id) + '"' + (c.id === cid ? ' selected' : '') + '>' + esc(c.name) + '</option>'; }).join('') + '</select><span class="small muted">' + games.length + ' positions</span><label class="btn alt sm" style="cursor:pointer">Add PGN files<input type="file" id="spgn" accept=".pgn,.txt" multiple hidden></label><button class="b alt sm" id="sdel">Remove this collection</button></div></div>' +
       '<div class="studywrap"><aside class="card studylist"><input type="text" id="sfind" placeholder="Search chapters and positions…" style="width:100%"><label class="small" style="display:block;margin:6px 0"><input type="checkbox" id="sex"> Exercises only</label><div id="slist"></div></aside>' +
       '<div class="studymain"><div id="shead"></div><div class="split"><div class="boardcol"><div class="ebar" id="sebar"></div><div id="sb"></div>' +
       '<div class="ctrls" style="justify-content:center"><button class="b alt sm" id="sfirst">⏮</button><button class="b alt sm" id="sprev">‹</button><button class="b alt sm" id="snext">›</button><button class="b alt sm" id="slast">⏭</button><button class="b alt sm" id="sflip">Flip</button></div>' +
       '<div class="engstrip"><label><input type="checkbox" id="seng"> Engine</label> <span id="sengo" class="small"></span></div></div>' +
       '<aside class="card"><div class="tabs"><button data-st="read" class="on">Read</button><button data-st="train">Train</button></div><div id="sctl" class="ctrls"></div><div id="sfeed" class="coach" hidden></div><div id="stext" class="studytext"></div></aside></div></div></div></section>';
     $('#spgn').onchange = loadFile;
-    $('#sdel').onclick = function () { if (!confirm('Remove the PGN from this browser? You can open it again any time.')) return; StudyDB.del(L.key).then(function () { games = []; drawEmpty('Removed.'); }); };
+    $('#scoll').onchange = function (e) { openColl(e.target.value); };
+    $('#sdel').onclick = function () {
+      var c = colls.filter(function (x) { return x.id === cid; })[0]; if (!c || !confirm('Remove "' + c.name + '" from this browser? You can add the file again any time.')) return;
+      StudyDB.del(L.key + ':c:' + cid).then(function () { colls = colls.filter(function (x) { return x.id !== cid; }); return StudyDB.set(L.key + ':idx', colls); }).then(function () { games = []; if (colls.length) openColl(colls[0].id); else drawEmpty('Removed.'); });
+    };
     $('#sfind').oninput = function (e) { filt = e.target.value.toLowerCase(); list(); };
     $('#sex').onchange = function (e) { exOnly = e.target.checked; list(); };
     board = new Board($('#sb'), { interactive: true, canMove: function () { return !!T; }, onMove: onMove });
