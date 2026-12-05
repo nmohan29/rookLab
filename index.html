@@ -488,6 +488,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--amber);outline-o
     <a href="#/endgame" data-r="endgame">Endgame</a>
     <a href="#/openings" data-r="openings">Openings</a>
     <a href="#/study" data-r="study" id="navstudy" hidden>Study</a>
+    <a href="#/traps" data-r="traps" id="navtraps" hidden>Traps</a>
   </nav>
   <div class="right"><span class="starchip" id="starchip" hidden></span><button class="kidsbtn" id="kidsbtn" aria-label="Beginner mode">Beginner mode</button><button class="themebtn" id="themebtn" aria-label="Toggle dark mode"></button><a href="#/settings" data-r="settings">Settings</a><a href="#/account" data-r="account" class="signin" id="signin">Sign in</a></div>
 </header>
@@ -4307,7 +4308,7 @@ function isStudyAdmin() {
   e = e.trim().toLowerCase(); if (studyAdminCache[e] != null) return Promise.resolve(studyAdminCache[e]);
   return sha256Hex(e).then(function (h) { return (studyAdminCache[e] = STUDY_ADMINS.indexOf(h) >= 0); }).catch(function () { return false; });
 }
-function paintStudyNav() { isStudyAdmin().then(function (ok) { var a = $('#navstudy'); if (a) a.hidden = !ok; }); }
+function paintStudyNav() { isStudyAdmin().then(function (ok) { ['#navstudy', '#navtraps'].forEach(function (id) { var a = $(id); if (a) a.hidden = !ok; }); }); }
 var StudyDB = {
   open: function () { return new Promise(function (res, rej) { var r = indexedDB.open('rooklab-study', 1); r.onupgradeneeded = function () { r.result.createObjectStore('files'); }; r.onsuccess = function () { res(r.result); }; r.onerror = function () { rej(r.error); }; }); },
   get: function (k) { return this.open().then(function (db) { return new Promise(function (res) { var q = db.transaction('files').objectStore('files').get(k); q.onsuccess = function () { res(q.result || null); }; q.onerror = function () { res(null); }; }); }); },
@@ -4315,7 +4316,7 @@ var StudyDB = {
   del: function (k) { return this.open().then(function (db) { return new Promise(function (res) { var t = db.transaction('files', 'readwrite'); t.objectStore('files').delete(k); t.oncomplete = function () { res(true); }; }); }); }
 };
 function fixText(t) {
-  t = String(t || '').replace(/StartBracket/g, '(').replace(/EndBracket/g, ')').replace(/\[%[^\]]*\]/g, '').replace(/\s+/g, ' ').trim();
+  t = String(t || '').replace(/@@StartBracket@@/g, '(').replace(/@@EndBracket@@/g, ')').replace(/StartBracket/g, '(').replace(/EndBracket/g, ')').replace(/\[%[^\]]*\]/g, '').replace(/\s+/g, ' ').trim();
   if (/[Â-â][\u0080-¿–-›]/.test(t)) { try { t = decodeURIComponent(escape(t)); } catch (e) { } }
   return t;
 }
@@ -4351,36 +4352,53 @@ function studyParse(g) {
   }
   root.nodes = nodes; return root;
 }
-function viewStudy() {
+var STUDY_LIBS = {
+  study: { key: 'pgn', title: 'Private study', intro: 'Open an annotated PGN file from your computer, for example the PGN edition of an endgame manual you own.' },
+  traps: { key: 'traps', title: 'Opening traps', intro: 'Open the PGN files of an opening-traps course you own (you can pick several parts at once). In Train mode you play the side that sets or punishes the trap, and the other side\'s moves are played for you.', auto: true }
+};
+function viewTraps() { return viewStudy('traps'); }
+function viewStudy(lib) {
+  var L = STUDY_LIBS[lib] || STUDY_LIBS.study;
   var v = $('#view');
   v.innerHTML = '<section class="page"><p class="muted">Checking access…</p></section>';
-  var alive = true, board = null, games = [], gi = -1, T = null, cur = null, train = false, tExpect = null, flip = false, engOn = false, etok = 0, info = null, filt = '', exOnly = false;
+  var alive = true, board = null, games = [], gi = -1, T = null, cur = null, train = false, tExpect = null, tUser = 0, flip = false, engOn = false, etok = 0, info = null, filt = '', exOnly = false;
   isStudyAdmin().then(function (ok) {
     if (!alive) return;
     if (!ok) { v.innerHTML = '<section class="page"><h1>Not available</h1><p class="muted">This page is not available for your account.</p><a class="btn" href="#/home">Back to RookLab</a></section>'; return; }
-    StudyDB.get('pgn').then(function (rec) { if (!alive) return; if (rec && rec.text) { games = studySplit(rec.text); draw(rec.name); } else drawEmpty(); });
+    StudyDB.get(L.key).then(function (rec) { if (!alive) return; if (rec && rec.text) { games = splitAll(rec); draw(rec.name); } else drawEmpty(); });
   });
   function drawEmpty(msg) {
-    v.innerHTML = '<section class="page"><h1>Private study</h1><p class="muted" style="max-width:720px">Open an annotated PGN file from your computer, for example the PGN edition of an endgame manual you own. It is read and kept only in this browser and never uploaded or added to the site, so it stays private. You can then browse every position with the author\'s notes, train on them as puzzles and analyse with the engine.</p>' +
-      '<div class="card" style="max-width:640px"><label class="btn" style="cursor:pointer">Open PGN file<input type="file" id="spgn" accept=".pgn,.txt" hidden></label><p class="small muted" id="smsg">' + (msg || '') + '</p></div></section>';
+    v.innerHTML = '<section class="page"><h1>' + L.title + '</h1><p class="muted" style="max-width:720px">' + L.intro + ' It is read and kept only in this browser and never uploaded or added to the site, so it stays private. You can then browse every position with the author\'s notes, train on them as puzzles and analyse with the engine.</p>' +
+      '<div class="card" style="max-width:640px"><label class="btn" style="cursor:pointer">Open PGN file' + (L.auto ? 's' : '') + '<input type="file" id="spgn" accept=".pgn,.txt"' + (L.auto ? ' multiple' : '') + ' hidden></label><p class="small muted" id="smsg">' + (msg || '') + '</p></div></section>';
     $('#spgn').onchange = loadFile;
   }
-  function loadFile(e) {
-    var f = e.target.files[0]; if (!f) return; var r = new FileReader();
-    r.onload = function () { var t = String(r.result), gs = studySplit(t); if (!gs.length) { toast('No games found in that file'); return; } StudyDB.set('pgn', { name: f.name, text: t, at: Date.now() }).then(function () { games = gs; gi = -1; draw(f.name); toast(gs.length + ' positions loaded'); }); };
-    r.readAsText(f);
+  function partOf(name) { var m = /part[ _-]*(\d+)/i.exec(name || ''); return m ? 'Part ' + m[1] : ''; }
+  function splitAll(rec) {
+    var files = rec.files || [{ name: rec.name, text: rec.text }], out = [];
+    files.forEach(function (f) { var pt = files.length > 1 ? partOf(f.name) : ''; studySplit(f.text).forEach(function (g) { g.part = pt; out.push(g); }); });
+    return out;
   }
+  function loadFile(e) {
+    var fl = Array.prototype.slice.call(e.target.files || []); if (!fl.length) return;
+    fl.sort(function (a, b) { return a.name.localeCompare(b.name, undefined, { numeric: true }); });
+    Promise.all(fl.map(function (f) { return new Promise(function (res) { var r = new FileReader(); r.onload = function () { res({ name: f.name, text: String(r.result) }); }; r.readAsText(f); }); })).then(function (files) {
+      var rec = { name: files.map(function (f) { return f.name; }).join(', '), text: files.map(function (f) { return f.text; }).join('\n\n'), files: files, at: Date.now() }, gs = splitAll(rec);
+      if (!gs.length) { toast('No games found in that file'); return; }
+      StudyDB.set(L.key, rec).then(function () { games = gs; gi = -1; draw(rec.name); toast(gs.length + ' positions loaded'); });
+    });
+  }
+  function hasMoves(g) { return /\d+\.\s*[KQRBNOa-h]/.test(g.body.replace(/\{[^}]*\}/g, '')); }
   function label(g) { return (g.h.Black && g.h.Black !== '?' ? g.h.Black : '') || ((g.h.White || '') + ' - ' + (g.h.Black || '')); }
-  function chapter(g) { return g.h.White && g.h.White !== '?' ? g.h.White : (g.h.Event || 'Positions'); }
+  function chapter(g) { return (g.part ? g.part + ' · ' : '') + (g.h.White && g.h.White !== '?' ? g.h.White : (g.h.Event || 'Positions')); }
   function draw(name) {
-    v.innerHTML = '<section class="page"><div class="row between"><h1 style="margin:0">Private study</h1><div class="row"><span class="small muted">' + esc(name || '') + ' · ' + games.length + ' positions</span><label class="btn alt sm" style="cursor:pointer">Replace file<input type="file" id="spgn" accept=".pgn,.txt" hidden></label><button class="b alt sm" id="sdel">Remove from this browser</button></div></div>' +
+    v.innerHTML = '<section class="page"><div class="row between"><h1 style="margin:0">' + L.title + '</h1><div class="row"><span class="small muted">' + esc(name || '') + ' · ' + games.length + ' positions</span><label class="btn alt sm" style="cursor:pointer">Replace file' + (L.auto ? 's' : '') + '<input type="file" id="spgn" accept=".pgn,.txt"' + (L.auto ? ' multiple' : '') + ' hidden></label><button class="b alt sm" id="sdel">Remove from this browser</button></div></div>' +
       '<div class="studywrap"><aside class="card studylist"><input type="text" id="sfind" placeholder="Search chapters and positions…" style="width:100%"><label class="small" style="display:block;margin:6px 0"><input type="checkbox" id="sex"> Exercises only</label><div id="slist"></div></aside>' +
       '<div class="studymain"><div id="shead"></div><div class="split"><div class="boardcol"><div class="ebar" id="sebar"></div><div id="sb"></div>' +
       '<div class="ctrls" style="justify-content:center"><button class="b alt sm" id="sfirst">⏮</button><button class="b alt sm" id="sprev">‹</button><button class="b alt sm" id="snext">›</button><button class="b alt sm" id="slast">⏭</button><button class="b alt sm" id="sflip">Flip</button></div>' +
       '<div class="engstrip"><label><input type="checkbox" id="seng"> Engine</label> <span id="sengo" class="small"></span></div></div>' +
       '<aside class="card"><div class="tabs"><button data-st="read" class="on">Read</button><button data-st="train">Train</button></div><div id="sctl" class="ctrls"></div><div id="sfeed" class="coach" hidden></div><div id="stext" class="studytext"></div></aside></div></div></div></section>';
     $('#spgn').onchange = loadFile;
-    $('#sdel').onclick = function () { if (!confirm('Remove the PGN from this browser? You can open it again any time.')) return; StudyDB.del('pgn').then(function () { games = []; drawEmpty('Removed.'); }); };
+    $('#sdel').onclick = function () { if (!confirm('Remove the PGN from this browser? You can open it again any time.')) return; StudyDB.del(L.key).then(function () { games = []; drawEmpty('Removed.'); }); };
     $('#sfind').oninput = function (e) { filt = e.target.value.toLowerCase(); list(); };
     $('#sex').onchange = function (e) { exOnly = e.target.checked; list(); };
     board = new Board($('#sb'), { interactive: true, canMove: function () { return !!T; }, onMove: onMove });
@@ -4390,7 +4408,7 @@ function viewStudy() {
     $('#sflip').onclick = function () { flip = !flip; board.flip = flip; render(); };
     $('#seng').onchange = function (e) { engOn = e.target.checked; think(); };
     $$('[data-st]').forEach(function (b) { b.onclick = function () { $$('[data-st]').forEach(function (x) { x.classList.toggle('on', x === b); }); train = b.dataset.st === 'train'; if (T) open(gi); }; });
-    list(); var first = games.findIndex(function (g) { return g.h.FEN; }); open(Math.max(0, first));
+    list(); var first = games.findIndex(hasMoves); open(Math.max(0, first));
   }
   function list() {
     var h = '', lastCh = null, n = 0;
@@ -4405,19 +4423,19 @@ function viewStudy() {
     $$('[data-g]', $('#slist')).forEach(function (b) { b.onclick = function () { open(+b.dataset.g); }; });
   }
   function open(i) {
-    gi = i; var g = games[i]; T = studyParse(g); cur = null; info = null; tExpect = T.line[0] || null;
-    flip = T.pos.turn === 1; board.flip = flip;
+    gi = i; var g = games[i]; T = studyParse(g); cur = null; info = null; tExpect = null; tUser = trainSide(T);
+    flip = (train ? tUser : T.pos.turn) === 1; board.flip = flip;
     $('#shead').innerHTML = '<div class="small muted">' + esc(chapter(g)) + '</div><h2 style="margin:2px 0 8px">' + esc(label(g)) + '</h2>';
     $$('.sitem', $('#slist')).forEach(function (b) { b.classList.toggle('on', +b.dataset.g === i); });
     $('#sfeed').hidden = true;
     if (train) {
       $('#sctl').innerHTML = T.line.length ? '<button class="b alt sm" id="shint">Hint</button><button class="b alt sm" id="sshow">Show move</button><button class="b alt sm" id="sreset">Restart</button>' : '';
-      $('#stext').innerHTML = T.line.length ? '<p><b>' + sideWord(T.pos.turn) + ' to move.</b> Find the book\'s moves. The notes appear as you go.</p>' : '<p class="muted">This entry has no moves to train on. Switch to Read.</p>';
+      $('#stext').innerHTML = T.line.length ? '<p><b>You play ' + sideWord(tUser) + '.</b> Find the book\'s moves' + (tUser !== T.pos.turn ? ' (the other side\'s moves are played for you)' : '') + '. The notes appear as you go.</p>' : '<p class="muted">This entry has no moves to train on. Switch to Read.</p>';
       var hb = $('#shint'); if (hb) hb.onclick = function () { if (tExpect) { board.hint = tExpect.m.f; board.render(); } };
       var sb = $('#sshow'); if (sb) sb.onclick = function () { if (tExpect) accept(tExpect, true); };
       var rb = $('#sreset'); if (rb) rb.onclick = function () { open(gi); };
     } else { $('#sctl').innerHTML = '<a class="btn alt sm" id="sanal" href="#">Open in Analysis board</a>'; $('#sanal').onclick = function (e) { e.preventDefault(); location.hash = '#/board/fen/' + encodeURIComponent(toFEN(posNow())); }; text(); }
-    render(); think();
+    render(); think(); if (train && T.line.length) step();
   }
   function posNow() { return cur ? cur.pos : T.pos; }
   function go(n) { if (train) return; cur = n; render(); mark(); think(); }
@@ -4428,7 +4446,7 @@ function viewStudy() {
     o.textContent = 'thinking…'; Engine.queue.length = 0;
     Engine.ask(f, LVL.deep.d, LVL.deep.ms).then(function (r) { if (my !== etok || !alive) return; var b = r.best ? moveFromUciSafe(p, uci(r.best)) : null; info = { fen: f, cp: r.score, best: b }; var w = p.turn === 0 ? r.score : -r.score; o.innerHTML = '<b>' + evalStr(w) + '</b>' + (b ? ' · best: <b>' + esc(sanOf(p, b)) + '</b>' : ''); render(); });
   }
-  function mv(nd) { var num = nd.before.turn === 0 ? nd.before.full + '. ' : (nd.prev == null || nd.pre.length ? nd.before.full + '... ' : ''); return '<button class="smv' + (nd.main ? ' mn' : '') + '" data-n="' + nd.id + '">' + num + esc(nd.san) + esc(nd.nags.join('')) + '</button>'; }
+  function mv(nd) { var num = nd.before.turn === 0 ? nd.before.full + '. ' : (nd.prev == null || nd.pre.length || (nd.prev && (nd.prev.comments.length || nd.prev.vars.length)) || (nd.prev && nd.prev.next !== nd) ? nd.before.full + '... ' : ''); return '<button class="smv' + (nd.main ? ' mn' : '') + '" data-n="' + nd.id + '">' + num + esc(nd.san) + esc(nd.nags.join('')) + '</button>'; }
   function lineHtml(l, depth) {
     var h = '';
     l.forEach(function (nd, k) {
@@ -4442,14 +4460,29 @@ function viewStudy() {
   function text() { $('#stext').innerHTML = (T.comments.length ? '<p class="scm">' + esc(T.comments.join(' ')) + '</p>' : '') + '<div class="smoves">' + lineHtml(T.line, 0) + '</div>'; $$('[data-n]', $('#stext')).forEach(function (b) { b.onclick = function () { go(T.nodes[+b.dataset.n]); }; }); mark(); }
   function mark() { $$('[data-n]', $('#stext')).forEach(function (b) { b.classList.toggle('on', cur && +b.dataset.n === cur.id); }); var o = $('[data-n].on', $('#stext')); if (o) o.scrollIntoView({ block: 'nearest' }); }
   function feed(kind, h) { var f = $('#sfeed'); f.hidden = false; f.innerHTML = '<div class="hd"><span class="dotc c-' + kind + '"></span>' + (kind === 'best' ? 'Correct' : kind === 'good' ? 'Book continuation' : 'Not the book move') + '</div>' + h; }
+  /* which side the trainee plays: the side the final evaluation favours (e.g. "(+4.5)" means White), else the side to move */
+  function trainSide(t) {
+    if (!L.auto) return t.pos.turn;
+    var n = t.line[t.line.length - 1]; if (!n) return t.pos.turn;
+    var m = /\(([+\-−])\s?\d+(\.\d+)?\)?/.exec(n.comments.join(' ')) || /\(([+\-−])\s?\d/.exec((t.nodes.map(function (x) { return x.comments.join(' '); }).join(' ')).slice(-400));
+    if (m) return m[1] === '+' ? 0 : 1;
+    if (/#$/.test(n.san)) return n.before.turn;
+    return n.before.turn;
+  }
+  /* play the opponent's moves until it is the trainee's turn */
+  function step() {
+    var nx = cur ? cur.next : T.line[0];
+    if (!nx) { tExpect = null; done(); return; }
+    if (nx.before.turn === tUser) { tExpect = nx; return; }
+    tExpect = null;
+    setTimeout(function () { if (!alive || !train || (cur ? cur.next : T.line[0]) !== nx) return; cur = nx; render(); think(); var rn = nx.comments.join(' '); var f = $('#sfeed'); if (rn) { f.hidden = false; f.innerHTML += '<p class="small"><b>' + esc(nx.san) + esc(nx.nags.join('')) + '</b> ' + esc(rn) + '</p>'; } step(); }, cur ? 500 : 250);
+  }
   function accept(nd, shown) {
     cur = nd; board.hint = -1; render(); think();
     var notes = (nd.comments.join(' ')); feed(shown ? 'good' : 'best', '<p><b>' + esc(nd.san) + esc(nd.nags.join('')) + '</b>' + (shown ? ' is the book move.' : '') + '</p>' + (notes ? '<p>' + esc(notes) + '</p>' : ''));
-    var rep = nd.next; tExpect = rep && rep.next ? rep.next : null;
-    if (rep) setTimeout(function () { if (!alive || cur !== nd) return; cur = rep; render(); think(); var rn = rep.comments.join(' '); if (rn) $('#sfeed').innerHTML += '<p class="small"><b>' + esc(rep.san) + '</b> ' + esc(rn) + '</p>'; if (!tExpect) done(); }, 600);
-    else done();
+    step();
   }
-  function done() { $('#stext').innerHTML = '<p><b>Line complete.</b> Switch to Read to see the full notes, or pick the next position.</p>'; $('#sctl').innerHTML = '<button class="b alt sm" id="sreset">Restart</button><button class="b sm" id="snextp">Next position</button>'; $('#sreset').onclick = function () { open(gi); }; $('#snextp').onclick = function () { for (var j = gi + 1; j < games.length; j++) if (games[j].h.FEN) { open(j); return; } }; }
+  function done() { $('#stext').innerHTML = '<p><b>Line complete.</b> Switch to Read to see the full notes, or pick the next position.</p>'; $('#sctl').innerHTML = '<button class="b alt sm" id="sreset">Restart</button><button class="b sm" id="snextp">Next position</button>'; $('#sreset').onclick = function () { open(gi); }; $('#snextp').onclick = function () { for (var j = gi + 1; j < games.length; j++) if (hasMoves(games[j])) { open(j); return; } }; }
   function onMove(m) {
     var p = posNow(), u = uci(m), san = sanOf(p, m);
     if (!train) {
@@ -4467,7 +4500,7 @@ function viewStudy() {
   return function () { alive = false; etok++; };
 }
 
-var routes = { study: viewStudy, kids: viewKids, strategy: viewStrategy, structures: viewStructures, middlegame: viewMiddlegame, endgame: viewEndgame, about: viewAbout, home: viewHome, play: viewPlay, analyze: viewAnalyze, board: viewBoard, train: viewTrain, coach: viewCoach, openings: viewOpenings, account: viewAccount, settings: viewSettings };
+var routes = { study: function () { return viewStudy('study'); }, traps: viewTraps, kids: viewKids, strategy: viewStrategy, structures: viewStructures, middlegame: viewMiddlegame, endgame: viewEndgame, about: viewAbout, home: viewHome, play: viewPlay, analyze: viewAnalyze, board: viewBoard, train: viewTrain, coach: viewCoach, openings: viewOpenings, account: viewAccount, settings: viewSettings };
 var cleanup = null;
 function route() {
   if (cleanup) { try { cleanup(); } catch (e) { } cleanup = null; }
