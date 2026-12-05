@@ -472,6 +472,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--amber);outline-o
     <a href="#/train" data-r="train">Train</a>
     <a href="#/coach" data-r="coach">Coach</a>
     <a href="#/strategy" data-r="strategy">Strategy</a>
+    <a href="#/structures" data-r="structures">Structures</a>
     <a href="#/middlegame" data-r="middlegame">Middlegame</a>
     <a href="#/endgame" data-r="endgame">Endgame</a>
     <a href="#/openings" data-r="openings">Openings</a>
@@ -2688,7 +2689,7 @@ var REC = {
   'minor':        ['Bishop vs knight', '#/strategy/choose-which-minor-piece-to-keep'],
   'space':        ['Space', '#/strategy/gain-space-with-a-pawn'],
   'outpost':      ['Outposts', '#/strategy/a-route-to-the-outpost'],
-  'pawns':        ['Pawn structure', '#/strategy/play-against-the-isolated-pawn']
+  'pawns':        ['Pawn structure', '#/structures/play-against-the-isolated-pawn']
 };
 var IMB2REC = { pair: 'pair', bvn: 'minor', badb: 'minor', space: 'space', centre: 'space', outpost: 'outpost', doubled: 'pawns', isolated: 'pawns', king: 'king', dev: 'open' };
 /* which tactic did a move (the engine's best, or the opponent's punishing reply) use? */
@@ -3087,7 +3088,7 @@ function viewAccount(parts) {
     v.innerHTML = '<section class="page"><h1 style="margin-bottom:2px">Account</h1><p class="muted" style="margin-top:0">Your RookLab account, your plan, and the chess sites your games come from.</p>' +
       '<div class="acctwrap"><nav class="acctnav">' +
         '<a href="#" data-ago="asec1" class="on">&#128100;&ensp;Account</a><a href="#" data-ago="asec2">&#128279;&ensp;Connected accounts</a>' +
-        '<a href="#/settings">&#127912;&ensp;Appearance</a><a href="#/settings">&#128190;&ensp;Your data</a><a href="#/coach">&#10024;&ensp;Coach</a><a href="#/strategy">&#9819;&ensp;Strategy</a><a href="#/middlegame">&#9823;&ensp;Middlegame</a><a href="#/endgame">&#9818;&ensp;Endgame</a>' +
+        '<a href="#/settings">&#127912;&ensp;Appearance</a><a href="#/settings">&#128190;&ensp;Your data</a><a href="#/coach">&#10024;&ensp;Coach</a><a href="#/strategy">&#9819;&ensp;Strategy</a><a href="#/structures">&#9817;&ensp;Structures</a><a href="#/middlegame">&#9823;&ensp;Middlegame</a><a href="#/endgame">&#9818;&ensp;Endgame</a>' +
         '<a href="#" data-ago="asec3">&#8617;&ensp;Sign out</a></nav><div class="acctmain">' +
       (thanks && !pro ? '<div class="card upgrade" style="margin-bottom:16px"><p class="muted" style="margin:0">Thanks! Confirming your payment…</p></div>' : '') +
       (thanks && pro ? '<div class="card upgrade" style="margin-bottom:16px"><h2>You\'re Pro. Thank you!</h2><p class="muted">Every puzzle, every game review move and the full Coach are unlocked.</p><div class="ctrls"><a class="btn" href="#/home">Return to RookLab</a><a class="btn alt" href="#/middlegame">Middlegame puzzles</a><a class="btn alt" href="#/endgame">Endgame puzzles</a></div></div>' : '') +
@@ -3824,7 +3825,7 @@ function viewCoach() {
     step(2, 'Revisit the position', 'Play it out on the board with hints and feedback, and jump back to the source game when you need context.') +
     step(3, 'Make it stick', 'Missed puzzles return on a spaced schedule (1, 3, 7 and 21 days) until you solve them cleanly.') + '</div>' +
     '<h2 class="sect">Why train on your own games</h2><div class="card"><p class="muted" style="margin:0">Stock puzzles teach patterns in general. Your own mistakes show the patterns <i>you</i> miss, in positions you really reached. Link an account or paste some games, review them, and Coach builds your queue. It all runs in your browser.</p></div>' +
-    '<h2 class="sect">Strategy guides</h2><div class="grid3"><a class="card feat" href="#/strategy" style="text-decoration:none;color:inherit"><h2>Strategy course</h2><span class="muted">Bishop pair, development, bishop vs knight, maneuvering, space and pawn structures, each with a position to play.</span></a><a class="card feat" href="#/middlegame" style="text-decoration:none;color:inherit"><h2>Middlegame planning</h2><span class="muted">Imbalances, plans and one hands-on puzzle for each idea.</span></a>' +
+    '<h2 class="sect">Strategy guides</h2><div class="grid3"><a class="card feat" href="#/strategy" style="text-decoration:none;color:inherit"><h2>Strategy course</h2><span class="muted">Bishop pair, development, bishop vs knight, maneuvering and space, each with a position to play.</span></a><a class="card feat" href="#/structures" style="text-decoration:none;color:inherit"><h2>Pawn structures</h2><span class="muted">Eleven common structures, from the isolated queen\'s pawn to the Maroczy bind: the plans for both sides.</span></a><a class="card feat" href="#/middlegame" style="text-decoration:none;color:inherit"><h2>Middlegame planning</h2><span class="muted">Imbalances, plans and one hands-on puzzle for each idea.</span></a>' +
     '<a class="card feat" href="#/endgame" style="text-decoration:none;color:inherit"><h2>Endgame planning</h2><span class="muted">Opposition, rook endings, bishops and more, with a puzzle to try.</span></a></div>' +
     '<div id="cprof"></div>' +
     '<h2 class="sect">Questions</h2>' +
@@ -3972,18 +3973,6 @@ var STRATLV = (function () {
         T('Gain space with a pawn', 'Advancing a central pawn with tempo pushes an enemy piece back and claims ground. The side with more space can shift pieces from wing to wing behind its pawns.', 'r1bq1rk1/ppp2pbp/2np1np1/4p3/2PPP3/2N2N2/PP2BPPP/R1BQ1RK1 w - - 2 8'),
         T('Attack where you have space', 'The pawn chain points to the queenside, so that is where White has more room. Play there with pawn breaks and pieces, instead of reacting to Black\'s plans on the other wing.', 'r1bq1rk1/pppnn1bp/3p4/3Pp1p1/2P1Pp2/2N2P2/PP2BBPP/R2QNRK1 w - - 0 13'),
         T('Cramped? Trade pieces', 'Black has less space against White\'s pawns on c4 and e4. With fewer pieces on the board, a cramped position is easier to handle, so trade where you can and prepare a pawn break later.', 'r1bq1rk1/pp2ppbp/2np1np1/8/2PNP3/2N1B3/PP2BPPP/R2Q1RK1 b - - 1 9')] }] },
-    { name: '6. Pawn structures', blurb: 'Pawns cannot move backwards, so the structure tells you the plan. Before choosing a move, ask which pawns are weak, which squares are holes, and where the pawn chains point.', groups: [
-      { name: 'Carlsbad structure', topics: [
-        T('Minority attack', 'In the Carlsbad structure White\'s two queenside pawns face Black\'s three. Pushing b4 and b5 forces an exchange that leaves Black with a weak c-pawn or isolated d-pawn to attack.', 'r1bqr1k1/pp2bppp/2p2nn1/3p2B1/3P4/2NBPN2/PPQ2PPP/1R3RK1 w - - 10 12')] },
-      { name: 'Isolated queen\'s pawn', topics: [
-        T('Play with the isolated pawn', 'The pawn on d4 gives White space, open lines and the e5 square. Use them for a kingside attack: line up queen and bishop toward h7 before the endgame arrives, where the pawn becomes a weakness.', 'r2q1rk1/pb2bppp/1pn1pn2/8/3P4/P1N2N2/1PB2PPP/R1BQR1K1 w - - 2 13'),
-        T('Play against the isolated pawn', 'Against an isolated pawn, control the square in front of it, ideally with a knight on d5, and trade attacking pieces. Each trade weakens White\'s attack and makes the pawn easier to win later.', 'r1bq1rk1/pp2bppp/2n1p3/3n4/3P4/2NB1N2/PP3PPP/R1BQR1K1 b - - 4 10')] },
-      { name: 'Hanging pawns', topics: [
-        T('Pressure the hanging pawns', 'Two pawns side by side on c5 and d5 with no pawns next to them are strong while they stand together, but easy targets once forced to advance. Put rooks and queen on the files in front of them and keep up the pressure.', 'r1r2k2/p2nqpp1/4b2p/2pp4/8/Q3PN2/PP2BPPP/2R2RK1 w - - 2 17'),
-        T('Hold the hanging pawns', 'With the hanging pawns, keep them side by side and guarded, and only push one when the push gains something concrete. A pawn that advances too early leaves a hole behind it.', 'rnr2k2/p3qpp1/4b2p/2pp4/8/Q3PN2/PP2BPPP/2R2RK1 b - - 1 16')] },
-      { name: 'Locked structures', topics: [
-        T('Break where your pawns point', 'With the centre locked, each side attacks on the wing its pawn chain points to. Black\'s chain points to the kingside, so prepare the f-pawn break there instead of waiting.', 'r1bq1rk1/pppnnpbp/3p2p1/3Pp3/2P1P3/2N1B3/PP2BPPP/R2QNRK1 b - - 4 10'),
-        T('Hit the base of the chain', 'A pawn chain is only as strong as its base. Against White\'s chain d4-e5, Black strikes at d4 with the c-pawn, often backed by pieces on c6 and b6.', 'rnbqkbnr/ppp2ppp/4p3/3pP3/3P4/8/PPP2PPP/RNBQKBNR b KQkq - 0 3')] }] },
     { name: 'Bonus: Colour complexes', blurb: 'When a key bishop is gone, every square of its colour can become a target.', groups: [
       { name: 'Colour complex', topics: [
         T('Attack the dark squares', 'Black\'s king relies on the bishop on g7 to guard the dark squares around it. Trade that bishop off, and the dark squares near the king become weak for your queen and pieces to use.', '2rq1rk1/pp1bppb1/3p1np1/4n2p/3NP2P/1BN1BP2/PPPQ2P1/2KR3R w - - 0 13')] }] }
@@ -4032,16 +4021,104 @@ var ENDLV = (function () {
   ];
 })();
 function endFlat() { var a = []; ENDLV.forEach(function (L, li) { L.groups.forEach(function (G, gi) { G.topics.forEach(function (t) { a.push({ l: li, g: gi, x: t }); }); }); }); return a; }
+var PAWNBLURB = {
+  'Space advantage': 'More space means more room for your pieces. Keep pieces on, take away the opponent\'s freeing breaks, and open a second front, but do not overextend.',
+  'Doubled pawns': 'Doubled pawns are weak when they are static and useful when they control key squares or open files. Judge them by what they do, not how they look.',
+  'Backward pawn': 'A pawn that has fallen behind its neighbours and cannot be supported by them. The square in front of it is the real weakness: occupy it, or advance the pawn before it gets fixed.',
+  'Mobile pawn centre': 'Central pawns that can still advance. They gain space and can split the opponent\'s position, but pushed too far they become targets.',
+  'Locked pawn centre': 'With the centre blocked, play moves to the wings. The side that opens a second front, or blows up the centre at the right moment, usually wins.',
+  'Symmetry': 'Mirrored pawn structures leave only small differences: development, a better piece, or a pawn that can be fixed. Find the difference and enlarge it.',
+  'Isolated queen\'s pawn': 'A d-pawn with no pawns on the c- or e-file beside it. Dynamic in the middlegame, a weakness in the endgame.',
+  'Hanging pawns': 'Two pawns side by side on the c- and d-files with no neighbours. Strong while they stand together, targets when forced to advance.',
+  'Carlsbad structure': 'White pawns d4 and e3 against Black pawns c6 and d5, after an exchange on d5. White usually attacks on the queenside, Black on the kingside or in the centre.',
+  'Caro and Slav formations': 'One side has a d-pawn on d4 facing pawns on c6 and e6, with no black d-pawn. The d4 pawn gives space and the e5 square; the c6/e6 pawns are solid and wait for the ...c5 or ...e5 break.',
+  'd5 chain (King\'s Indian)': 'White pawns d5 and e4 against Black pawns d6 and e5. The centre is locked, so White attacks on the queenside and Black on the kingside.',
+  'Complex King\'s Indian': 'Black gives up the centre with ...exd4 to open the e-file and the long diagonal, then puts pressure on White\'s e4 pawn.',
+  'e5 chain (French)': 'White pawns d4 and e5 against Black pawns d5 and e6. White has kingside space; Black attacks the chain at its base with ...c5 and at its head with ...f6.',
+  'Panov formation': 'White has a queenside pawn majority with the c-pawn; Black has a central e-pawn and an extra kingside pawn. White aims for the endgame and the d-file; Black wants activity and the ...e5 advance.',
+  'Stonewall': 'Pawns on c6, d5, e6 and f5 (or the White mirror). The e4 square becomes a strong outpost, but e5 and the dark squares behind the pawns are weak.',
+  'Closed Sicilian and English': 'A closed centre with a fianchettoed bishop on each side. White expands on the kingside with f4, Black on the queenside with ...b5 and ...b4.',
+  'Maroczy bind': 'White pawns on c4 and e4 clamp down on d5 against a Black pawn on d6. White restricts Black\'s pawn breaks; Black trades pieces and waits for ...b5 or ...d5.'
+};
+/* Practice positions selected from master games discussed in N. Maatman, The Hidden Laws of Chess, Vol. 1 (New in Chess, 2022). Explanations are RookLab's own. Fields: title, question, FEN, explanation, key move (UCI), game. */
+var HLAWS = [{ name: "Space advantage", topics: [["Guard the big centre", "White has a broad centre with pawns on d4 and e4. Which quiet move keeps it secure?", "r1bq1rk1/ppp2ppp/1bnp1n2/1B6/3PP3/2N2N2/PP3PPP/R1BQ1RK1 w - - 0 9", "The only piece that can really undermine White's centre is the c8-bishop: from g4 it would pin the f3-knight, the main defender of d4. With more space, the plan is to take away the opponent's best squares rather than trade pieces. h2-h3 does exactly that, and Black is left without a way to pressure d4.", "h2h3", "Barski - Pawlowski, Katowice 2017"],
+  ["Open a second front", "White has more space on both wings. How do you add pressure without trading pieces?", "r1b1rqk1/3n1pbp/pp1p1np1/2pP4/P3P1P1/2N2N1P/1P3P1B/R2QRBK1 w - - 0 17", "The centre is locked, and White's pawns on g4 and h3 already cramp Black on the kingside. The f3-knight is doing little and blocks the f-pawn. Rerouting it via d2 prepares f2-f4, bringing another pawn into the attack while Black has no room to regroup.", "f3d2", "Khuzman - Davies, Vrnjacka Banja 1991"],
+  ["Strike at the overextended pawns", "White has pushed pawns on both wings. How does Black hit back?", "bqrr2k1/5pbp/ppnpp1p1/7n/2P1PP2/1PN3PP/PBN1Q1BK/3RR3 b - - 0 29", "Gaining space is only good if the advanced pawns can be defended. The c4-pawn has little support, so Black attacks it at once. After the exchanges on b5 the a- and b-files open toward White's queenside, exactly where Black's rooks and the a8-bishop are pointing.", "b6b5", "Vukic - Suba, Vinkovci 1977"],
+  ["Restrain the Hedgehog", "White has the Maroczy pawns on c4 and e4 against a Black Hedgehog. What is the most useful plan?", "rn2kb1r/1bq2ppp/pp1ppn2/8/2PNP3/6P1/PP1N1PBP/R1BQR1K1 w kq - 0 11", "Black's whole set-up waits for the freeing ...b5 break. Pushing the a-pawn to a5 makes that break harder, attacks the b6-pawn and can leave a6 isolated, while the a1-rook comes into play along the a-file. Restricting the breaks is how the side with more space keeps it.", "a2a4", "Salov - Karpov, Wijk aan Zee 1998"],
+  ["The king walk", "White is in check in the opening. Which reply keeps all the pieces on and punishes Black?", "rnbqk2r/pppp1ppp/4p3/3nP3/1bPP4/8/PP3PPP/RNBQKBNR w KQkq - 0 5", "Blocking the check would allow a piece trade, which helps the side with less space. Stepping the king to e2 avoids any exchange. The d5-knight is attacked and must retreat, and then the b4-bishop has no safe squares: a2-a3 and b2-b4, or c4-c5, cut off its retreat.", "e1e2", "Torre - Pialan, Greenhills 1989"]] },
+{ name: "Doubled pawns", topics: [["Make the doubled pawns useful", "White has doubled c-pawns. What move turns them into an asset?", "r4rk1/pp2qpnp/4bnp1/2p1p3/4P3/2P1N1P1/P1P2PBP/R1BQR1K1 w - - 0 19", "Doubled pawns are a weakness only if they are static. Advancing c3-c4 makes them active: the pawn controls d5, so the e3-knight can land there, and White can later undouble or open lines for the bishop pair with f2-f4.", "c3c4", "Botvinnik - Panov, Leningrad 1939"],
+  ["Keep the right recapture", "Black threatens to trade on c4. How should White prepare?", "r4rk1/3nqpbp/bpp3p1/p1p1p3/P1N1P3/2BP1N2/1PP2PPP/R2QR1K1 w - - 0 14", "If Black takes on c4 and White recaptures with the d-pawn, the structure becomes nearly symmetrical and the game goes flat. After b2-b3, White can recapture toward the centre with the b-pawn instead, keeping a half-open b-file aimed at the weak b6-pawn.", "b2b3", "Gelfand - van Wely, Plovdiv 2003"]] },
+{ name: "Backward pawn", topics: [["Occupy the hole", "White's d-pawn is behind its neighbours. How does Black exploit it?", "3q1rk1/pr3ppp/1p2p3/2p1Q3/2P5/4P1P1/P2P1P1P/2RR2K1 b - - 0 19", "The d2-pawn is backward on a half-open file, and the square in front of it, d3, can never be guarded by a pawn. A hole like that should be occupied by a piece. The queen on d3 freezes White's position and threatens to invade on e2. A slow move would let White play d2-d4 and the weakness would vanish.", "d8d3", "Kortchnoi - Adams, Tilburg 1998"],
+  ["Create the backward pawn", "Black has doubled c-pawns. How can White make that worse?", "r1b1k2r/2p2ppp/1np1q3/p2pP3/2P5/PP6/1B1Q1PPP/R3KB1R w KQkq - 0 14", "Taking on d5 forces Black into an unpleasant choice. Recapturing with the knight leaves the queenside pawns broken and isolated. Recapturing with the c6-pawn leaves c7 backward on a half-open file, where a rook on c1 attacks it.", "c4d5", "Kasparov - Karpov, Lyon 1990"],
+  ["Dissolve the weakness", "Black's d6-pawn looks backward. Is it really a problem here?", "2r1kb1r/1q1n1pp1/3pbn2/4p3/pp2P3/3NBPN1/PPPQ2BP/R3K2R b KQk - 0 18", "A backward pawn is only weak if the opponent controls the square in front of it. White never took control of d5, so Black simply advances. ...d6-d5 removes the weakness and opens lines for Black's more active pieces while White's king is still in the centre.", "d6d5", "Morozevich - Ponomariov, Russia 2008"]] },
+{ name: "Isolated queen's pawn", topics: [["Trade against the isolani", "Black has an isolated d5-pawn. How should White start?", "r1bqk2r/pp2bppp/8/2np4/5B2/4PN2/PP3PPP/R2QKB1R w KQkq - 0 10", "Against an isolated pawn, every exchange of minor pieces helps: the pawn's attacking power fades and it becomes easier to win. A check on b5 forces the light-squared bishops off. Taking more control of d4 with Be5 is another good option.", "f1b5", "Dreev - Short, Hyderabad 2002"],
+  ["Blast the centre open", "White is fully developed with the isolated d4-pawn. How do you use the lead?", "2r1r1k1/1p1bbp1p/p1n1pnpB/q7/3P4/P1NQ1N2/BP3PPP/R3R1K1 w - - 0 17", "The isolated pawn's best moment is when your pieces are more active than the opponent's. The d4-d5 advance opens lines for every white piece, especially the bishop on a2 pointing at f7. Wait too long and Black blockades d5 and the pawn becomes a weakness.", "d4d5", "Gligoric - Pomar, Nice 1974"],
+  ["Trade the attackers", "White has the isolated pawn and an active bishop on h4. How does Black ease the pressure?", "r1bq1rk1/pp2bpp1/2n1pn1p/8/2BP3B/2N2N2/PP3PPP/2RQ1RK1 b - - 0 11", "The side playing against the isolated pawn wants piece trades, especially of the pieces that support White's attack. The knight jump to h5 forces the dark-squared bishops off the board, and with fewer attackers left, d4 becomes a target.", "f6h5", "Kortchnoi - Karpov, Merano 1981"]] },
+{ name: "Hanging pawns", topics: [["Break up the pair", "Black has hanging pawns on c5 and d5. How does White attack them?", "rn3rk1/pb2qppp/5n2/2pp4/N7/P2BPP2/1P4PP/1RBQR1K1 w - - 0 16", "Hanging pawns are strong side by side and weak once one of them is forced to move. Hitting c5 with b2-b4 asks the question: an exchange leaves d5 isolated, while ...c5-c4 gives up the d4 square and leaves the c4-pawn as a fixed target.", "b2b4", "Kortchnoi - Antoshin, Sochi 1966"],
+  ["Fix them before they move", "White has hanging pawns on c3 and d4. How does Black stop them from advancing?", "2rqr1k1/pp1bppbp/2n3p1/6B1/3PB3/2P2N2/P4PPP/2RQR1K1 b - - 0 14", "The hanging pawns want to advance with c3-c4 and d4-d5 to become a mobile centre. The knight heads for c4 to blockade them. Once they are fixed, they are just two targets on half-open files.", "c6a5", "Balashov - Dreev, Samara 1998"],
+  ["Use the weakened squares", "Black has hanging pawns on c5 and d5. Where does the white knight belong?", "2r2rk1/pb1nbpp1/5n1p/q1pp4/P4B2/2N1PN2/1PQ1BPPP/R2R2K1 w - - 0 15", "The squares the hanging pawns no longer cover are just as important as the pawns themselves. The knight travels via h4 to f5, where it eyes d6 and e7. Combined with pressure on d5, the defenders become overloaded.", "f3h4", "Kasparov - Portisch, Brussels 1986"]] },
+{ name: "Mobile pawn centre", topics: [["Push the mobile centre", "White has a pawn duo on d5 and e5. What is the most powerful continuation?", "rnbqkbnr/pppp1p1p/6p1/3PP3/8/P1N5/1PP2PPP/R1BQKB1R w KQkq - 0 9", "A mobile centre is worth most when it moves. The d5-d6 push splits Black's position: after the exchange on d6 the white pawn stands deep in Black's camp, cutting the queenside off from the kingside and blocking Black's development.", "d5d6", "Carlsen - Nyysti, Helsinki 2002"],
+  ["Roll the majority", "White controls the only open file and has an extra pawn in the centre. How should White proceed?", "r5k1/p3qppp/1p2bn2/8/2p1P3/2N2P1P/PPBQ2P1/3R2K1 w - - 0 23", "White has four pawns on the kingside and centre against three, and those pawns can roll. Starting with f3-f4 keeps every option open: e4-e5 to drive the knight away, or f4-f5 to chase the bishop.", "f3f4", "Alekhine - Bogoljubow, Budapest 1921"]] },
+{ name: "Locked pawn centre", topics: [["Open the second wing", "The centre is locked. Black is active on the kingside. What next?", "r4r2/3q2bk/pp1p2pp/2pPpb2/PnP1B3/1P2BPPP/3Q3K/2R2RN1 b - - 0 23", "In locked positions each side plays on a wing, and the side that can create a second front usually gets the upper hand. The ...b5 break opens the queenside as well. White's best is to keep it closed with a4-a5; capturing on b5 opens the a- and b-files for Black's rooks.", "b6b5", "Tyomkin - Chatalbashev, Verona 2000"],
+  ["Fight for the kingside", "White's e5-pawn cramps Black. How does Black get counterplay?", "r2q1rk1/2p1bp1p/p3n1p1/1p1pP3/3P2b1/4BN2/PPB2PPP/R2QR1K1 b - - 0 16", "Black already has the better chances on the queenside, so the kingside is where White hopes to play. The ...f5 advance stops any White attack there and gains space. Taking en passant would open the f-file toward f3 for Black's rook.", "f7f5", "Naiditsch - Kortchnoi, Zurich 2002"]] },
+{ name: "Symmetry", topics: [["Fix the pawns on the wrong colour", "The dark-squared bishops are gone and the structure is almost symmetrical. How does White increase the edge?", "r4rk1/1b3ppp/pp1qpn2/3p4/P2P4/1QNBP2P/1P3PP1/R1R3K1 w - - 0 18", "In symmetrical positions small differences decide. Pushing a4-a5 asks Black a question: ...b5 fixes Black's pawns on light squares, where White's bishop can attack them, while taking on a5 leaves the a6-pawn isolated.", "a4a5", "Khalifman - Barua, Las Vegas 1999"],
+  ["Exploit the lead in development", "The structure is symmetrical but White is better developed. How do you use the time?", "rn3rk1/1p3ppp/p1b1pn2/2b3B1/P7/2N2NP1/1P2PPBP/R2R2K1 w - - 0 16", "With a symmetrical structure, development is often the only real difference, and it must be used quickly. A knight on e5 makes ...Nbd7 impossible because of tactics on d7 and f6, so Black cannot finish development. A slow move would let Black catch up.", "f3e5", "Bok - L. van Foreest, Wijk aan Zee 2018"],
+  ["Find the better square", "Everything is symmetrical. How can White still play for an edge?", "q4rk1/1b1nbpp1/p3pn1p/1p1p4/3P1B1P/PQ2P1P1/NP1N1PB1/2R3K1 w - - 0 20", "When the pawns are mirrored, improve one piece more than the opponent can. The dark-squared bishop travels via c7 to a5 and b4, where it is at least as good as Black's bishop, while White keeps the more useful light-squared bishop and the option of b2-b3 to fight for c4.", "f4c7", "Carlsen - Ding, Charity Cup 2022"]] }];
+/* ---------------- PAWN STRUCTURES: one level per structure. To add a structure, add an entry to PAWNBLURB and a group here with T(title, explanation, FEN) topics (check positions with an engine). ---------------- */
+var PAWNLV = (function () {
+  function T(t, x, f) { return [t, x, f]; }
+  var G = [
+      { name: 'Isolated queen\'s pawn', topics: [
+        T('Play with the isolated pawn', 'The pawn on d4 gives White space, open lines and the e5 square. Use them for a kingside attack: line up queen and bishop toward h7 before the endgame arrives, where the pawn becomes a weakness.', 'r2q1rk1/pb2bppp/1pn1pn2/8/3P4/P1N2N2/1PB2PPP/R1BQR1K1 w - - 2 13'),
+        T('Play against the isolated pawn', 'Against an isolated pawn, control the square in front of it, ideally with a knight on d5, and trade attacking pieces. Each trade weakens White\'s attack and makes the pawn easier to win later.', 'r1bq1rk1/pp2bppp/2n1p3/3n4/3P4/2NB1N2/PP3PPP/R1BQR1K1 b - - 4 10')] },
+      { name: 'Hanging pawns', topics: [
+        T('Pressure the hanging pawns', 'Two pawns side by side on c5 and d5 with no pawns next to them are strong while they stand together, but easy targets once forced to advance. Put rooks and queen on the files in front of them and keep up the pressure.', 'r1r2k2/p2nqpp1/4b2p/2pp4/8/Q3PN2/PP2BPPP/2R2RK1 w - - 2 17'),
+        T('Hold the hanging pawns', 'With the hanging pawns, keep them side by side and guarded, and only push one when the push gains something concrete. A pawn that advances too early leaves a hole behind it.', 'rnr2k2/p3qpp1/4b2p/2pp4/8/Q3PN2/PP2BPPP/2R2RK1 b - - 1 16')] },
+      { name: 'Carlsbad structure', topics: [
+        T('Minority attack', 'In the Carlsbad structure White\'s two queenside pawns face Black\'s three. Pushing b4 and b5 forces an exchange that leaves Black with a weak c-pawn or isolated d-pawn to attack.', 'r1bqr1k1/pp2bppp/2p2nn1/3p2B1/3P4/2NBPN2/PPQ2PPP/1R3RK1 w - - 10 12')] },
+      { name: 'Caro and Slav formations', topics: [
+        T('Develop first, then break with ...c5', 'Black\'s pawns on c6 and e6 are solid but passive. Finish development and connect the rooks first; the queen on c7 supports the ...c5 or ...e5 break that frees Black\'s game.', 'r2qkb1r/pp1n1pp1/2p1pn1p/7P/3P4/3Q1NN1/PPPB1PP1/2KR3R b kq - 3 12'),
+        T('Claim the centre with e4', 'In the Slav formation White has the d-pawn and can add the e-pawn. The e3-e4 advance gains space and prepares d4-d5 to open lines against Black\'s king and pieces.', 'r2q1rk1/pp1n1ppp/2p1pn2/5b2/PbBP4/2N1PN2/1P2QPPP/R1B2RK1 w - - 5 10')] },
+      { name: 'd5 chain (King\'s Indian)', topics: [
+        T('Break where your pawns point', 'With the centre locked, each side attacks on the wing its pawn chain points to. Black\'s chain points to the kingside, so prepare the f-pawn break there instead of waiting.', 'r1bq1rk1/pppnnpbp/3p2p1/3Pp3/2P1P3/2N1B3/PP2BPPP/R2QNRK1 b - - 4 10')] },
+      { name: 'Complex King\'s Indian', topics: [
+        T('Give up the centre for activity', 'Taking on d4 releases the tension. Black gives up the e5 pawn but opens the long diagonal for the g7 bishop and the e-file for the rooks.', 'rnbq1rk1/ppp2pbp/3p1np1/4p3/2PPP3/2N2N2/PP2BPPP/R1BQ1RK1 b - - 1 7'),
+        T('Pressure the e4 pawn', 'After ...exd4 and Nxd4, White\'s e4 pawn has no pawn support. Put a rook on e8 and bring a knight to c6 or d7 to attack it, and keep the ...d5 break in mind.', 'rnbq1rk1/ppp2pbp/3p1np1/8/2PNP3/2N5/PP2BPPP/R1BQ1RK1 b - - 0 8')] },
+      { name: 'e5 chain (French)', topics: [
+        T('Hit the base of the chain', 'A pawn chain is only as strong as its base. Against White\'s chain d4-e5, Black strikes at d4 with the c-pawn, often backed by pieces on c6 and b6.', 'rnbqkbnr/ppp2ppp/4p3/3pP3/3P4/8/PPP2PPP/RNBQKBNR b KQkq - 0 3'),
+        T('Hit the head of the chain', 'The e5 pawn is the head of White\'s chain. Striking it with ...f6 opens the f-file for Black\'s rook and frees the position, especially after White has traded on d4.', 'r1bqkb1r/pp1n1ppp/2n1p3/3pP3/3P4/3B4/PP1NNPPP/R1BQK2R b KQkq - 0 8')] },
+      { name: 'Panov formation', topics: [
+        T('Head for the endgame', 'White\'s queenside majority is worth more as pieces come off, because it can create a passed pawn. Trading queens and taking the d-file suits White.', 'r2q1rk1/pp2bppp/2n1pn2/8/2P5/2N2N2/PP2BPPP/R2Q1RK1 w - - 0 12'),
+        T('Activate before the endgame', 'Black should keep the queens on and use the pieces actively, preparing ...e5 to gain central space and the e4 square while White\'s majority is still far from queening.', 'r2q1rk1/pp2bppp/2n1pn2/8/2P5/2N2N2/PP2BPPP/R2Q1RK1 b - - 0 12')] },
+      { name: 'Stonewall', topics: [
+        T('Use the e5 hole', 'Black\'s pawns on d5 and f5 can never guard e5. Put a knight there, supported by the d4 pawn, where it attacks c6, d7 and f7 and cannot be chased by a pawn.', 'rnb1k2r/pp2q1pp/2pbpn2/3p1p2/2PP4/1P3NP1/P3PPBP/RNBQ1RK1 w kq - 1 8'),
+        T('The knight on e4', 'Black\'s mirror outpost is e4. A knight there is supported by the d5 and f5 pawns and stares at the queenside and the kingside at once.', 'rnb2rk1/pp2q1pp/2pbpn2/3p1p2/2PP4/1P3NP1/PB1NPPBP/R2Q1RK1 b - - 4 9')] },
+      { name: 'Closed Sicilian and English', topics: [
+        T('Expand on the kingside', 'With the centre closed, White gains space on the side where the pawns point. The f4 advance prepares f5 or e5 and brings the rook on f1 into play.', '1rbqk1nr/p4pbp/3pp1p1/1pp5/3nP3/2NPB1P1/PPPQNPBP/R4RK1 w k - 0 10'),
+        T('Expand on the queenside', 'Black answers on the other wing. Pushing ...b4 kicks the knight from c3 and opens lines on the queenside, where Black\'s rook on b8 is waiting.', '1rbqk1nr/p4pbp/3pp1p1/1pp5/3nPP2/2NPB1P1/PPPQN1BP/R4RK1 b k - 0 10')] },
+      { name: 'Maroczy bind', topics: [
+        T('Keep the bind', 'White\'s pawns on c4 and e4 stop ...d5, so Black\'s next hope is ...b5 or ...a4. A calm pawn move on the queenside keeps everything under control before White expands.', 'r2q1rk1/1p2ppbp/2bp1np1/p7/2PBP3/2N2P2/PP1QB1PP/R4RK1 w - - 0 13'),
+        T('Trade pieces to breathe', 'Against the bind Black has less space, so each trade helps. Exchange the d4 knight and the dark-squared bishops, then prepare ...b5 or ...d5 later.', 'r1bq1rk1/pp2ppbp/2np1np1/8/2PNP3/2N1B3/PP2BPPP/R2Q1RK1 b - - 1 9')] }
+  ];
+  HLAWS.forEach(function (h) {
+    var ex = G.filter(function (g) { return g.name === h.name; })[0];
+    if (ex) ex.topics = ex.topics.concat(h.topics); else G.push({ name: h.name, topics: h.topics });
+  });
+  return G.map(function (g) { return { name: g.name, blurb: PAWNBLURB[g.name] || '', groups: [g] }; });
+})();
+function pawnFlat() { var a = []; PAWNLV.forEach(function (L, li) { L.groups.forEach(function (G, gi) { G.topics.forEach(function (t) { a.push({ l: li, g: gi, x: t }); }); }); }); return a; }
 function stratFlat() { var a = []; STRATLV.forEach(function (L, li) { L.groups.forEach(function (G, gi) { G.topics.forEach(function (t) { a.push({ l: li, g: gi, x: t }); }); }); }); return a; }
 function midFlat() { var a = []; MIDLV.forEach(function (L, li) { L.groups.forEach(function (G, gi) { G.topics.forEach(function (t) { a.push({ l: li, g: gi, x: t }); }); }); }); return a; }
 
 /* ---------------- MIDDLEGAME / ENDGAME GUIDES with one free puzzle per category ---------------- */
 function viewLearn(cat, start) {
-  var isStrat = cat === 'strat', isEnd = cat === 'end', isMid = cat === 'mid' || isStrat || isEnd, LVS = isStrat ? STRATLV : isEnd ? ENDLV : MIDLV, flat = isStrat ? stratFlat() : isEnd ? endFlat() : midFlat(), list = flat.map(function (o) { return o.x; }), key = cat === 'mid' ? 'mid2' : cat, board, cur = 0, busy = false, done = false, startPos;
+  var isPawn = cat === 'pawn', isStrat = cat === 'strat', isEnd = cat === 'end', isMid = true, LVS = isPawn ? PAWNLV : isStrat ? STRATLV : isEnd ? ENDLV : MIDLV, flat = isPawn ? pawnFlat() : isStrat ? stratFlat() : isEnd ? endFlat() : midFlat(), list = flat.map(function (o) { return o.x; }), key = cat === 'mid' ? 'mid2' : cat, board, cur = 0, busy = false, done = false, startPos;
   store.learn = store.learn || {};
-  var title = isStrat ? 'Strategy course' : isEnd ? 'Essential endgames' : 'Middlegame planning';
-  var intro = isStrat
-    ? 'Six core middlegame concepts and a bonus: the bishop pair, development, bishop versus knight, maneuvering, space and pawn structures. Each lesson explains the idea, then gives you a real position to find a move that fits it. Several moves can be right, and the engine checks yours.'
+  var title = isPawn ? 'Pawn structures' : isStrat ? 'Strategy course' : isEnd ? 'Essential endgames' : 'Middlegame planning';
+  var intro = isPawn
+    ? 'Pawns cannot move backwards, so the pawn structure tells you the plan. Below are common structures, from the isolated queen\'s pawn to the Maroczy bind, plus practice positions from master games on space, doubled and backward pawns, mobile and locked centres and symmetry. Each one explains the typical plans for both sides, then gives you a position to play. Before choosing a move, ask which pawns are weak, which squares are holes, and where the pawn chains point.'
+    : isStrat
+    ? 'Five core middlegame concepts and a bonus: the bishop pair, development, bishop versus knight, maneuvering and space. Pawn structures have their own Structures tab. Each lesson explains the idea, then gives you a real position to find a move that fits it. Several moves can be right, and the engine checks yours.'
     : isEnd
     ? 'The theoretical endings every player should know, from basic mates to Lucena and Philidor, plus the drawing tricks that save half points. Each lesson explains the technique in RookLab\'s own words, then gives you the position to play.'
     : isMid
@@ -4051,12 +4128,12 @@ function viewLearn(cat, start) {
   function locked(i) { return Acct.limited() && tried() != null && tried() !== i; }
   function upgradeHtml() {
     if (!(Acct.limited() && tried() != null)) return '';
-    return upgradeCardHtml('You\'ve tried your free ' + (isStrat ? 'strategy' : isEnd ? 'endgame' : 'middlegame') + ' puzzle', 'Go Pro to solve every puzzle in this guide and unlock the rest of RookLab.');
+    return upgradeCardHtml('You\'ve tried your free ' + (isPawn ? 'pawn structure' : isStrat ? 'strategy' : isEnd ? 'endgame' : 'middlegame') + ' puzzle', 'Go Pro to solve every puzzle in this guide and unlock the rest of RookLab.');
   }
   function card(x, i) {
     if (!x[2]) return '';
     var lk = locked(i);
-    return '<div class="card step"><h3>' + esc(x[0]) + '</h3><p class="muted">' + esc(x[1]) + '</p><div class="row">' +
+    return '<div class="card step"><h3>' + esc(x[0]) + '</h3>' + (x[5] ? '<div class="small muted">' + esc(x[5]) + '</div>' : '') + '<p class="muted">' + esc(x[1]) + '</p><div class="row">' +
       (lk ? '<span class="tag">Pro</span>' : '<button class="b sm" data-solve="' + i + '">' + (tried() === i ? 'Back to puzzle' : 'Solve a puzzle') + '</button>') +
       '<a class="btn alt sm" href="#/board/fen/' + encodeURIComponent(x[2]) + '">Open on board</a></div></div>';
   }
@@ -4066,7 +4143,7 @@ function viewLearn(cat, start) {
     LVS.forEach(function (L) {
       h += '<h2 class="sect" style="grid-column:1/-1">' + esc(L.name) + '</h2><p class="muted" style="grid-column:1/-1;margin-top:-6px">' + esc(L.blurb) + '</p>';
       L.groups.forEach(function (G) {
-        if (G.topics.some(function (t) { return t[2]; })) h += '<h3 style="grid-column:1/-1;margin:10px 0 0">' + esc(G.name) + '</h3>';
+        if (G.name !== L.name && G.topics.some(function (t) { return t[2]; })) h += '<h3 style="grid-column:1/-1;margin:10px 0 0">' + esc(G.name) + '</h3>';
         G.topics.forEach(function (t) { h += card(t, i++); });
       });
     });
@@ -4074,14 +4151,14 @@ function viewLearn(cat, start) {
   }
   $('#view').innerHTML = '<section class="page"><h1>' + title + '</h1><p class="muted" style="max-width:720px">' + intro + '</p>' +
     '<div class="split"><div class="boardcol"><div id="b"></div></div><aside class="card"><div id="lupg"></div><h2 id="lt" style="margin-top:0"></h2><p class="muted" id="ld"></p><div id="lp"></div><div id="lm" class="coach" hidden></div><div class="ctrls" id="lc"></div></aside></div>' +
-    '<h2 class="sect">' + (isStrat || isEnd ? 'Lessons' : 'Levels and topics') + '</h2><div class="grid3" id="lcards"></div></section>';
+    '<h2 class="sect">' + (isPawn ? 'Structures' : isStrat || isEnd ? 'Lessons' : 'Levels and topics') + '</h2><div class="grid3" id="lcards"></div></section>';
   board = new Board($('#b'), { interactive: true, canMove: function () { return !busy && !done; }, onMove: onMove });
   function refresh() { $('#lupg').innerHTML = upgradeHtml(); $('#lcards').innerHTML = cards(); $$('[data-solve]').forEach(function (bt) { bt.onclick = function () { load(+bt.dataset.solve); window.scrollTo(0, 0); }; }); }
   function load(i) {
     if (locked(i)) return;
     cur = i; busy = false; done = false; var x = list[i]; startPos = parseFEN(x[2]);
     board.flip = startPos.turn === 1; board.set(startPos, null, []);
-    $('#lt').textContent = x[0]; $('#ld').textContent = x[1];
+    $('#lt').textContent = x[0]; $('#ld').innerHTML = (x[5] ? '<span class="small">' + esc(x[5]) + '</span><br>' : '') + esc(x[1]);
     $('#lp').innerHTML = '<p><b>' + phaseWord(startPos.turn) + ' to move.</b> Play a move that fits this idea. ' + (tried() == null && Acct.limited() ? '<span class="muted small">You get one free puzzle in this guide.</span>' : '') + '</p>';
     $('#lm').hidden = true; $('#lc').innerHTML = '<button class="b alt sm" id="lhint">Hint</button>';
     $('#lhint').onclick = function () { busy = true; Engine.ask(toFEN(startPos), LVL.fast.d, LVL.fast.ms).then(function (r) { busy = false; var bm = r.best ? moveFromUciSafe(startPos, uci(r.best)) : null; if (bm && !done) { board.hint = bm.f; board.render(); } }); };
@@ -4099,7 +4176,7 @@ function viewLearn(cat, start) {
       return Engine.ask(toFEN(after), cfg.d, cfg.ms).then(function (r1) { return { loss: Math.max(0, wp(r0.score) - wp(-r1.score)), bestSan: bestSan }; });
     }).then(function (res) {
       busy = false; done = true; var ok = res.loss < 8, played = sanOf(pos, m);
-      say(ok ? 'best' : 'blunder', '<p><b>' + esc(played) + '</b> ' + (ok ? 'keeps the position in good shape.' : 'gives up some of your advantage.') + (res.bestSan && res.bestSan !== played ? ' The engine\'s first choice was <b>' + esc(res.bestSan) + '</b>.' : '') + '</p><p class="muted">Idea to remember: ' + esc(list[cur][1]) + '</p>');
+      say(ok ? 'best' : 'blunder', '<p><b>' + esc(played) + '</b> ' + (ok ? 'keeps the position in good shape.' : 'gives up some of your advantage.') + (res.bestSan && res.bestSan !== played ? ' The engine\'s first choice was <b>' + esc(res.bestSan) + '</b>.' : '') + '</p>' + (list[cur][3] ? (function () { var km = moveFromUciSafe(startPos, list[cur][4]), ks = km ? sanOf(startPos, km) : ''; return '<div class="hd" style="margin-top:8px">Explanation</div><p>' + esc(list[cur][3]) + '</p>' + (ks ? '<p class="small muted">Played in the game: <b>' + esc(startPos.full + (startPos.turn ? '...' : '.') + ks) + '</b>' + (ks === played ? ', the same move you chose.' : '.') + '</p>' : ''); })() : '<p class="muted">Idea to remember: ' + esc(list[cur][1]) + '</p>'));
       var nx = -1; for (var j = cur + 1; j < list.length; j++) { if (list[j][2] && !locked(j)) { nx = j; break; } }
       $('#lc').innerHTML = (nx >= 0 ? '<button class="b sm" id="lnext">Next puzzle</button>' : '') + '<button class="b alt sm" id="lagain">Try again</button><a class="btn alt sm" href="#/board/fen/' + encodeURIComponent(list[cur][2]) + '">Open on board</a>';
       $('#lagain').onclick = function () { load(cur); };
@@ -4114,6 +4191,7 @@ function viewLearn(cat, start) {
 }
 function viewMiddlegame(r) { return viewLearn('mid', r && r[0]); }
 function viewStrategy(r) { return viewLearn('strat', r && r[0]); }
+function viewStructures(r) { return viewLearn('pawn', r && r[0]); }
 function viewEndgame(r) { return viewLearn('end', r && r[0]); }
 
 /* ---------------- KIDS MODE: story lessons with stars and badges (ages 5 to 8) ---------------- */
@@ -4206,7 +4284,7 @@ function viewKidLesson(id) {
   return function () { try { speechSynthesis.cancel(); } catch (e) { } };
 }
 
-var routes = { kids: viewKids, strategy: viewStrategy, middlegame: viewMiddlegame, endgame: viewEndgame, about: viewAbout, home: viewHome, play: viewPlay, analyze: viewAnalyze, board: viewBoard, train: viewTrain, coach: viewCoach, openings: viewOpenings, account: viewAccount, settings: viewSettings };
+var routes = { kids: viewKids, strategy: viewStrategy, structures: viewStructures, middlegame: viewMiddlegame, endgame: viewEndgame, about: viewAbout, home: viewHome, play: viewPlay, analyze: viewAnalyze, board: viewBoard, train: viewTrain, coach: viewCoach, openings: viewOpenings, account: viewAccount, settings: viewSettings };
 var cleanup = null;
 function route() {
   if (cleanup) { try { cleanup(); } catch (e) { } cleanup = null; }
