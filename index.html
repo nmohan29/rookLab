@@ -2176,12 +2176,32 @@ var Linked = {
     return fetch('https://lichess.org/api/games/user/' + encodeURIComponent(u) + '?max=30&clocks=false&evals=false&opening=true', { headers: { Accept: 'application/x-chess-pgn' } })
       .then(function (r) { return self.http(r, 'Lichess').text(); });
   },
-  syncOne: function (site, u) {
-    var self = this, name = site === 'chesscom' ? 'Chess.com' : 'Lichess';
+  siteName: function (site) { return site === 'chesscom' ? 'Chess.com' : 'Lichess'; },
+  /* games pulled from a site, plus the training puzzles made from them */
+  /* keep (optional): a username whose games stay; every other game pulled from that site is listed */
+  pulled: function (site, keep) {
+    var name = this.siteName(site), k = (keep || '').toLowerCase();
+    return store.games.filter(function (g) { return g.source === name && !(k && ((g.white || '').toLowerCase() === k || (g.black || '').toLowerCase() === k)); });
+  },
+  removeGames: function (site, keep) {
+    var gone = {}, ids = this.pulled(site, keep).map(function (g) { gone[g.id] = 1; return g.id; });
+    if (!ids.length) return 0;
+    store.deleted = (store.deleted || []).concat(ids);
+    store.games = store.games.filter(function (g) { return !gone[g.id]; });
+    store.puzzles = store.puzzles.filter(function (p) { return !gone[p.gameId]; });
+    save(); return ids.length;
+  },
+  syncOne: function (site, u, replace) {
+    var self = this, name = this.siteName(site), stats;
     return (site === 'chesscom' ? this.ccStats(u) : this.liStats(u)).then(function (r) {
-      self.prof(); store.ratings[site] = Object.assign(r, { at: Date.now() });
+      stats = r;
       return site === 'chesscom' ? self.ccPGN(u) : self.liPGN(u);
-    }).then(function (txt) { var ids = addGamesFromPGN(txt, name, u, 30); save(); return ids.length; });
+    }).then(function (txt) {
+      /* only clear the old account's games once the new account's games have downloaded */
+      if (replace) self.removeGames(site, u);
+      self.prof(); store.ratings[site] = Object.assign(stats, { at: Date.now() });
+      var ids = addGamesFromPGN(txt, name, u, 30); save(); return ids.length;
+    });
   },
   sync: function () {
     var p = this.prof(), jobs = [];
@@ -2193,10 +2213,17 @@ var Linked = {
     var p = this.prof(), prev = p[site]; u = (u || '').trim();
     if (!/^[A-Za-z0-9_-]{2,40}$/.test(u)) return Promise.reject(new Error('Usernames use letters, numbers, - and _'));
     p[site] = u;
-    return this.syncOne(site, u).then(function (n) { p.syncedAt = Date.now(); save(); return n; })
+    return this.syncOne(site, u, true).then(function (n) { p.syncedAt = Date.now(); save(); return n; })
       .catch(function (e) { if (prev === undefined) delete p[site]; else p[site] = prev; throw e; });
   },
-  disconnect: function (site) { var p = this.prof(); delete p[site]; delete store.ratings[site]; save(); },
+  /* disconnect a site and remove the games pulled from it; returns false if the user cancels */
+  disconnect: function (site) {
+    var p = this.prof(), n = this.pulled(site).length;
+    if (!confirm('Disconnect ' + (p[site] || this.siteName(site)) + ' on ' + this.siteName(site) + '?' + (n ? '\n\nThis also removes the ' + n + ' game' + (n === 1 ? '' : 's') + ' pulled from ' + this.siteName(site) + ', with their reviews and training puzzles.' : ''))) return false;
+    this.removeGames(site); delete p[site]; delete store.ratings[site]; save();
+    if (n) toast(n + ' game' + (n === 1 ? '' : 's') + ' from ' + this.siteName(site) + ' removed');
+    return true;
+  },
   autoSync: function () {
     var p = this.prof();
     if (!(p.chesscom || p.lichess) || !navigator.onLine) return;
@@ -2235,6 +2262,8 @@ function wireConnect(idp, done) {
   var btn = $('#' + idp + 'conn'); if (!btn) return;
   btn.onclick = function () {
     var site = $('#' + idp + 'site').value, user = $('#' + idp + 'user').value, msg = $('#' + idp + 'msg');
+    var old = Linked.pulled(site, user.trim()).length;
+    if (old && !confirm('Connecting ' + user.trim() + ' replaces the ' + old + ' game' + (old === 1 ? '' : 's') + ' already pulled from ' + Linked.siteName(site) + ' for another account, with their reviews and training puzzles. Continue?')) return;
     msg.textContent = 'Looking you up…'; btn.disabled = true;
     Linked.connect(site, user).then(function (n) { toast(n ? n + ' game(s) pulled' : 'Connected. No new games found yet.'); done(); })
       .catch(function (e) { msg.textContent = Linked.friendly(e); btn.disabled = false; });
