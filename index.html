@@ -388,6 +388,15 @@ button.b.alt:hover,.btn.alt:hover{background:var(--line)}
 header.top .right a.signin{background:var(--accent);color:var(--accent-ink)}
 input[type=text],input[type=password],input[type=email],select,textarea{border-radius:12px;background:var(--card);border-color:var(--line)}
 input:focus,select:focus,textarea:focus{outline:2px solid var(--amber);outline-offset:1px}
+/* ===== Review: recommended training ===== */
+.rectrain{margin-top:16px;padding:14px 16px;border-radius:16px;border:1px solid var(--line);background:linear-gradient(135deg,rgba(229,96,77,.08),rgba(91,155,213,.07))}
+.rth{font-weight:700;font-size:16px;margin-bottom:6px}
+.rtl{font-size:13px;font-weight:600;color:var(--mute);margin:10px 0 6px}
+.rtchips{display:flex;flex-wrap:wrap;gap:8px}
+.rtc{display:inline-block;padding:6px 14px;border-radius:99px;font-size:14px;font-weight:500;text-decoration:none;border:1px solid}
+.rtc.bad{background:rgba(229,96,77,.14);border-color:rgba(229,96,77,.45);color:var(--ink)}
+.rtc.bad:hover{background:rgba(229,96,77,.28)}
+.rtc.ok{background:rgba(79,175,122,.14);border-color:rgba(79,175,122,.45);color:var(--ink)}
 /* ===== Home focus (weaknesses + training) ===== */
 .focus{margin:22px 0 8px;padding:22px;border-radius:22px;border:1px solid var(--line);background:linear-gradient(135deg,rgba(229,96,77,.13),rgba(224,176,74,.10) 45%,rgba(91,155,213,.12));position:relative;overflow:hidden}
 .fhead{display:flex;justify-content:space-between;align-items:center;gap:18px}
@@ -2276,6 +2285,100 @@ var Linked = {
 };
 
 
+
+/* ===== Game review: recommended training (motifs the player missed or allowed in this game) ===== */
+function slugOf(t) { return String(t).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); }
+var REC = {
+  'knight-fork':  ['Knight fork', '#/middlegame/knight-fork'],
+  'pawn-fork':    ['Pawn fork', '#/middlegame/pawn-double-hit'],
+  'double':       ['Double attack', '#/middlegame/forcing-move-scan'],
+  'discovered':   ['Discovered attack', '#/middlegame/uncover-an-attack'],
+  'pin':          ['Pins', '#/middlegame/pinned-piece'],
+  'skewer':       ['Skewer', '#/middlegame/pressure-on-a-pinned-piece'],
+  'back-rank':    ['Back-rank mate', '#/middlegame/back-rank-mate'],
+  'smothered':    ['Smothered mate', '#/middlegame/smothered-mate'],
+  'mate':         ['Mating patterns', '#/middlegame/queen-and-king-mate'],
+  'calc':         ['Calculation', '#/middlegame/forcing-move-scan'],
+  'loose':        ['Blunder check', '#/middlegame/spot-the-loose-piece'],
+  'overload':     ['Overloaded defenders', '#/middlegame/overworked-defender'],
+  'king':         ['King safety', '#/middlegame/king-safety-and-initiative'],
+  'simplify':     ['Simplification', '#/middlegame/short-term-vs-lasting-edges'],
+  'plan':         ['Planning', '#/strategy'],
+  'end':          ['Endgame technique', '#/endgame'],
+  'open':         ['Opening development', '#/strategy/develop-with-tempo'],
+  'pair':         ['Bishop pair', '#/strategy/unleash-the-bishop-pair'],
+  'minor':        ['Bishop vs knight', '#/strategy/choose-which-minor-piece-to-keep'],
+  'space':        ['Space', '#/strategy/gain-space-with-a-pawn'],
+  'outpost':      ['Outposts', '#/strategy/a-route-to-the-outpost'],
+  'pawns':        ['Pawn structure', '#/middlegame/pawn-weaknesses']
+};
+var IMB2REC = { pair: 'pair', bvn: 'minor', badb: 'minor', space: 'space', centre: 'space', outpost: 'outpost', doubled: 'pawns', isolated: 'pawns', king: 'king', dev: 'open' };
+/* which tactic did a move (the engine's best, or the opponent's punishing reply) use? */
+function motifsOf(before, m) {
+  var out = [], after = makeMove(before, m), col = m.p >> 3, en = 1 - col, t = m.p & 7;
+  if (gameStatus(after) === 'checkmate') {
+    var kr = after.k[en] >> 3;
+    out.push(t === 2 ? 'smothered' : ((t === 4 || t === 5) && (m.t >> 3) === kr && (kr === 0 || kr === 7)) ? 'back-rank' : 'mate');
+    return out;
+  }
+  var A = attMap(after);
+  function hot(sq) { var q = after.b[sq]; if (!q || (q >> 3) !== en) return false; var k = q & 7; return k === 6 || PV[k] > PV[t] || A[en][sq].length === 0; }
+  var hits = attacksFrom(after.b, m.t).filter(function (sq) { return hot(sq) && (after.b[sq] & 7) !== 1; });
+  if (hits.length >= 2) out.push(t === 2 ? 'knight-fork' : t === 1 ? 'pawn-fork' : 'double');
+  for (var s = 0; s < 64; s++) {
+    var q = after.b[s]; if (!q || (q >> 3) !== col || s === m.t || (q & 7) < 3 || (q & 7) > 5) continue;
+    var a0 = attacksFrom(before.b, s), a1 = attacksFrom(after.b, s);
+    if (a1.some(function (x) { return a0.indexOf(x) < 0 && hot(x) && (after.b[x] & 7) >= 2; })) { out.push('discovered'); break; }
+  }
+  if (t >= 3 && t <= 5) {
+    var dirs = []; if (t !== 4) dirs = dirs.concat([[1, 1], [1, -1], [-1, 1], [-1, -1]]); if (t !== 3) dirs = dirs.concat([[1, 0], [-1, 0], [0, 1], [0, -1]]);
+    var r0 = m.t >> 3, c0 = m.t & 7;
+    dirs.forEach(function (d) {
+      var r = r0 + d[0], c = c0 + d[1], first = null;
+      while (r >= 0 && r < 8 && c >= 0 && c < 8) {
+        var q2 = after.b[r * 8 + c];
+        if (q2) {
+          if ((q2 >> 3) !== en) break;
+          if (first == null) first = q2 & 7;
+          else { var sec = q2 & 7; if (first !== 6 && (sec === 6 || PV[sec] > PV[first])) out.push('pin'); else if ((first === 6 || PV[first] > PV[sec]) && sec >= 2) out.push('skewer'); break; }
+        }
+        r += d[0]; c += d[1];
+      }
+    });
+  }
+  if (!out.length && m.c && PV[m.c & 7] >= 3) out.push('calc');
+  return out.filter(function (x, i) { return out.indexOf(x) === i; });
+}
+function recTrainHtml(built, dv, me) {
+  var need = {}, good = [], mv = { Opening: 0, Middlegame: 0, Endgame: 0 }, er = { Opening: 0, Middlegame: 0, Endgame: 0 }, hung = 0, nmine = 0;
+  function add(k, w) { if (REC[k]) need[k] = (need[k] || 0) + (w || 1); }
+  dv.forEach(function (d) {
+    if (!d || (me != null && d.mover !== me)) return;
+    nmine++; mv[d.phase]++;
+    if (d.cls !== 'mistake' && d.cls !== 'blunder' && d.cls !== 'inaccuracy') return;
+    var w = d.cls === 'blunder' ? 3 : d.cls === 'mistake' ? 2 : 1, before = built.positions[d.i - 1], after = built.positions[d.i];
+    if (d.cls !== 'inaccuracy') er[d.phase]++;
+    try { var bm = moveFromUciSafe(before, d.best); if (bm) motifsOf(before, bm).forEach(function (k) { add(k, w); }); } catch (e) { }
+    try { var nx = dv[d.i + 1], rp = nx && moveFromUciSafe(after, nx.best); if (rp && w >= 2) motifsOf(after, rp).forEach(function (k) { add(k, w); }); } catch (e) { }
+    d.tags.forEach(function (tg) {
+      if (tg === 'missed-capture') add('calc', w); else if (tg === 'hung-piece' || tg === 'allowed-capture') { add('loose', w); hung++; }
+      else if (tg === 'allowed-mate') add('king', w); else if (tg === 'threw-away') add('simplify', w); else if (tg === 'positional') add('plan', w);
+      else if (tg === 'missed-mate') add('mate', w);
+    });
+    if (w >= 2 && d.phase !== 'Opening') { try { imbalances(before).forEach(function (x) { if (x.adv >= 0 && x.adv !== d.mover && IMB2REC[x.key]) add(IMB2REC[x.key], 0.5); }); } catch (e) { } }
+  });
+  if (er.Endgame >= 1) add('end', er.Endgame * 2); if (er.Opening >= 2) add('open', er.Opening);
+  ['Opening', 'Middlegame', 'Endgame'].forEach(function (p) { if (mv[p] >= 6 && !er[p]) good.push(p === 'Opening' ? 'Opening play' : p === 'Middlegame' ? 'Middlegame play' : 'Endgame technique'); });
+  if (nmine >= 10 && !hung) good.push('Piece safety');
+  var keys = Object.keys(need).sort(function (a, b) { return need[b] - need[a]; }).slice(0, 6);
+  if (!keys.length && !good.length) return '';
+  var h = '<div class="rectrain"><div class="rth">&#10035; Recommended training</div>';
+  if (keys.length) h += '<div class="rtl">Needs work</div><div class="rtchips">' + keys.map(function (k) { return '<a class="rtc bad" href="' + REC[k][1] + '">' + esc(REC[k][0]) + '</a>'; }).join('') + '</div>';
+  else h += '<p class="small muted" style="margin:4px 0">No costly mistakes in this game. Keep it up!</p>';
+  if (good.length) h += '<div class="rtl">Strong points</div><div class="rtchips">' + good.map(function (g) { return '<span class="rtc ok">' + esc(g) + '</span>'; }).join('') + '</div>';
+  return h + '</div>';
+}
+
 /* ===== Home: weaknesses and training plan ===== */
 var TAG2TRAIN = {
   'missed-mate': ['#/middlegame', 'Mating patterns', 'Middlegame puzzles'],
@@ -2943,6 +3046,7 @@ function analyzeGame(id, auto) {
       return '<button class="item keyb" data-i="' + d.i + '"><span><span class="dotc c-' + d.cls + '"></span> ' + num + ' ' + esc(d.san) + ' <span class="muted small">' + CLS[d.cls][0] + '</span></span><b>\u2212' + Math.round(d.loss) + '%</b></button>';
     }).join('') + '</div>' : '<p class="muted small">No mistakes or blunders. Clean game.</p>') +
       (store.puzzles.some(function (p) { return p.gameId === g.id; }) ? '<div class="ctrls"><a class="btn sm" href="#/train">Train on these mistakes</a></div>' : '');
+    try { h += recTrainHtml(built, dv, g.me); } catch (e) { }
     return h;
   }
   function graphHtml() {
@@ -3496,7 +3600,7 @@ function stratFlat() { var a = []; STRATLV.forEach(function (L, li) { L.groups.f
 function midFlat() { var a = []; MIDLV.forEach(function (L, li) { L.groups.forEach(function (G, gi) { G.topics.forEach(function (t) { a.push({ l: li, g: gi, x: t }); }); }); }); return a; }
 
 /* ---------------- MIDDLEGAME / ENDGAME GUIDES with one free puzzle per category ---------------- */
-function viewLearn(cat) {
+function viewLearn(cat, start) {
   var isStrat = cat === 'strat', isMid = cat === 'mid' || isStrat, LVS = isStrat ? STRATLV : MIDLV, flat = isStrat ? stratFlat() : cat === 'mid' ? midFlat() : null, list = isMid ? flat.map(function (o) { return o.x; }) : ENDG, key = cat === 'mid' ? 'mid2' : cat, board, cur = 0, busy = false, done = false, startPos;
   store.learn = store.learn || {};
   var title = isStrat ? 'Strategy course' : isMid ? 'Middlegame planning' : 'Endgame planning';
@@ -3565,12 +3669,14 @@ function viewLearn(cat) {
       refresh();
     }).catch(function () { busy = false; done = false; board.set(startPos, null, []); say('blunder', '<p>The engine could not check that move. Try again.</p>'); });
   }
-  var first = tried(); if (first == null) { first = 0; while (list[first] && !list[first][2]) first++; } load(first);
+  var first = tried(); if (first == null) { first = 0; while (list[first] && !list[first][2]) first++; }
+  if (start) { for (var si = 0; si < list.length; si++) { if (list[si][2] && slugOf(list[si][0]) === start && !locked(si)) { first = si; break; } } }
+  load(first);
   return function () { };
 }
-function viewMiddlegame() { return viewLearn('mid'); }
-function viewStrategy() { return viewLearn('strat'); }
-function viewEndgame() { return viewLearn('end'); }
+function viewMiddlegame(r) { return viewLearn('mid', r && r[0]); }
+function viewStrategy(r) { return viewLearn('strat', r && r[0]); }
+function viewEndgame(r) { return viewLearn('end', r && r[0]); }
 
 /* ---------------- KIDS MODE: story lessons with stars and badges (ages 5 to 8) ---------------- */
 function kd() { store.kids = store.kids || { stars: 0, done: {} }; return store.kids; }
