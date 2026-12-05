@@ -1778,12 +1778,18 @@ function imbalances(pos) {
     });
   });
   /* files */
-  if (openFiles.length) {
-    var rk = openFiles.map(function (x) { var w = 0, b = 0; for (var r = 0; r < 8; r++) { var q = pos.b[r * 8 + x]; if (q === 4) w++; if (q === 12) b++; } return [w, b, x]; });
+  var heavy = [piecesOf(pos, 0, 4).length + piecesOf(pos, 0, 5).length, piecesOf(pos, 1, 4).length + piecesOf(pos, 1, 5).length];
+  if (openFiles.length && (heavy[0] || heavy[1])) {
+    /* who has rooks / queens on each open file */
+    var rk = openFiles.map(function (x) { var w = 0, b = 0; for (var r = 0; r < 8; r++) { var q = pos.b[r * 8 + x]; if (q === 4 || q === 5) w++; if (q === 12 || q === 13) b++; } return [w, b, x]; });
     var best = rk.filter(function (x) { return x[0] !== x[1]; })[0], names = openFiles.map(function (x) { return String.fromCharCode(97 + x); }).join(', ');
-    add('files', 'Open files', best ? (best[0] > best[1] ? 0 : 1) : -1, 'The ' + names + '-file' + (openFiles.length > 1 ? 's are' : ' is') + ' open. ' + (best ? name(best[0] > best[1] ? 0 : 1) + ' has a rook there. Take control and double rooks.' : 'Rooks belong there; whoever controls it first invades.'));
+    var txt = 'The ' + names + '-file' + (openFiles.length > 1 ? 's are' : ' is') + ' open. ';
+    if (best) { var ow = best[0] > best[1] ? 0 : 1, n = Math.max(best[0], best[1]); txt += name(ow) + ' controls the ' + String.fromCharCode(97 + best[2]) + '-file with ' + (n >= 2 ? 'two heavy pieces' : 'a ' + (piecesOf(pos, ow, 4).some(function (s2) { return (s2 & 7) === best[2]; }) ? 'rook' : 'queen')) + '.'; }
+    else if (rk.some(function (x) { return x[0] && x[1]; })) { var cf = rk.filter(function (x) { return x[0] && x[1]; })[0]; txt += 'Both sides have heavy pieces on the ' + String.fromCharCode(97 + cf[2]) + '-file, so it is contested.'; }
+    else txt += 'Neither side controls ' + (openFiles.length > 1 ? 'them' : 'it') + ' yet, so the first rook or queen to arrive gains an entry route.';
+    add('files', 'Open files', best ? (best[0] > best[1] ? 0 : 1) : -1, txt);
   }
-  [0, 1].forEach(function (c) { if (semi[c].length && !openFiles.length) add('semi', 'Half-open file', c, name(c) + ' has a half-open file (' + semi[c].map(function (x) { return String.fromCharCode(97 + x); }).join(', ') + ') to press the opponent\'s pawns.'); });
+  [0, 1].forEach(function (c) { if (semi[c].length && !openFiles.length && heavy[c]) add('semi', 'Half-open file', c, name(c) + ' has a half-open file (' + semi[c].map(function (x) { return String.fromCharCode(97 + x); }).join(', ') + ') to press the opponent\'s pawns.'); });
   /* space and centre */
   function space(c) { var n = 0; for (var s = 0; s < 64; s++) if (relRank(s, c) >= 4 && relRank(s, c) <= 5) { var ps = A[c][s].filter(function (a) { return (pos.b[a] & 7) === 1; }).length; if (ps) n++; } return n; }
   var sp = [space(0), space(1)];
@@ -1828,14 +1834,45 @@ var PLANTIPS = {
   dev: ['Open the centre now while you are ahead in development.', 'Finish development and castle; do not open the position yet.'],
   king: ['Attack: open files toward the king and bring more pieces into the attack.', 'Secure your king first: castle, restore pawn cover, trade attackers.']
 };
-function strategyPlanHtml(pos, side) {
-  var list = imbalances(pos), mine = [], seen = {};
+/* plan advice that matches the pieces actually on the board */
+function planTip(key, pos, side, x) {
+  var own = x.adv === side, R = piecesOf(pos, side, 4), Q = piecesOf(pos, side, 5);
+  if (key === 'files' || key === 'semi') {
+    var files = [], f; for (f = 0; f < 8; f++) { if (key === 'files' ? (!filePawns(pos, 0)[f] && !filePawns(pos, 1)[f]) : (!filePawns(pos, side)[f] && filePawns(pos, 1 - side)[f])) files.push(f); }
+    function fl(z) { return String.fromCharCode(97 + z) + '-file'; }
+    var cnt = files.map(function (z) { return { f: z, mine: R.filter(function (s2) { return (s2 & 7) === z; }).length + Q.filter(function (s2) { return (s2 & 7) === z; }).length, myR: R.filter(function (s2) { return (s2 & 7) === z; }).length }; });
+    var held = cnt.filter(function (c) { return c.mine > 0; }).sort(function (a2, b2) { return b2.mine - a2.mine; });
+    var pick = held[0] ? held[0].f : files.slice().sort(function (a2, b2) { return Math.abs(3.5 - a2) - Math.abs(3.5 - b2); })[0];
+    var rel7 = side === 0 ? '7th' : '2nd';
+    if (!R.length && !Q.length) return own ? null : 'You have no rook or queen to use the ' + fl(pick) + ', so cover its entry squares with minor pieces and your king.';
+    if (key === 'semi') return held[0] ? 'Keep pressing down the half-open ' + fl(pick) + ' and add pieces against the pawn on it.' : (R.length ? 'Bring a rook' : 'Bring your queen') + ' to the half-open ' + fl(pick) + ' to press the pawn there.';
+    var theirs = files.filter(function (z) { for (var r = 0; r < 8; r++) { var q = pos.b[r * 8 + z]; if (q && (q >> 3) !== side && ((q & 7) === 4 || (q & 7) === 5)) return true; } return false; });
+    if (!own && theirs.length) pick = theirs[0];
+    if (!own) return R.length ? 'Contest the ' + fl(pick) + ' with your own rook, or cover the squares where their pieces would enter.' : 'Cover the squares where their rook or queen would enter on the ' + fl(pick) + '.';
+    if (held[0] && held[0].mine >= 2) return 'Your heavy pieces are doubled on the ' + fl(pick) + '. Look for an entry square, ideally on the ' + rel7 + ' rank.';
+    if (held.length >= 2) return 'Your pieces hold the ' + fl(held[0].f) + ' and the ' + fl(held[1].f) + '. Look for an entry square on the ' + rel7 + ' rank.';
+    if (held[0] && R.length - held[0].myR >= 1) return 'Your ' + (held[0].myR ? 'rook' : 'queen') + ' holds the ' + fl(pick) + '. Bring your other rook behind it to double on the file.';
+    if (held[0]) return 'Your ' + (held[0].myR ? 'rook' : 'queen') + ' holds the ' + fl(pick) + '. Look for an entry square to invade, and keep their pieces off the file.';
+    return 'Put a ' + (R.length ? 'rook' : 'queen') + ' on the open ' + fl(pick) + ' before the opponent does.';
+  }
+  if (key === 'material') return own ? (piecesOf(pos, side, 2).length + piecesOf(pos, side, 3).length + R.length + Q.length > 1 ? 'Simplify: trade pieces, not pawns, and avoid risks.' : 'Push your extra material home: activate the king and create a passed pawn.') : 'Behind in material: keep pieces on, create threats and complications.';
+  if (key === 'king') return own ? 'Bring more pieces toward the enemy king and open lines with pawn breaks.' : 'Secure your king first: restore pawn cover, trade attacking pieces and keep defenders nearby.';
+  if (key === 'passed') return own ? 'Push the passed pawn with support, and trade pieces to bring the endgame closer.' : 'Blockade the passed pawn with a knight or your king, and keep a piece behind it.';
+  var tip = PLANTIPS[key]; return tip ? tip[own ? 0 : 1] : null;
+}
+function strategyPlanHtml(pos, side, bestUci) {
+  var list = imbalances(pos), mine = [], seen = {}, h = '<h3>A plan for ' + sideWord(side) + '</h3>';
+  /* engine anchor: concrete moves come before general plans */
+  if (bestUci && pos.turn === side) {
+    var bm = moveFromUciSafe(pos, bestUci);
+    if (bm) h += '<p><b>Engine\'s move:</b> ' + esc(sanOf(pos, bm)) + ', which ' + esc(describeMove(pos, bm)) + '.' + (threatsBy(pos, attMap(pos), side).some(function (t) { return t.gain >= 2; }) || bm.c || inCheck(makeMove(pos, bm)) ? ' <span class="muted">There is something concrete here, so calculate before following a general plan.</span>' : '') + '</p>';
+  }
   list.forEach(function (x) {
     if (x.adv < 0 || seen[x.key]) return; seen[x.key] = 1;
-    var tip = PLANTIPS[x.key]; if (!tip) return;
-    mine.push('<li><b>' + esc(x.title) + ':</b> ' + esc(x.adv === side ? tip[0] : tip[1]) + '</li>');
+    var t = planTip(x.key, pos, side, x); if (!t) return;
+    mine.push('<li><b>' + esc(x.title) + ':</b> ' + esc(t) + '</li>');
   });
-  return '<h3>A plan for ' + sideWord(side) + '</h3>' + (mine.length ? '<ul>' + mine.slice(0, 5).join('') + '</ul>' : '<p class="muted">Nothing forcing. Improve your worst piece, fight for the centre and keep your king safe.</p>');
+  return h + (mine.length ? '<ul>' + mine.slice(0, 5).join('') + '</ul>' : '<p class="muted">No big imbalance. Improve your worst-placed piece, fight for the centre and keep your king safe.</p>');
 }
 
 /* ===== Analysis board: free play from any position, board editor, FEN / PGN in and out, live engine ===== */
@@ -2098,7 +2135,7 @@ function viewBoard(parts) {
     };
     $$('.qb').forEach(function (b) {
       b.onclick = function () {
-        var p = pos(), k = b.dataset.q, h = k === 'imb' ? imbalancesHtml(p) + strategyPlanHtml(p, p.turn) : k === 'threat' ? threatsHtml(p) : k === 'plan' ? planHtml(p) : openingIdeaHtml(p, null, (bookEntry(posKey(p)) || {}).named);
+        var p = pos(), k = b.dataset.q, h = k === 'imb' ? imbalancesHtml(p) + strategyPlanHtml(p, p.turn, (ecache[toFEN(p)] || {}).b) : k === 'threat' ? threatsHtml(p) : k === 'plan' ? planHtml(p) : openingIdeaHtml(p, null, (bookEntry(posKey(p)) || {}).named);
         $('#qa').innerHTML = '<div class="hd">' + esc(b.textContent) + '</div>' + h; $('#qa').hidden = false;
         $$('.qb').forEach(function (x) { x.classList.toggle('on', x === b); });
       };
@@ -3108,7 +3145,7 @@ function analyzeGame(id, auto) {
     $('#coach').innerHTML = coachHtml();
     bars(); badge(d); engine();
     $('#moves').innerHTML = movesHtml(built.sans, cur, dvs()); chipsRender();
-    try { $('#strat').innerHTML = gated() ? proCard('Strategy notes after move 5 are for Pro members') : '<p class="small muted">Strategic imbalances in the current position.</p>' + imbalancesHtml(built.positions[cur]) + strategyPlanHtml(built.positions[cur], g.me != null ? g.me : built.positions[cur].turn); } catch (e) { }
+    try { $('#strat').innerHTML = gated() ? proCard('Strategy notes after move 5 are for Pro members') : '<p class="small muted">Strategic imbalances in the current position.</p>' + imbalancesHtml(built.positions[cur]) + strategyPlanHtml(built.positions[cur], g.me != null ? g.me : built.positions[cur].turn, evals && evals[cur] && evals[cur].b); } catch (e) { }
     var curBtn = $('#moves .cur'); if (curBtn) curBtn.scrollIntoView({ block: 'nearest' });
     var gc = $('#gcur'); if (gc && evals) { var x = cur / (evals.length - 1 || 1) * 400; gc.setAttribute('x1', x); gc.setAttribute('x2', x); }
   }
@@ -3397,7 +3434,7 @@ var STRAT = [
   ['Good and bad bishops', 'A bishop blocked by its own pawns on the same colour is bad. Trade it, or free it with a pawn break.', '2b1k3/pp3ppp/2p1p3/3p4/3P4/2P1P3/PP3PPP/4KB2 w - - 0 1'],
   ['Pawn weaknesses', 'Isolated and doubled pawns cannot be guarded by other pawns. Attack them with pieces and keep the position open for your rooks.', 'r1bq1rk1/pp2bppp/2n1pn2/8/3P4/2N2N2/PP2BPPP/R1BQ1RK1 w - - 0 1'],
   ['Passed pawns', 'A pawn with no enemy pawn in front or beside it can run to promotion. Support it, trade pieces, and blockade the opponent\'s.', '8/5pk1/6p1/3P4/8/6P1/5PK1/8 w - - 0 1'],
-  ['Open files', 'Rooks need open lines. Take the open file first, double your rooks, and aim for the seventh rank.', '3r2k1/pp3ppp/8/8/8/8/PP3PPP/3R2K1 w - - 0 1'],
+  ['Open files', 'Rooks need open lines. Take the open file first, add a second heavy piece behind the first when you can, and aim for an entry square on the seventh rank.', '3r2k1/pp3ppp/8/8/8/8/PP3PPP/3R2K1 w - - 0 1'],
   ['Space', 'More room lets your pieces move freely. With extra space, avoid trades; when cramped, trade pieces and prepare a pawn break.', 'r1bq1rk1/ppp2ppp/2np1n2/4p3/2PPP3/2N2N2/PP3PPP/R1BQ1RK1 w - - 0 1'],
   ['King safety and initiative', 'A king stuck in the centre or stripped of pawn cover is a target. Keep the initiative and open lines toward it.', 'r1bq3r/pppp1kpp/2n2n2/2b1p3/4P3/2NP1N2/PPP1BPPP/R1BQK2R w KQ - 0 1'],
   ['Holes and weak squares', 'When the pawns that could guard a square have moved on, that square is a hole. Land a piece there, ideally a knight, and the whole position leans toward you.', 'r2q1rk1/pp1b1ppp/2n1pn2/3p4/3P4/2P1PN2/PP1N1PPP/R1BQ1RK1 w - - 0 1'],
