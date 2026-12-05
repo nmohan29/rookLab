@@ -388,6 +388,18 @@ button.b.alt:hover,.btn.alt:hover{background:var(--line)}
 header.top .right a.signin{background:var(--accent);color:var(--accent-ink)}
 input[type=text],input[type=password],input[type=email],select,textarea{border-radius:12px;background:var(--card);border-color:var(--line)}
 input:focus,select:focus,textarea:focus{outline:2px solid var(--amber);outline-offset:1px}
+/* ===== Coach chat ===== */
+.cch{border:1px solid var(--line);border-radius:16px;padding:12px;margin:10px 0;background:linear-gradient(160deg,rgba(91,155,213,.08),rgba(155,123,212,.06))}
+.cchd{font-weight:700;margin-bottom:6px}
+.cclog{max-height:320px;overflow:auto;display:flex;flex-direction:column;gap:8px;margin-bottom:8px}
+.ccm{padding:8px 11px;border-radius:12px;font-size:14px;line-height:1.45}
+.ccm.me{align-self:flex-end;background:var(--accent);color:var(--accent-ink);max-width:85%}
+.ccm.bot{align-self:flex-start;background:var(--card);border:1px solid var(--line);max-width:100%}
+.ccm.bot ul{margin:4px 0;padding-left:18px}.ccm.bot h3{font-size:14px;margin:6px 0 4px}.ccm.bot p{margin:4px 0}
+.ccchips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.ccchip{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:99px;padding:5px 11px;font:500 13px Outfit,system-ui;cursor:pointer}
+.ccchip:hover{border-color:#5B9BD5}
+.ccin{display:flex;gap:6px}.ccin input{flex:1;min-width:0}
 /* ===== Endgame plan box ===== */
 .egplan{border:1px solid var(--line);border-left:4px solid #5B9BD5;border-radius:12px;padding:10px 12px;margin:6px 0 12px;background:rgba(91,155,213,.08)}
 /* ===== Review: recommended training ===== */
@@ -1687,6 +1699,137 @@ function planHtml(pos) {
   return endgamePlanHtml(pos) + '<p><b>Plan for ' + side + ':</b></p><ul>' + out.join('') + '</ul>';
 }
 
+
+/* ===== RookLab Coach chat: ask about any position in plain words; answers come from the engine and RookLab's own analysers (no data leaves the browser) ===== */
+var COACHEV = {};
+function coachEval(p, api) {
+  var k = toFEN(p), ext = api && api.getEval && api.getEval(p); if (ext) return Promise.resolve(ext);
+  if (COACHEV[k]) return Promise.resolve(COACHEV[k]);
+  var st = gameStatus(p);
+  if (st === 'checkmate') return Promise.resolve(COACHEV[k] = { cp: -MATE, best: null });
+  if (st !== 'ongoing' && st !== 'check') return Promise.resolve(COACHEV[k] = { cp: 0, best: null });
+  return new Promise(function (res) {
+    var done = false, t = setTimeout(function () { if (!done) { done = true; res(null); } }, 9000);
+    var cfg = (api && api.level && LVL[api.level()]) || LVL.std;
+    Engine.ask(k, cfg.d, cfg.ms).then(function (r) { if (done) return; done = true; clearTimeout(t); var m = r.best ? moveFromUciSafe(p, uci(r.best)) : null; res(COACHEV[k] = { cp: r.score, best: m }); });
+  });
+}
+function evalWords(cpWhite) {
+  var a = Math.abs(cpWhite), who = cpWhite > 0 ? 'White' : 'Black';
+  if (a >= MATE - 200) return who + ' has a forced mate.';
+  if (a < 35) return 'The position is about equal.';
+  if (a < 110) return who + ' is slightly better.';
+  if (a < 260) return who + ' is clearly better.';
+  return who + ' is winning.';
+}
+function rateLoss(loss, isBest) { return isBest ? ['best', 'the engine\'s top choice'] : loss < 2 ? ['excellent', 'an excellent move'] : loss < 6 ? ['good', 'a good move'] : loss < 12 ? ['inaccuracy', 'an inaccuracy'] : loss < 20 ? ['mistake', 'a mistake'] : ['blunder', 'a blunder']; }
+function coachChat(el, api) {
+  var msgs = [], key = null, busy = false;
+  var CHIPS = [['suggest', 'Suggest a move'], ['last', 'Explain the last move'], ['plan', 'What\'s the plan?'], ['threat', 'Any threats?'], ['eval', 'Who is better?']];
+  function draw() {
+    if (api.locked && api.locked()) { el.innerHTML = '<div class="cch"><div class="cchd">&#10022; RookLab Coach</div><p class="small muted">The coach is available for Pro members past move 5.</p></div>'; return; }
+    el.innerHTML = '<div class="cch"><div class="cchd">&#10022; RookLab Coach</div>' +
+      '<div class="cclog">' + (msgs.length ? msgs.map(function (m) { return '<div class="ccm ' + m.who + '">' + m.html + '</div>'; }).join('') : '<p class="small muted" style="margin:2px 0">Ask anything about this position, for example <i>"is Nf3 good?"</i>, <i>"what\'s the plan?"</i> or <i>"why not take on e5?"</i></p>') + '</div>' +
+      '<div class="ccchips">' + CHIPS.filter(function (c) { return c[0] !== 'last' || api.last(); }).map(function (c) { return '<button class="ccchip" data-cq="' + c[0] + '">' + c[1] + '</button>'; }).join('') + '</div>' +
+      '<form class="ccin"><input type="text" placeholder="Ask about this position…" autocomplete="off"' + (busy ? ' disabled' : '') + '><button class="b sm"' + (busy ? ' disabled' : '') + '>Ask</button></form></div>';
+    var log = el.querySelector('.cclog'); log.scrollTop = log.scrollHeight;
+    $$('[data-cq]', el).forEach(function (b) { b.onclick = function () { ask(b.textContent, b.dataset.cq); }; });
+    el.querySelector('form').onsubmit = function (e) { e.preventDefault(); var v = el.querySelector('input').value.trim(); if (v) ask(v); };
+  }
+  function sync() { var k = toFEN(api.pos()); if (k !== key) { key = k; msgs = []; api.arrow(null); } draw(); }
+  function ask(q, intent) {
+    if (busy) return; busy = true;
+    var p = api.pos(), k0 = toFEN(p);
+    msgs.push({ who: 'me', html: esc(q) }); msgs.push({ who: 'bot', html: '<span class="muted">Thinking…</span>' }); draw();
+    answer(p, q, intent).then(function (h) { if (toFEN(api.pos()) !== k0) { busy = false; return; } msgs[msgs.length - 1].html = h; busy = false; msgs = msgs.slice(-8); draw(); })
+      .catch(function () { msgs[msgs.length - 1].html = 'Sorry, I could not analyse that. Try again.'; busy = false; draw(); });
+  }
+  function judge(p, m) {
+    return coachEval(p, api).then(function (e0) {
+      var after = makeMove(p, m);
+      return coachEval(after, api).then(function (e1) {
+        if (!e0 || !e1) return null;
+        var loss = Math.max(0, wp(e0.cp) - wp(-e1.cp)), isBest = !!(e0.best && uci(e0.best) === uci(m));
+        if (isBest) loss = 0;
+        return { e0: e0, e1: e1, loss: loss, after: after, isBest: isBest };
+      });
+    });
+  }
+  function line(p, m, n) {
+    var sans = [], q = p, mv = m, i = 0;
+    function step() {
+      if (!mv || i >= n) return Promise.resolve(sans);
+      sans.push(sanOf(q, mv)); q = makeMove(q, mv); i++;
+      if (!playable(q)) return Promise.resolve(sans);
+      return coachEval(q, api).then(function (e) { mv = e && e.best; return step(); });
+    }
+    return step();
+  }
+  function num(p) { return p.full + (p.turn === 0 ? '.' : '...'); }
+  function findMove(p, q) {
+    var legal = legalMoves(p, false), re = /\b(O-O-O|O-O|0-0-0|0-0|[KQRBN][a-h]?[1-8]?x?[a-h][1-8]|[a-h]x[a-h][1-8](?:=?[QRBN])?|[a-h][1-8](?:=?[QRBN])?)[+#!?]*/g, mt, out = null;
+    while ((mt = re.exec(q))) { var t = mt[1].replace(/0/g, 'O'); var m = parseSAN(p, t, legal); if (m) return { m: m }; if (!out) out = { bad: t }; }
+    var tw = q.match(/\b(?:take|takes|capture|captures|grab|win)\b.*?\b(?:on\s+)?([a-h][1-8])\b/i);
+    if (tw) { var sq = tw[1], caps = legal.filter(function (x) { return x.c && sqName(x.t) === sq; }); if (caps.length) { caps.sort(function (a, b) { return PV[a.p & 7] - PV[b.p & 7]; }); return { m: caps[0] }; } }
+    return out;
+  }
+  function moveVerdict(p, m, prefix) {
+    return judge(p, m).then(function (j) {
+      var san = sanOf(p, m);
+      if (!j) return '<b>' + esc(san) + '</b>: ' + esc(moveStory(p, m)) + ' <span class="muted">(The engine is busy, so no rating this time.)</span>';
+      var r = rateLoss(j.loss, j.isBest), h = (prefix || '') + '<span class="dotc c-' + r[0] + '"></span><b>' + esc(num(p) + ' ' + san) + '</b> is ' + r[1] + '. ' + esc(moveStory(p, m));
+      if (!j.isBest && j.e0.best) {
+        var b = j.e0.best; api.arrow(b);
+        h += '<br>The engine prefers <b>' + esc(sanOf(p, b)) + '</b>, which ' + esc(describeMove(p, b)) + '.';
+        var rp = j.e1.best; if (j.loss > 10 && rp) h += ' After ' + esc(san) + ', the reply <b>' + esc(sanOf(j.after, rp)) + '</b> ' + esc(describeMove(j.after, rp)) + '.';
+      } else api.arrow(m);
+      return h + '<div class="small muted">' + esc(evalWords(j.after.turn === 0 ? j.e1.cp : -j.e1.cp)) + '</div>';
+    });
+  }
+  function answer(p, q, intent) {
+    var t = (q || '').toLowerCase(), last = api.last();
+    if (!intent) {
+      var fm = findMove(p, q);
+      if (fm && fm.m) intent = 'move';
+      else if (fm && fm.bad && !/plan|threat|better|eval/.test(t)) return Promise.resolve(esc(fm.bad) + ' is not a legal move here. It is ' + sideWord(p.turn) + ' to move.');
+      else if (/\b(last|previous|their move|that move|this move|just played|why|mistakes?|blunders?|wrong|bad move|inaccura\w*)\b/.test(t)) intent = 'last';
+      else if (/\b(suggest\w*|best|should i|what (do|to|move)|recommend\w*|next move|hint|help|candidates?)\b/.test(t)) intent = 'suggest';
+      else if (/\b(threats?|threaten\w*|danger\w*|hanging|attack(s|ed|ing)?|safe|safety|undefended|loose)\b/.test(t)) intent = 'threat';
+      else if (/\b(endgame|ending|lucena|philidor|opposition)\b/.test(t)) intent = 'end';
+      else if (/\b(open(ing)?|book|theory|variation)\b/.test(t)) intent = 'open';
+      else if (/\b(plans?|strategy|strategic|ideas?|imbalances?|structure|long.?term|what now)\b/.test(t)) intent = 'plan';
+      else if (/\b(who|better|winning|losing|eval|evaluation|advantage|score)\b/.test(t)) intent = 'eval';
+      else intent = 'summary';
+    }
+    if (intent === 'move') return moveVerdict(p, findMove(p, q).m);
+    if (intent === 'last') {
+      if (!last) return Promise.resolve('No move has been played yet in this position.');
+      return moveVerdict(last.before, last.m, 'Last move: ');
+    }
+    if (intent === 'threat') return Promise.resolve(threatsHtml(p));
+    if (intent === 'open') { var be = bookEntry(posKey(p)), nm = be && (be.named || be.via); return Promise.resolve(openingIdeaHtml(p, be, nm)); }
+    if (intent === 'end') { var eh = endgamePlanHtml(p); return Promise.resolve(eh || 'This is not an endgame yet. Endgame plans appear once most pieces are traded.'); }
+    if (!playable(p)) return Promise.resolve('The game is over here: ' + esc(gameStatus(p)) + '.');
+    return coachEval(p, api).then(function (e) {
+      if (!e) return 'The engine is busy right now. Try again in a moment.';
+      var cpW = p.turn === 0 ? e.cp : -e.cp;
+      if (intent === 'eval') return esc(evalWords(cpW)) + ' <span class="muted">(' + evalStr(cpW) + ' from White\'s view.)</span>' + (e.best ? '<br>The key move for ' + sideWord(p.turn) + ' is <b>' + esc(sanOf(p, e.best)) + '</b>.' : '');
+      if (intent === 'plan') return strategyPlanHtml(p, p.turn, e.best ? uci(e.best) : null);
+      var b = e.best; if (!b) return 'No legal moves here.';
+      api.arrow(b);
+      return line(p, b, 4).then(function (ls) {
+        var h = (intent === 'summary' ? esc(evalWords(cpW)) + '<br>' : '') + 'I suggest <b>' + esc(num(p) + ' ' + ls[0]) + '</b>. ' + esc(moveStory(p, b));
+        if (ls.length > 1) h += '<div class="small" style="margin-top:4px">Likely continuation: ' + esc(ls.join(' ')) + '</div>';
+        var tip = ''; try { var im = imbalances(p).filter(function (x) { return x.adv >= 0; })[0]; if (im) tip = planTip(im.key, p, p.turn, im); } catch (er) { }
+        if (tip) h += '<div class="small muted" style="margin-top:4px">Longer term: ' + esc(tip) + '</div>';
+        if (intent === 'summary') h += '<div class="small muted" style="margin-top:4px">You can also ask about a specific move, the plan, threats, the opening or the endgame.</div>';
+        return h;
+      });
+    });
+  }
+  return { sync: sync, draw: draw };
+}
+
 /* ===== Endgame recognition: name the ending and give the known plan for the side to move ===== */
 function endgamePlan(pos) {
   var me = pos.turn, cnt = [0, 1].map(function (c) { var o = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 }; pos.b.forEach(function (q) { if (q && (q >> 3) === c && (q & 7) < 6) o[q & 7]++; }); return o; });
@@ -1980,7 +2123,7 @@ function viewBoard(parts) {
     '<div class="ctrls"><button class="b alt sm" id="first">⏮</button><button class="b alt sm" id="prev">◀</button><button class="b alt sm" id="next">▶</button><button class="b alt sm" id="last">⏭</button>' +
     '<button class="b alt sm" id="flip">Flip</button><button class="b alt sm" id="undo">Take back</button><button class="b alt sm" id="clear">Clear moves</button></div>' +
     '<p class="small muted">Drag or click pieces to move them. <span class="kbd">←</span> <span class="kbd">→</span> step through moves.</p></div>' +
-    '<aside class="card"><div id="acoach" class="coach"></div><div id="panel"></div></aside></div></section>';
+    '<aside class="card"><div id="acoach" class="coach"></div><div id="achat"></div><div id="panel"></div></aside></div></section>';
   board = new Board($('#b'), {
     interactive: true,
     canMove: function () { return !editing && playable(G.positions[cur]); },
@@ -1997,7 +2140,7 @@ function viewBoard(parts) {
   /* ----- engine ----- */
   var info = null;
   /* ----- coach: explains the last move played, like the game review ----- */
-  var ecache = {}, ctok = 0;
+  var ecache = {}, ctok = 0, tabNow = 'mov', chatArrow = null, chat = null;
   function evalOf(p) {
     var k = toFEN(p); if (ecache[k]) return ecache[k];
     var st = gameStatus(p);
@@ -2007,6 +2150,8 @@ function viewBoard(parts) {
   }
   function coach(noAsk) {
     var el = $('#acoach'); if (!el) return;
+    if (!chat && $('#achat')) chat = coachChat($('#achat'), { pos: pos, level: function () { return level; }, getEval: function (p) { var e = ecache[toFEN(p)]; if (!e || e.c == null) return null; return { cp: p.turn === 0 ? e.c : -e.c, best: e.b ? moveFromUciSafe(p, e.b) : null }; }, last: function () { return cur ? { before: G.positions[cur - 1], m: G.moves[cur - 1] } : null; }, arrow: function (m) { chatArrow = m; softRender(); } });
+    if (chat) { $('#achat').hidden = editing; if (!editing) chat.sync(); }
     if (editing) { el.hidden = true; return; }
     el.hidden = false;
     if (cur === 0) { el.innerHTML = '<div class="hd">Coach</div><p class="muted">Play a move on the board, or load a game and step through it. The coach explains each move and rates it with the engine.</p>'; return; }
@@ -2066,7 +2211,7 @@ function viewBoard(parts) {
       m = r.best ? moveFromUciSafe(p, uci(r.best)) : null;
       info = { score: score, depth: r.depth, best: m, pv: [] };
       ecache[toFEN(p)] = { c: score, b: m ? uci(m) : null };
-      busy = false; drawEng(); softRender(); coach();
+      busy = false; drawEng(); softRender(); coach(); stratTab();
       function ext() {
         if (my !== tok || !m || k >= 5) { return; }
         try { var san = sanOf(q, m); pvSans.push(san); q = makeMove(q, m); } catch (e) { return; }
@@ -2106,6 +2251,7 @@ function viewBoard(parts) {
   /* ----- board and panel ----- */
   function arrowsNow() {
     var p = pos(), arrows = [], L = layers();
+    if (chatArrow) arrows.push({ f: chatArrow.f, t: chatArrow.t, color: '#5B9BD5' });
     if (L.threat) arrows = arrows.concat(insightArrows(p, cur ? G.positions[cur - 1] : null, null, { threat: 1 }));
     if (L.best && engineOn && info && info.best) arrows.push({ f: info.best.f, t: info.best.t, color: '#3a9d6a' });
     return arrows;
@@ -2160,7 +2306,8 @@ function viewBoard(parts) {
     el.innerHTML =
       (nm ? '<p class="small"><span class="tag">' + nm.eco + '</span><b>' + esc(nm.name) + '</b></p>' : '') +
       '<div class="ctrls"><button class="b sm" id="edit">Edit position</button><button class="b alt sm" id="startpos">Start position</button></div>' +
-      '<div class="tabs"><button class="on" data-tab="mov">Moves</button><button data-tab="fen">FEN / PGN</button><button data-tab="ask">Ask</button></div>' +
+      '<div class="tabs">' + [['mov', 'Moves'], ['fen', 'FEN / PGN'], ['ask', 'Ask'], ['str', 'Strategy']].map(function (t) { return '<button' + (tabNow === t[0] ? ' class="on"' : '') + ' data-tab="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div>' +
+      '<div id="t-str" hidden></div>' +
       '<div id="t-mov"><div id="moves" class="moves">' + movesHtmlA() + '</div>' +
       '<div class="ctrls"><button class="b alt sm" id="rev">Review this game</button></div><p class="small muted" id="revmsg"></p></div>' +
       '<div id="t-fen" hidden><label class="f">FEN</label><input type="text" id="fen" style="width:100%" value="' + esc(toFEN(pos())) + '" spellcheck="false">' +
@@ -2169,14 +2316,22 @@ function viewBoard(parts) {
       '<div class="ctrls"><button class="b sm" id="loadpgn">Load PGN</button><button class="b alt sm" id="cppgn">Copy PGN</button><label class="btn alt sm" style="cursor:pointer">Open file<input id="pgnfile" type="file" accept=".pgn,.txt" hidden></label></div><p class="small" id="pgnmsg" style="color:var(--blunder)"></p></div>' +
       '<div id="t-ask" hidden><div class="qbtns"><button class="qb" data-q="imb">What are the strategic imbalances?</button><button class="qb" data-q="threat">What are the threats here?</button><button class="qb" data-q="plan">What is the plan in this position?</button><button class="qb" data-q="open">What is the main opening idea here?</button></div><div id="qa" class="coach qa" hidden></div></div>';
     wirePanel();
+    showTab(tabNow);
+  }
+  /* Strategy tab: imbalances and a plan for the side to move, anchored on the engine's move once it is known */
+  function stratTab() {
+    var el = $('#t-str'); if (!el || el.hidden || editing) return;
+    var p = pos();
+    try { el.innerHTML = '<p class="small muted">Strategic imbalances in the current position.</p>' + imbalancesHtml(p) + strategyPlanHtml(p, p.turn, (ecache[toFEN(p)] || {}).b) + (engineOn && !ecache[toFEN(p)] && playable(p) ? '<p class="small muted">The engine\'s move appears here once it has finished thinking.</p>' : ''); } catch (e) { el.innerHTML = '<p class="muted">No strategy notes for this position.</p>'; }
+  }
+  function showTab(k) {
+    tabNow = k;
+    $$('#panel .tabs button').forEach(function (x) { x.classList.toggle('on', x.dataset.tab === k); });
+    ['mov', 'fen', 'ask', 'str'].forEach(function (z) { var d = $('#t-' + z); if (d) d.hidden = z !== k; });
+    if (k === 'str') stratTab();
   }
   function wirePanel() {
-    $$('.tabs button').forEach(function (t) {
-      t.onclick = function () {
-        $$('.tabs button').forEach(function (x) { x.classList.toggle('on', x === t); });
-        ['mov', 'fen', 'ask'].forEach(function (k) { $('#t-' + k).hidden = t.dataset.tab !== k; });
-      };
-    });
+    $$('#panel .tabs button').forEach(function (t) { t.onclick = function () { showTab(t.dataset.tab); }; });
     $('#edit').onclick = startEdit;
     $('#startpos').onclick = function () { newGame(parseFEN(START)); refresh(); };
     $('#moves').onclick = function (e) { var b = e.target.closest('button'); if (b) go(+b.dataset.i); };
@@ -2267,7 +2422,7 @@ function viewBoard(parts) {
   if (parts && parts[0] === 'edit') startEdit();
   if (parts && parts[0] === 'fen' && parts[1]) {
     var f = decodeURIComponent(parts[1]);
-    if (!fenError(f)) { newGame(parseFEN(f)); refresh(); var at = $('[data-tab=ask]'); if (at) { at.click(); var ib = $('.qb[data-q=imb]'); if (ib) ib.click(); } }
+    if (!fenError(f)) { newGame(parseFEN(f)); refresh(); showTab('str'); }
   }
   return function () { document.removeEventListener('keydown', key); tok++; Engine.queue.length = 0; };
 }
@@ -3111,7 +3266,7 @@ function analyzeGame(id, auto) {
     '<div class="engstrip" id="eng"></div>' +
     '<div class="layers" id="layers"></div>' +
     '<svg class="graph" id="graph" viewBox="0 0 400 80" preserveAspectRatio="none"></svg><p class="small muted">Shortcuts: <span class="kbd">\u2190</span> <span class="kbd">\u2192</span> step, <span class="kbd">Home</span> / <span class="kbd">End</span> jump. Click the graph to jump.</p></div>' +
-    '<aside class="card"><div id="runbar"></div><div id="coach" class="coach"></div><div id="qbtns" class="qbtns"></div><div id="qa" class="coach qa" hidden></div>' +
+    '<aside class="card"><div id="runbar"></div><div id="coach" class="coach"></div><div id="qbtns" class="qbtns"></div><div id="qa" class="coach qa" hidden></div><div id="rchat"></div>' +
     '<div class="tabs"><button class="on" data-tab="rep">Report</button><button data-tab="mov">Moves</button><button data-tab="str">Strategy</button></div>' +
     '<div id="pane-rep"><div id="sum"></div></div><div id="pane-mov" hidden><div id="moves" class="moves"></div></div><div id="pane-str" hidden><div id="strat"></div></div></aside></div></section>';
   var board = new Board($('#b'), { interactive: false, flip: g.me === 1 });
@@ -3239,7 +3394,10 @@ function analyzeGame(id, auto) {
     var e = evals && evals[cur], bm = e && e.b ? moveFromUciSafe(built.positions[cur], e.b) : null;
     return bm ? { san: sanOf(built.positions[cur], bm), why: describeMove(built.positions[cur], bm) } : null;
   }
+  var chat = null, chatArrow = null;
   function qaButtons() {
+    if (!chat) chat = coachChat($('#rchat'), { pos: function () { return built.positions[cur]; }, getEval: function (p) { if (!evals) return null; var i = built.positions.indexOf(p); if (i < 0 || !evals[i]) return null; var e = evals[i]; return { cp: p.turn === 0 ? e.c : -e.c, best: e.b ? moveFromUciSafe(p, e.b) : null }; }, last: function () { return cur ? { before: built.positions[cur - 1], m: built.moves[cur - 1] } : null; }, locked: gated, arrow: function (m) { chatArrow = m; if (m) { board.arrows = (board.arrows || []).filter(function (a) { return a.color !== '#5B9BD5'; }).concat([{ f: m.f, t: m.t, color: '#5B9BD5' }]); board.render(); } } });
+    chat.sync();
     if (gated()) { $('#qbtns').innerHTML = ''; $('#qa').hidden = true; return; }
     var qs = [], pos = built.positions[cur], d = dv && dv[cur], i = cur;
     if (i > 0) {
