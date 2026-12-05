@@ -2310,7 +2310,7 @@ var REC = {
   'minor':        ['Bishop vs knight', '#/strategy/choose-which-minor-piece-to-keep'],
   'space':        ['Space', '#/strategy/gain-space-with-a-pawn'],
   'outpost':      ['Outposts', '#/strategy/a-route-to-the-outpost'],
-  'pawns':        ['Pawn structure', '#/middlegame/pawn-weaknesses']
+  'pawns':        ['Pawn structure', '#/strategy/play-against-the-isolated-pawn']
 };
 var IMB2REC = { pair: 'pair', bvn: 'minor', badb: 'minor', space: 'space', centre: 'space', outpost: 'outpost', doubled: 'pawns', isolated: 'pawns', king: 'king', dev: 'open' };
 /* which tactic did a move (the engine's best, or the opponent's punishing reply) use? */
@@ -3443,7 +3443,7 @@ function viewCoach() {
     step(2, 'Revisit the position', 'Play it out on the board with hints and feedback, and jump back to the source game when you need context.') +
     step(3, 'Make it stick', 'Missed puzzles return on a spaced schedule (1, 3, 7 and 21 days) until you solve them cleanly.') + '</div>' +
     '<h2 class="sect">Why train on your own games</h2><div class="card"><p class="muted" style="margin:0">Stock puzzles teach patterns in general. Your own mistakes show the patterns <i>you</i> miss, in positions you really reached. Link an account or paste some games, review them, and Coach builds your queue. It all runs in your browser.</p></div>' +
-    '<h2 class="sect">Strategy guides</h2><div class="grid3"><a class="card feat" href="#/strategy" style="text-decoration:none;color:inherit"><h2>Strategy course</h2><span class="muted">Bishop pair, development, bishop vs knight, maneuvering and space, each with a position to play.</span></a><a class="card feat" href="#/middlegame" style="text-decoration:none;color:inherit"><h2>Middlegame planning</h2><span class="muted">Imbalances, plans and one hands-on puzzle for each idea.</span></a>' +
+    '<h2 class="sect">Strategy guides</h2><div class="grid3"><a class="card feat" href="#/strategy" style="text-decoration:none;color:inherit"><h2>Strategy course</h2><span class="muted">Bishop pair, development, bishop vs knight, maneuvering, space and pawn structures, each with a position to play.</span></a><a class="card feat" href="#/middlegame" style="text-decoration:none;color:inherit"><h2>Middlegame planning</h2><span class="muted">Imbalances, plans and one hands-on puzzle for each idea.</span></a>' +
     '<a class="card feat" href="#/endgame" style="text-decoration:none;color:inherit"><h2>Endgame planning</h2><span class="muted">Opposition, rook endings, bishops and more, with a puzzle to try.</span></a></div>' +
     '<div id="cprof"></div>' +
     '<h2 class="sect">Questions</h2>' +
@@ -3591,6 +3591,18 @@ var STRATLV = (function () {
         T('Gain space with a pawn', 'Advancing a central pawn with tempo pushes an enemy piece back and claims ground. The side with more space can shift pieces from wing to wing behind its pawns.', 'r1bq1rk1/ppp2pbp/2np1np1/4p3/2PPP3/2N2N2/PP2BPPP/R1BQ1RK1 w - - 2 8'),
         T('Attack where you have space', 'The pawn chain points to the queenside, so that is where White has more room. Play there with pawn breaks and pieces, instead of reacting to Black\'s plans on the other wing.', 'r1bq1rk1/pppnn1bp/3p4/3Pp1p1/2P1Pp2/2N2P2/PP2BBPP/R2QNRK1 w - - 0 13'),
         T('Cramped? Trade pieces', 'Black has less space against White\'s pawns on c4 and e4. With fewer pieces on the board, a cramped position is easier to handle, so trade where you can and prepare a pawn break later.', 'r1bq1rk1/pp2ppbp/2np1np1/8/2PNP3/2N1B3/PP2BPPP/R2Q1RK1 b - - 1 9')] }] },
+    { name: '6. Pawn structures', blurb: 'Pawns cannot move backwards, so the structure tells you the plan. Before choosing a move, ask which pawns are weak, which squares are holes, and where the pawn chains point.', groups: [
+      { name: 'Carlsbad structure', topics: [
+        T('Minority attack', 'In the Carlsbad structure White\'s two queenside pawns face Black\'s three. Pushing b4 and b5 forces an exchange that leaves Black with a weak c-pawn or isolated d-pawn to attack.', 'r1bqr1k1/pp2bppp/2p2nn1/3p2B1/3P4/2NBPN2/PPQ2PPP/1R3RK1 w - - 10 12')] },
+      { name: 'Isolated queen\'s pawn', topics: [
+        T('Play with the isolated pawn', 'The pawn on d4 gives White space, open lines and the e5 square. Use them for a kingside attack: line up queen and bishop toward h7 before the endgame arrives, where the pawn becomes a weakness.', 'r2q1rk1/pb2bppp/1pn1pn2/8/3P4/P1N2N2/1PB2PPP/R1BQR1K1 w - - 2 13'),
+        T('Play against the isolated pawn', 'Against an isolated pawn, control the square in front of it, ideally with a knight on d5, and trade attacking pieces. Each trade weakens White\'s attack and makes the pawn easier to win later.', 'r1bq1rk1/pp2bppp/2n1p3/3n4/3P4/2NB1N2/PP3PPP/R1BQR1K1 b - - 4 10')] },
+      { name: 'Hanging pawns', topics: [
+        T('Pressure the hanging pawns', 'Two pawns side by side on c5 and d5 with no pawns next to them are strong while they stand together, but easy targets once forced to advance. Put rooks and queen on the files in front of them and keep up the pressure.', 'r1r2k2/p2nqpp1/4b2p/2pp4/8/Q3PN2/PP2BPPP/2R2RK1 w - - 2 17'),
+        T('Hold the hanging pawns', 'With the hanging pawns, keep them side by side and guarded, and only push one when the push gains something concrete. A pawn that advances too early leaves a hole behind it.', 'rnr2k2/p3qpp1/4b2p/2pp4/8/Q3PN2/PP2BPPP/2R2RK1 b - - 1 16')] },
+      { name: 'Locked structures', topics: [
+        T('Break where your pawns point', 'With the centre locked, each side attacks on the wing its pawn chain points to. Black\'s chain points to the kingside, so prepare the f-pawn break there instead of waiting.', 'r1bq1rk1/pppnnpbp/3p2p1/3Pp3/2P1P3/2N1B3/PP2BPPP/R2QNRK1 b - - 4 10'),
+        T('Hit the base of the chain', 'A pawn chain is only as strong as its base. Against White\'s chain d4-e5, Black strikes at d4 with the c-pawn, often backed by pieces on c6 and b6.', 'rnbqkbnr/ppp2ppp/4p3/3pP3/3P4/8/PPP2PPP/RNBQKBNR b KQkq - 0 3')] }] },
     { name: 'Bonus: Colour complexes', blurb: 'When a key bishop is gone, every square of its colour can become a target.', groups: [
       { name: 'Colour complex', topics: [
         T('Attack the dark squares', 'Black\'s king relies on the bishop on g7 to guard the dark squares around it. Trade that bishop off, and the dark squares near the king become weak for your queen and pieces to use.', '2rq1rk1/pp1bppb1/3p1np1/4n2p/3NP2P/1BN1BP2/PPPQ2P1/2KR3R w - - 0 13')] }] }
@@ -3605,7 +3617,7 @@ function viewLearn(cat, start) {
   store.learn = store.learn || {};
   var title = isStrat ? 'Strategy course' : isMid ? 'Middlegame planning' : 'Endgame planning';
   var intro = isStrat
-    ? 'Five core middlegame concepts and a bonus: the bishop pair, development, bishop versus knight, maneuvering and space. Each lesson explains the idea, then gives you a real position to find a move that fits it. Several moves can be right, and the engine checks yours.'
+    ? 'Six core middlegame concepts and a bonus: the bishop pair, development, bishop versus knight, maneuvering, space and pawn structures. Each lesson explains the idea, then gives you a real position to find a move that fits it. Several moves can be right, and the engine checks yours.'
     : isMid
     ? 'Strong players read a middlegame by its imbalances, the ways the two sides differ, then pick a plan that uses theirs and limits the opponent\'s. Read each idea, then test it on the board.'
     : 'Games are often decided in the ending, and the same planning habits help earlier. These are short summaries in RookLab\'s own words. Read each idea, then test it on the board.';
