@@ -1887,7 +1887,19 @@ function endgamePlan(pos) {
     return res('Same-coloured bishops', me, 'Put your pawns on the opposite colour to your bishop, fix enemy pawns on your bishop\'s colour, and activate your king.', '', '#/endgame/the-right-bishop');
   }
   if (!pieces(0) && !pieces(1)) return res('Pawn ending', me, 'Every tempo counts. Activate your king first, look for an outside or protected passed pawn, and count spare pawn moves before committing. Check for a pawn breakthrough.', '', '#/endgame/the-outside-passed-pawn');
-  if (pieces(0) <= 2 && pieces(1) <= 2 && !cnt[0][5] && !cnt[1][5]) return res('Endgame', me, 'Bring your king to the centre: in the endgame it is a strong piece. Create a passed pawn, push it with support, and trade pieces if you are ahead.', '', '#/endgame');
+  if (pieces(0) <= 2 && pieces(1) <= 2 && !cnt[0][5] && !cnt[1][5]) {
+    var tips = [], K = pos.k[me], cd = Math.min(kDist(K, 27), kDist(K, 28), kDist(K, 35), kDist(K, 36));
+    var myP = P[me].filter(function (s2) { return isPassed(pos, s2, me); }).map(sqName), thP = P[1 - me].filter(function (s2) { return isPassed(pos, s2, 1 - me); }).map(sqName);
+    if (thP.length) tips.push('Stop the passed pawn' + (thP.length > 1 ? 's on ' : ' on ') + listAnd(thP) + ' first');
+    if (cd >= 2) tips.push('bring your king from ' + sqName(K) + ' toward the centre, where it is a strong piece in the ending');
+    if (myP.length) tips.push('push your passed pawn' + (myP.length > 1 ? 's on ' : ' on ') + listAnd(myP) + ' with support');
+    else tips.push('create a passed pawn where you have more pawns');
+    var mt = material(pos), up = me === 0 ? mt[0] - mt[1] : mt[1] - mt[0];
+    if (up >= 2) tips.push('trade pieces, since you are ahead');
+    else if (up <= -2) tips.push('keep pieces on and stay active, since you are behind');
+    var txt = tips.join(', ') + '.'; txt = txt.charAt(0).toUpperCase() + txt.slice(1);
+    return res('Endgame', me, txt, '', '#/endgame');
+  }
   return null;
 }
 function endgamePlanHtml(pos) {
@@ -2044,6 +2056,26 @@ var PLANTIPS = {
   dev: ['Open the centre now while you are ahead in development.', 'Finish development and castle; do not open the position yet.'],
   king: ['Attack: open files toward the king and bring more pieces into the attack.', 'Secure your king first: castle, restore pawn cover, trade attackers.']
 };
+
+/* ----- helpers for position-specific plan advice ----- */
+function pcAt(pos, sq) { var q = pos.b[sq]; return q ? PN[q & 7] + ' on ' + sqName(sq) : ''; }
+function listAnd(a) { return a.length <= 1 ? (a[0] || '') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]; }
+function kDist(a, b) { return Math.max(Math.abs((a >> 3) - (b >> 3)), Math.abs((a & 7) - (b & 7))); }
+function pawnGuarded(pos, sq, col) { var r = sq >> 3, f = sq & 7, rr = col === 0 ? r + 1 : r - 1; if (rr < 0 || rr > 7) return false; return [f - 1, f + 1].some(function (ff) { return ff >= 0 && ff < 8 && pos.b[rr * 8 + ff] === (1 | (col << 3)); }); }
+function pathAhead(sq, col) { var out = [], r = sq >> 3, f = sq & 7; for (r += col === 0 ? -1 : 1; r >= 0 && r < 8; r += col === 0 ? -1 : 1) out.push(r * 8 + f); return out; }
+/* own pawn pushes that would attack an enemy pawn: the candidate pawn breaks */
+function pawnBreaks(pos, side) {
+  var out = [], dir = side === 0 ? -8 : 8;
+  pawnsOf(pos, side).forEach(function (s) {
+    [s + dir, ((s >> 3) === (side === 0 ? 6 : 1) && !pos.b[s + dir]) ? s + 2 * dir : -1].forEach(function (t) {
+      if (t < 0 || t > 63 || pos.b[t]) return;
+      var r = t >> 3, f = t & 7, rr = side === 0 ? r - 1 : r + 1;
+      if (rr < 0 || rr > 7) return;
+      if ([f - 1, f + 1].some(function (ff) { return ff >= 0 && ff < 8 && pos.b[rr * 8 + ff] === (1 | ((1 - side) << 3)); })) out.push(sqName(t));
+    });
+  });
+  return out.filter(function (x, i) { return out.indexOf(x) === i; }).slice(0, 3);
+}
 /* plan advice that matches the pieces actually on the board */
 function planTip(key, pos, side, x) {
   var own = x.adv === side, R = piecesOf(pos, side, 4), Q = piecesOf(pos, side, 5);
@@ -2065,8 +2097,95 @@ function planTip(key, pos, side, x) {
     if (held[0]) return 'Your ' + (held[0].myR ? 'rook' : 'queen') + ' holds the ' + fl(pick) + '. Look for an entry square to invade, and keep their pieces off the file.';
     return 'Put a ' + (R.length ? 'rook' : 'queen') + ' on the open ' + fl(pick) + ' before the opponent does.';
   }
+  var A = attMap(pos), en = 1 - side, KS = pos.k[side];
+  var N = piecesOf(pos, side, 2), B = piecesOf(pos, side, 3), EB = piecesOf(pos, en, 3), EN = piecesOf(pos, en, 2);
+  if (key === 'passed') {
+    var pp = pawnsOf(pos, own ? side : en).filter(function (s2) { return isPassed(pos, s2, own ? side : en) && relRank(s2, own ? side : en) >= 3; }).sort(function (a2, b2) { return relRank(b2, own ? side : en) - relRank(a2, own ? side : en); })[0];
+    if (pp == null) return null;
+    var col = own ? side : en, path = pathAhead(pp, col), front = path[0], ps = sqName(pp);
+    if (own) {
+      var sup = A[side][pp].map(function (s2) { return pcAt(pos, s2); }), blk = pos.b[front] && (pos.b[front] >> 3) === en ? pcAt(pos, front) : '';
+      var t = 'Your passed pawn on ' + ps + ' is your trump. ';
+      if (blk) t += 'It is blockaded by the ' + blk + ', so attack or drive away that piece first. ';
+      else if (pos.b[front]) t += 'First move your ' + pcAt(pos, front) + ' out of its way, ideally to a square that still covers ' + sqName(front) + '. ';
+      else t += 'Push it to ' + sqName(front) + ' when that square is safe' + (A[en][front].length ? ' (now it is covered by the ' + listAnd(A[en][front].map(function (s2) { return pcAt(pos, s2); })) + ')' : '') + '. ';
+      t += sup.length ? 'It is supported by your ' + listAnd(sup) + '.' : (R.length ? 'Put a rook behind it on the ' + String.fromCharCode(97 + (pp & 7)) + '-file to support it.' : 'Bring your king or pieces to support it.');
+      return t;
+    }
+    var stops = [], occ = pos.b[front];
+    if (!occ || (occ >> 3) === side) {
+      if (N.length) stops.push('your knight' + (N.length > 1 ? 's' : ''));
+      if (B.some(function (b2) { return lightSq(b2) === lightSq(front); })) stops.push('your bishop');
+      if (kDist(KS, front) <= 4) stops.push('your king (' + kDist(KS, front) + ' moves from ' + sqName(front) + ')');
+    }
+    var watch = path.filter(function (sq2) { return A[side][sq2].length; }).slice(0, 2).map(function (sq2) { return sqName(sq2) + ' (covered by your ' + listAnd(A[side][sq2].map(function (s3) { return pcAt(pos, s3); })) + ')'; });
+    var t2 = 'Stop the passed pawn on ' + ps + '. ';
+    if (occ && (occ >> 3) === en) t2 += 'Its path is shielded by the ' + pcAt(pos, front) + ', so control the squares beyond it. ';
+    else if (stops.length) t2 += 'Blockade it on ' + sqName(front) + ' with ' + listAnd(stops) + '. ';
+    if (watch.length) t2 += 'You already watch ' + listAnd(watch) + '. ';
+    if (R.length) t2 += 'A rook behind it on the ' + String.fromCharCode(97 + (pp & 7)) + '-file also works well.';
+    else if (kDist(KS, front) > 4) t2 += 'Bring your king toward it now.';
+    return t2;
+  }
+  if (key === 'isolated') {
+    var iso = pawnsOf(pos, own ? en : side).filter(function (s2) { var ff = s2 & 7, fp = filePawns(pos, own ? en : side); return !(ff > 0 && fp[ff - 1]) && !(ff < 7 && fp[ff + 1]); });
+    if (!iso.length) return null;
+    var tg = iso.map(function (s2) { return { s: s2, a: A[own ? side : en][s2].length, d: A[own ? en : side][s2].length }; }).sort(function (a2, b2) { return (b2.a - b2.d) - (a2.a - a2.d); })[0];
+    var sq = sqName(tg.s);
+    if (own) {
+      var fr = pathAhead(tg.s, en)[0], blk2 = N.length ? 'a knight' : B.some(function (b2) { return fr != null && lightSq(b2) === lightSq(fr); }) ? 'your bishop' : 'a piece';
+      return 'Target the isolated pawn on ' + sq + ': you attack it ' + tg.a + ' time' + (tg.a === 1 ? '' : 's') + ' and it is defended ' + tg.d + ' time' + (tg.d === 1 ? '' : 's') + '. ' + (tg.a > tg.d ? 'You can win it now if nothing else is hanging.' : 'Add attackers' + (R.length ? ', for example a rook on the ' + String.fromCharCode(97 + (tg.s & 7)) + '-file' : '') + '.') + (fr != null && !pos.b[fr] ? ' Blockade ' + sqName(fr) + ' with ' + blk2 + '.' : '');
+    }
+    var att = A[en][tg.s].map(function (s2) { return pcAt(pos, s2); });
+    return 'Your isolated pawn on ' + sq + ' cannot be guarded by another pawn. ' + (att.length ? 'It is attacked by the ' + listAnd(att) + ' and defended ' + tg.d + ' time' + (tg.d === 1 ? '' : 's') + ', so ' + (att.length > tg.d ? 'defend it now or create a counter-threat.' : 'keep it covered.') : 'Keep it covered and keep your pieces active.') + (pathAhead(tg.s, side)[0] != null && !pos.b[pathAhead(tg.s, side)[0]] ? ' Advancing it to ' + sqName(pathAhead(tg.s, side)[0]) + ' can also be an option.' : '');
+  }
+  if (key === 'bvn') {
+    if (B.length && EN.length) {
+      var bs = B[0], tgts = pawnsOf(pos, en).filter(function (s2) { return lightSq(s2) === lightSq(bs) && !pawnGuarded(pos, s2, en); }).map(sqName);
+      var ownBad = pawnsOf(pos, side).filter(function (s2) { return lightSq(s2) === lightSq(bs); }).length;
+      return (own ? 'Your bishop on ' + sqName(bs) + ' (' + (lightSq(bs) ? 'light' : 'dark') + ' squares) beats the knight on ' + sqName(EN[0]) + ' in an open position. ' : 'The closed position suits the knight on ' + sqName(EN[0]) + '. Open lines for your bishop on ' + sqName(bs) + (pawnBreaks(pos, side).length ? ' with ' + listAnd(pawnBreaks(pos, side)) : '') + '. ') + (tgts.length ? 'Aim it at ' + listAnd(tgts) + ', pawns on its colour that no pawn protects. ' : '') + (ownBad >= 2 ? 'Keep your own pawns off the ' + (lightSq(bs) ? 'light' : 'dark') + ' squares so the bishop stays free.' : 'Keep the position open with pawn exchanges.');
+    }
+    if (N.length && EB.length) {
+      var outs = []; for (var sq3 = 0; sq3 < 64; sq3++) { if (!pos.b[sq3] && isOutpost(pos, sq3, side)) outs.push(sqName(sq3)); }
+      return (own ? 'Your knight on ' + sqName(N[0]) + ' is better here because the position is closed. ' : 'The position is open, which suits the bishop on ' + sqName(EB[0]) + '. Keep your knight on ' + sqName(N[0]) + ' close to the action and try to close the position. ') + (outs.length ? 'Look for a protected square such as ' + listAnd(outs.slice(0, 3)) + '. ' : 'Find it a square that no enemy pawn can attack. ') + (function () { var exp = pawnsOf(pos, side).filter(function (s2) { return lightSq(s2) === lightSq(EB[0]) && !pawnGuarded(pos, s2, side); }).map(sqName); return exp.length ? 'Watch your pawn' + (exp.length > 1 ? 's on ' : ' on ') + listAnd(exp) + ': ' + (exp.length > 1 ? 'they stand' : 'it stands') + ' on the bishop\'s colour with no pawn guarding ' + (exp.length > 1 ? 'them' : 'it') + '.' : 'Your pawns are safe from the bishop for now.'; })();
+    }
+  }
+  if (key === 'pair') {
+    if (own) { var br = pawnBreaks(pos, side); return 'Your bishops on ' + listAnd(B.map(sqName)) + ' want open lines. ' + (br.length ? 'Pawn breaks such as ' + listAnd(br) + ' open the position. ' : '') + 'Avoid trading a bishop for a knight without a reason.'; }
+    return 'Against the bishops on ' + listAnd(EB.map(sqName)) + ', keep the position closed' + (N.length || B.length ? ', or trade one of them with your ' + (N.length ? 'knight' : 'bishop') : '') + '.';
+  }
+  if (key === 'outpost') {
+    if (own) { var on = N.filter(function (s2) { return isOutpost(pos, s2, side); })[0]; return on != null ? 'Your knight on ' + sqName(on) + ' sits on an outpost. Keep the pawn that supports it, and use it to attack from there.' : null; }
+    var eo = EN.filter(function (s2) { return isOutpost(pos, s2, en); })[0]; if (eo == null) return null;
+    return 'The knight on ' + sqName(eo) + ' cannot be chased by a pawn. ' + (B.some(function (b2) { return lightSq(b2) === lightSq(eo); }) ? 'Trade it off with your bishop, ' : N.length ? 'Trade it off with your knight, ' : 'Cover the squares it attacks, ') + 'or undermine the pawn that supports it.';
+  }
+  if (key === 'badb') {
+    var bb = (own ? EB : B).filter(function (s2) { var mp = pawnsOf(pos, own ? en : side); return mp.filter(function (p2) { return lightSq(p2) === lightSq(s2); }).length >= 4; })[0];
+    if (bb == null) return null;
+    var blockers = pawnsOf(pos, own ? en : side).filter(function (p2) { return lightSq(p2) === lightSq(bb); }).map(sqName);
+    return own ? 'The bishop on ' + sqName(bb) + ' is hemmed in by its own pawns on ' + listAnd(blockers.slice(0, 4)) + '. Keep those pawns fixed on its colour and avoid trading it.' : 'Your bishop on ' + sqName(bb) + ' is blocked by your pawns on ' + listAnd(blockers.slice(0, 4)) + '. Trade it, or move pawns off its colour with a break' + (pawnBreaks(pos, side).length ? ' such as ' + listAnd(pawnBreaks(pos, side)) : '') + '.';
+  }
+  if (key === 'doubled') {
+    var fpd = filePawns(pos, own ? en : side), df = []; for (var z = 0; z < 8; z++) if (fpd[z] >= 2) df.push(String.fromCharCode(97 + z));
+    if (!df.length) return null;
+    return own ? 'The doubled pawns on the ' + listAnd(df) + '-file are slow and hard to defend. ' + (R.length || Q.length ? 'Attack them from the front with your ' + (R.length ? 'rook' : 'queen') + '.' : 'Fix them and attack them with your pieces.') : 'Your doubled pawns on the ' + listAnd(df) + '-file need protection. Use the half-open file next to them for your ' + (R.length ? 'rook' : 'pieces') + '.';
+  }
+  if (key === 'space' || key === 'centre') {
+    var brk = pawnBreaks(pos, side);
+    if (own) return key === 'space' ? 'You have more space. Keep pieces on the board and use the room to shift them to where the action is' + (brk.length ? '; ' + listAnd(brk) + ' would open lines when you are ready' : '') + '.' : 'You control the centre. Support it with pieces before advancing' + (brk.length ? ', and consider ' + listAnd(brk) : '') + '.';
+    return (key === 'space' ? 'You are cramped, so trading pieces helps. ' : 'Challenge the opponent\'s centre. ') + (brk.length ? 'Look at pawn breaks such as ' + listAnd(brk) + '.' : 'Prepare a pawn break from the side to free your position.');
+  }
+  if (key === 'dev') {
+    var hr = side === 0 ? 7 : 0, home = []; for (var c2 = 0; c2 < 8; c2++) { var qd = pos.b[hr * 8 + c2]; if (qd && (qd >> 3) === side && ((qd & 7) === 2 || (qd & 7) === 3)) home.push(pcAt(pos, hr * 8 + c2)); }
+    return own ? 'You are ahead in development. Open lines now with a pawn break' + (pawnBreaks(pos, side).length ? ' such as ' + listAnd(pawnBreaks(pos, side)) : '') + ' before the opponent catches up.' : 'Finish development first' + (home.length ? ': bring out the ' + listAnd(home) : '') + (castleRights(pos, side) ? ', then castle' : '') + '. Avoid opening the position yet.';
+  }
   if (key === 'material') return own ? (piecesOf(pos, side, 2).length + piecesOf(pos, side, 3).length + R.length + Q.length > 1 ? 'Simplify: trade pieces, not pawns, and avoid risks.' : 'Push your extra material home: activate the king and create a passed pawn.') : 'Behind in material: keep pieces on, create threats and complications.';
-  if (key === 'king') return own ? 'Bring more pieces toward the enemy king and open lines with pawn breaks.' : 'Secure your king first: restore pawn cover, trade attacking pieces and keep defenders nearby.';
+  if (key === 'king') {
+    var ek = pos.k[own ? en : side], kf = ek & 7, shield = [];
+    for (var ff2 = Math.max(0, kf - 1); ff2 <= Math.min(7, kf + 1); ff2++) { if (!filePawns(pos, own ? en : side)[ff2]) shield.push(String.fromCharCode(97 + ff2)); }
+    if (own) { var kb = pawnBreaks(pos, side).filter(function (q2) { return Math.abs(q2.charCodeAt(0) - 97 - kf) <= 2; }); return 'The king on ' + sqName(ek) + ' is exposed' + (shield.length ? ' (no pawn cover on the ' + listAnd(shield) + '-file)' : '') + '. Bring more pieces toward it' + (kb.length ? ' and open lines with ' + listAnd(kb) : '') + '.'; }
+    return 'Your king on ' + sqName(ek) + ' is the weak point' + (shield.length ? ': the ' + listAnd(shield) + '-file in front of it has no pawn cover' : '') + '. Bring defenders back, trade the most dangerous attacker, and avoid opening more lines.';
+  }
   if (key === 'passed') return own ? 'Push the passed pawn with support, and trade pieces to bring the endgame closer.' : 'Blockade the passed pawn with a knight or your king, and keep a piece behind it.';
   var tip = PLANTIPS[key]; return tip ? tip[own ? 0 : 1] : null;
 }
