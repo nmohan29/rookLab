@@ -37,6 +37,14 @@ main{max-width:1100px;margin:0 auto;padding:20px 16px 60px}
 footer{max-width:1100px;margin:0 auto;padding:0 16px 40px;color:var(--mute);font-size:13px;display:flex;gap:14px;flex-wrap:wrap;align-items:center}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;box-shadow:var(--shadow)}
 .split{display:grid;grid-template-columns:minmax(0,560px) minmax(280px,1fr);gap:20px;align-items:start}
+body.wide main{max-width:1500px}
+.split3{grid-template-columns:minmax(0,540px) minmax(280px,1fr) minmax(280px,360px);gap:18px}
+.stratcol{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto;border-top:4px solid var(--accent)}
+.stratcol .sthd{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}.stratcol .sthd h3{margin:0;font-size:17px}
+.stratcol .stratx,.stratfab{display:none}
+.moves>p{grid-column:1/-1}
+@media(max-width:1299px){.split3{grid-template-columns:minmax(0,560px) minmax(280px,1fr)}.stratcol{position:fixed;top:0;right:0;bottom:0;width:min(380px,92vw);max-height:none;z-index:60;border-radius:14px 0 0 14px;margin:0;transform:translateX(105%);transition:transform .22s ease;box-shadow:-8px 0 30px rgba(0,0,0,.35)}.stratcol.open{transform:none}.stratcol .stratx{display:inline-flex}.stratfab{display:block;position:fixed;right:0;top:42%;z-index:59;writing-mode:vertical-rl;padding:14px 8px;border:0;border-radius:10px 0 0 10px;background:var(--accent);color:var(--accent-ink);font:600 14px Outfit,system-ui;cursor:pointer;box-shadow:-3px 3px 12px rgba(0,0,0,.3)}.stratfab.hide{display:none}}
+@media(max-width:860px){.split3{grid-template-columns:1fr}}
 @media(max-width:860px){.split{grid-template-columns:1fr}}
 .boardcol{min-width:0}
 .evalwrap{display:flex;gap:8px;align-items:stretch}
@@ -2203,6 +2211,14 @@ function planTip(key, pos, side, x) {
   if (key === 'passed') return own ? 'Push the passed pawn with support, and trade pieces to bring the endgame closer.' : 'Blockade the passed pawn with a knight or your king, and keep a piece behind it.';
   var tip = PLANTIPS[key]; return tip ? tip[own ? 0 : 1] : null;
 }
+/* Strategy side column: a third column on wide screens, a slide-in drawer (opened from a tab on the right edge) on smaller ones */
+function stratColHtml(id) { return '<aside class="card stratcol" id="stratcol"><div class="sthd"><h3>&#9819; Strategy</h3><button class="b alt sm stratx" id="stratx" title="Close">&#10005;</button></div><div id="' + id + '"><p class="small muted">Strategy notes for the current position appear here.</p></div></aside><button class="stratfab" id="stratfab">&#9819; Strategy</button>'; }
+function wireStratCol() {
+  var col = $('#stratcol'), fab = $('#stratfab'); if (!col || !fab) return;
+  function set(o) { col.classList.toggle('open', o); fab.classList.toggle('hide', o); try { localStorage.setItem('rooklab.stratopen', o ? '1' : ''); } catch (e) { } }
+  fab.onclick = function () { set(true); }; $('#stratx').onclick = function () { set(false); };
+  var o = false; try { o = !!localStorage.getItem('rooklab.stratopen'); } catch (e) { } set(o);
+}
 function strategyPlanHtml(pos, side, bestUci) {
   var list = imbalances(pos), mine = [], seen = {}, h = '<h3>A plan for ' + sideWord(side) + '</h3>' + (pos.turn === side ? endgamePlanHtml(pos) : '');
   /* engine anchor: concrete moves come before general plans */
@@ -2251,12 +2267,13 @@ function viewBoard(parts) {
   var v = $('#view');
   v.innerHTML =
     '<section class="page"><div class="row between"><h1 style="margin:0">Analysis board</h1><span class="row"><a class="btn sm" href="#/board/edit">Board editor</a><a class="btn alt sm" href="#/board">Analysis</a></span></div><p class="small muted" style="margin:4px 0 0">Set up any position with the board editor, paste a FEN or PGN, play moves for both sides and ask the engine.</p>' +
-    '<div class="split" style="margin-top:12px"><div class="boardcol"><div class="ebar" id="ebar"></div><div id="b"></div>' +
+    '<div class="split split3" style="margin-top:12px"><div class="boardcol"><div class="ebar" id="ebar"></div><div id="b"></div>' +
     '<div class="engstrip" id="eng"></div><div class="layers" id="layers"></div>' +
     '<div class="ctrls"><button class="b alt sm" id="first">⏮</button><button class="b alt sm" id="prev">◀</button><button class="b alt sm" id="next">▶</button><button class="b alt sm" id="last">⏭</button>' +
     '<button class="b alt sm" id="flip">Flip</button><button class="b alt sm" id="undo">Take back</button><button class="b alt sm" id="clear">Clear moves</button></div>' +
     '<p class="small muted">Drag or click pieces to move them. <span class="kbd">←</span> <span class="kbd">→</span> step through moves.</p></div>' +
-    '<aside class="card"><div id="acoach" class="coach"></div><div id="achat"></div><div id="panel"></div></aside></div></section>';
+    '<aside class="card"><div id="acoach" class="coach"></div><div id="achat"></div><div id="panel"></div></aside>' + stratColHtml('t-str') + '</div></section>';
+  wireStratCol();
   board = new Board($('#b'), {
     interactive: true,
     canMove: function () { return !editing && playable(G.positions[cur]); },
@@ -2439,8 +2456,7 @@ function viewBoard(parts) {
     el.innerHTML =
       (nm ? '<p class="small"><span class="tag">' + nm.eco + '</span><b>' + esc(nm.name) + '</b></p>' : '') +
       '<div class="ctrls"><button class="b sm" id="edit">Edit position</button><button class="b alt sm" id="startpos">Start position</button></div>' +
-      '<div class="tabs">' + [['mov', 'Moves'], ['fen', 'FEN / PGN'], ['ask', 'Ask'], ['str', 'Strategy']].map(function (t) { return '<button' + (tabNow === t[0] ? ' class="on"' : '') + ' data-tab="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div>' +
-      '<div id="t-str" hidden></div>' +
+      '<div class="tabs">' + [['mov', 'Moves'], ['fen', 'FEN / PGN'], ['ask', 'Ask']].map(function (t) { return '<button' + (tabNow === t[0] ? ' class="on"' : '') + ' data-tab="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div>' +
       '<div id="t-mov"><div id="moves" class="moves">' + movesHtmlA() + '</div>' +
       '<div class="ctrls"><button class="b alt sm" id="rev">Review this game</button></div><p class="small muted" id="revmsg"></p></div>' +
       '<div id="t-fen" hidden><label class="f">FEN</label><input type="text" id="fen" style="width:100%" value="' + esc(toFEN(pos())) + '" spellcheck="false">' +
@@ -2449,19 +2465,20 @@ function viewBoard(parts) {
       '<div class="ctrls"><button class="b sm" id="loadpgn">Load PGN</button><button class="b alt sm" id="cppgn">Copy PGN</button><label class="btn alt sm" style="cursor:pointer">Open file<input id="pgnfile" type="file" accept=".pgn,.txt" hidden></label></div><p class="small" id="pgnmsg" style="color:var(--blunder)"></p></div>' +
       '<div id="t-ask" hidden><div class="qbtns"><button class="qb" data-q="imb">What are the strategic imbalances?</button><button class="qb" data-q="threat">What are the threats here?</button><button class="qb" data-q="plan">What is the plan in this position?</button><button class="qb" data-q="open">What is the main opening idea here?</button></div><div id="qa" class="coach qa" hidden></div></div>';
     wirePanel();
+    if (tabNow === 'str') tabNow = 'mov';
     showTab(tabNow);
+    stratTab();
   }
   /* Strategy tab: imbalances and a plan for the side to move, anchored on the engine's move once it is known */
   function stratTab() {
-    var el = $('#t-str'); if (!el || el.hidden || editing) return;
+    var el = $('#t-str'); if (!el) return; if (editing) { el.innerHTML = '<p class="small muted">Finish editing the position to see strategy notes.</p>'; return; }
     var p = pos();
     try { el.innerHTML = '<p class="small muted">Strategic imbalances in the current position.</p>' + imbalancesHtml(p) + strategyPlanHtml(p, p.turn, (ecache[toFEN(p)] || {}).b) + (engineOn && !ecache[toFEN(p)] && playable(p) ? '<p class="small muted">The engine\'s move appears here once it has finished thinking.</p>' : ''); } catch (e) { el.innerHTML = '<p class="muted">No strategy notes for this position.</p>'; }
   }
   function showTab(k) {
     tabNow = k;
     $$('#panel .tabs button').forEach(function (x) { x.classList.toggle('on', x.dataset.tab === k); });
-    ['mov', 'fen', 'ask', 'str'].forEach(function (z) { var d = $('#t-' + z); if (d) d.hidden = z !== k; });
-    if (k === 'str') stratTab();
+    ['mov', 'fen', 'ask'].forEach(function (z) { var d = $('#t-' + z); if (d) d.hidden = z !== k; });
   }
   function wirePanel() {
     $$('#panel .tabs button').forEach(function (t) { t.onclick = function () { showTab(t.dataset.tab); }; });
@@ -3394,14 +3411,15 @@ function analyzeGame(id, auto) {
   $('#view').innerHTML =
     '<section class="page"><div class="row between"><h1 style="margin:0">Game report</h1><a href="#/analyze">\u2190 All games</a></div>' +
     '<p class="small muted" style="margin:2px 0 12px">' + esc(g.source || '') + ' \u00b7 ' + esc(g.date || '') + (g.ctl ? ' \u00b7 ' + esc(Linked.tcLabel(g.ctl)) : '') + ' \u00b7 ' + esc(g.result) + '</p>' +
-    '<div class="split"><div class="boardcol"><div class="pbar" id="ptop"></div><div class="ebar" id="ebar"></div><div id="b"></div><div class="pbar" id="pbot"></div>' +
+    '<div class="split split3"><div class="boardcol"><div class="pbar" id="ptop"></div><div class="ebar" id="ebar"></div><div id="b"></div><div class="pbar" id="pbot"></div>' +
     '<div class="navbar"><button class="nb" id="flip" title="Flip board">\u21c5</button><div class="navmain"><button class="nb" id="first" title="Start">\u23ee</button><button class="nb" id="prev">\u2039</button><div class="chips" id="chips"></div><button class="nb" id="next">\u203a</button><button class="nb" id="last" title="End">\u23ed</button></div><a class="nb" href="#/settings" title="Board settings">\u2699</a></div>' +
     '<div class="engstrip" id="eng"></div>' +
     '<div class="layers" id="layers"></div>' +
     '<svg class="graph" id="graph" viewBox="0 0 400 80" preserveAspectRatio="none"></svg><p class="small muted">Shortcuts: <span class="kbd">\u2190</span> <span class="kbd">\u2192</span> step, <span class="kbd">Home</span> / <span class="kbd">End</span> jump. Click the graph to jump.</p></div>' +
     '<aside class="card"><div id="runbar"></div><div id="coach" class="coach"></div><div id="qbtns" class="qbtns"></div><div id="qa" class="coach qa" hidden></div><div id="rchat"></div>' +
-    '<div class="tabs"><button class="on" data-tab="rep">Report</button><button data-tab="mov">Moves</button><button data-tab="str">Strategy</button></div>' +
-    '<div id="pane-rep"><div id="sum"></div></div><div id="pane-mov" hidden><div id="moves" class="moves"></div></div><div id="pane-str" hidden><div id="strat"></div></div></aside></div></section>';
+    '<div class="tabs"><button class="on" data-tab="rep">Report</button><button data-tab="mov">Moves</button></div>' +
+    '<div id="pane-rep"><div id="sum"></div></div><div id="pane-mov" hidden><div id="moves" class="moves"></div></div></aside>' + stratColHtml('strat') + '</div></section>';
+  wireStratCol();
   var board = new Board($('#b'), { interactive: false, flip: g.me === 1 });
   var FREEPLY = 10;
   function gated() { return Acct.limited() && cur > FREEPLY; }
@@ -3626,7 +3644,7 @@ function analyzeGame(id, auto) {
   $$('.tabs button').forEach(function (t) {
     t.onclick = function () {
       $$('.tabs button').forEach(function (x) { x.classList.toggle('on', x === t); });
-      $('#pane-rep').hidden = t.dataset.tab !== 'rep'; $('#pane-mov').hidden = t.dataset.tab !== 'mov'; $('#pane-str').hidden = t.dataset.tab !== 'str';
+      $('#pane-rep').hidden = t.dataset.tab !== 'rep'; $('#pane-mov').hidden = t.dataset.tab !== 'mov';
     };
   });
   function wireRun() {
@@ -4531,6 +4549,7 @@ function route() {
   var parts = (location.hash.slice(2) || 'home').split('/'), name = parts.shift(), fn = routes[name] || viewHome;
   if (Look.kids && (name === 'home' || !routes[name])) { name = 'kids'; parts = []; fn = viewKids; }
   paintStars(); paintStudyNav();
+  document.body.classList.toggle('wide', name === 'analyze' || name === 'board');
   $$('nav a').forEach(function (a) { a.classList.toggle('on', a.dataset.r === name); });
   window.scrollTo(0, 0);
   if (Acct.enabled() && ROOKLAB_CONFIG.requireLogin && !Acct.signedIn() && name !== 'about' && name !== 'kids' && !Look.kids) { viewGate(); return; }
