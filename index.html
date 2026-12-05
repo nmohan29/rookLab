@@ -388,6 +388,8 @@ button.b.alt:hover,.btn.alt:hover{background:var(--line)}
 header.top .right a.signin{background:var(--accent);color:var(--accent-ink)}
 input[type=text],input[type=password],input[type=email],select,textarea{border-radius:12px;background:var(--card);border-color:var(--line)}
 input:focus,select:focus,textarea:focus{outline:2px solid var(--amber);outline-offset:1px}
+/* ===== Endgame plan box ===== */
+.egplan{border:1px solid var(--line);border-left:4px solid #5B9BD5;border-radius:12px;padding:10px 12px;margin:6px 0 12px;background:rgba(91,155,213,.08)}
 /* ===== Review: recommended training ===== */
 .rectrain{margin-top:16px;padding:14px 16px;border-radius:16px;border:1px solid var(--line);background:linear-gradient(135deg,rgba(229,96,77,.08),rgba(91,155,213,.07))}
 .rth{font-weight:700;font-size:16px;margin-bottom:6px}
@@ -1682,7 +1684,72 @@ function planHtml(pos) {
     var bishops = pos.b.filter(function (q) { return q && (q >> 3) === c && (q & 7) === 3; }).length;
     if (bishops >= 2 && pos.full > 10) out.push('<li><b>' + sideWord(c) + '</b> has the bishop pair, which grows stronger as the position opens.</li>');
   });
-  return '<p><b>Plan for ' + side + ':</b></p><ul>' + out.join('') + '</ul>';
+  return endgamePlanHtml(pos) + '<p><b>Plan for ' + side + ':</b></p><ul>' + out.join('') + '</ul>';
+}
+
+/* ===== Endgame recognition: name the ending and give the known plan for the side to move ===== */
+function endgamePlan(pos) {
+  var me = pos.turn, cnt = [0, 1].map(function (c) { var o = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 }; pos.b.forEach(function (q) { if (q && (q >> 3) === c && (q & 7) < 6) o[q & 7]++; }); return o; });
+  function pieces(c) { return cnt[c][2] + cnt[c][3] + cnt[c][4] + cnt[c][5]; }
+  function only(c, t, n) { return cnt[c][t] === n && pieces(c) === n; }
+  var np = [cnt[0][2] * 3 + cnt[0][3] * 3 + cnt[0][4] * 5 + cnt[0][5] * 9, cnt[1][2] * 3 + cnt[1][3] * 3 + cnt[1][4] * 5 + cnt[1][5] * 9];
+  if (np[0] + np[1] > 26 || (cnt[0][5] && cnt[1][5] && np[0] + np[1] > 18)) return null;
+  var P = [pawnsOf(pos, 0), pawnsOf(pos, 1)], W = function (c) { return sideWord(c); };
+  function res(t, x, mine, theirs, link) { return { title: t, side: me, text: x === me ? mine : theirs, link: link }; }
+  var a, d;
+  for (a = 0; a < 2; a++) {
+    d = 1 - a;
+    if (!pieces(d) && !P[d].length) {
+      if (only(a, 5, 1) && !P[a].length) return res('Queen against king', a, 'Mate with the queen: shrink the king\'s box a knight\'s move away, drive it to the edge, then bring your king. Watch for stalemate.', 'Keep your king in the centre as long as you can, and hope for a stalemate slip.', '#/endgame/queen-and-king-mate');
+      if (only(a, 4, 1) && !P[a].length) return res('Rook against king', a, 'Mate with the rook: build a box with the rook and make it smaller, bring your king to face theirs, and check on the edge.', 'Stay in the centre and away from the edge as long as possible.', '#/endgame/rook-and-king-mate');
+      if (only(a, 3, 2) && !P[a].length) return res('Two bishops against king', a, 'Use the bishops side by side as a wall and herd the king into a corner with your own king.', 'Stay in the centre and away from the corners.', '#/endgame/two-bishop-mate');
+      if (!pieces(a) && P[a].length === 1) {
+        var ps = P[a][0], fl = ps & 7;
+        if (fl === 0 || fl === 7) return res('King and rook pawn', a, 'A lone rook pawn only wins if the defending king cannot reach the corner in front of it. If it can, this is a draw.', 'Run your king to the corner in front of the pawn: from there it is a draw.', '#/endgame/the-rook-pawn-draw');
+        return res('King and pawn against king', a, 'Get your king in front of the pawn and onto a key square two ranks ahead of it. Use the opposition to make the enemy king step aside. Push the pawn only when the king leads the way.', 'Stand directly in front of the pawn and take the opposition when the kings meet. If you can step into the square of the pawn, you catch it.', '#/endgame/reach-a-key-square');
+      }
+      if (pieces(a) && P[a].length && !(only(a, 3, 1) && P[a].every(function (s2) { return (s2 & 7) === 0 || (s2 & 7) === 7; }))) return res('Winning ending', a, 'The enemy king is alone. Push your passed pawn with your pieces guarding it, or go straight for mate, and watch out for stalemate.', 'Keep your king in front of the pawn and look for stalemate tricks.', '#/endgame/rook-behind-the-pawn');
+      if (only(a, 3, 1) && P[a].length && P[a].every(function (s2) { return (s2 & 7) === (P[a][0] & 7) && ((s2 & 7) === 0 || (s2 & 7) === 7); })) {
+        var corner = a === 0 ? (P[a][0] & 7) : 56 + (P[a][0] & 7), bsq = piecesOf(pos, a, 3)[0];
+        var right = lightSq(corner) === lightSq(bsq);
+        return res(right ? 'Bishop and rook pawn: the right bishop' : 'Bishop and rook pawn: the wrong bishop', a,
+          right ? 'Your bishop controls the promotion corner, so this wins. Drive the king out with the bishop and avoid stalemate.' : 'Your bishop does not control the promotion corner. If the enemy king reaches it, this is a draw, so keep it out if you can.',
+          right ? 'The bishop covers the corner, so the corner is not a safe haven. Fight for time and hope for a stalemate slip.' : 'Get your king to the promotion corner. The bishop cannot drive it out, so it is a draw.', right ? '#/endgame/the-right-bishop' : '#/endgame/the-wrong-bishop');
+      }
+    }
+    if (pieces(d) === 0 && P[d].length && only(a, 5, 1) && !P[a].length) return res('Queen against pawns', a, 'Check and pin until the enemy king stands in front of its pawn, then use the free move to bring your king closer. Against a rook or bishop pawn on the 7th, watch for stalemate tricks.', 'Keep your king next to the pawn. With a rook or bishop pawn on the 7th, a stalemate trick may save you.', '#/endgame/queen-against-a-pawn-on-the-7th');
+    if (pieces(d) === 0 && P[d].length && only(a, 4, 1) && !P[a].length) return res('Rook against pawns', a, 'Cut the enemy king off from its pawn with the rook, then bring your own king to win it.', 'Push the pawn with your king next to it. If the rook cannot stop both, it may have to give itself up.', '#/endgame/rook-against-a-lone-pawn');
+    if (only(a, 4, 1) && (only(d, 3, 1) || only(d, 2, 1)) && !P[a].length && !P[d].length) {
+      return cnt[d][3] ? res('Rook against bishop', a, 'Usually a draw. Try to catch the king in the corner of the bishop\'s colour, where mates are possible.', 'Go to the corner that is not your bishop\'s colour and stay there: it is a draw.', '#/endgame/rook-against-bishop')
+        : res('Rook against knight', a, 'Usually a draw. Try to separate the knight from its king, then pin or trap it.', 'Keep the knight right next to your king. Separated, it can be trapped.', '#/endgame/rook-against-knight');
+    }
+  }
+  if (only(0, 4, 1) && only(1, 4, 1)) {
+    var tot = P[0].length + P[1].length;
+    for (a = 0; a < 2; a++) {
+      if (P[a].length === 1 && !P[1 - a].length) {
+        var pr = relRank(P[a][0], a), kk = pos.k[a];
+        if (pr >= 6 && Math.abs((kk & 7) - (P[a][0] & 7)) <= 1 && relRank(kk, a) >= pr) return res('Lucena position', a, 'Your pawn is on the 7th with your king in front. Check the enemy king one file further away, then put your rook on the 4th rank to build a bridge against the checks.', 'If the attacker knows the bridge, this is lost. Keep checking from a distance and hope for a mistake.', '#/endgame/lucena-build-a-bridge');
+        return res('Rook and pawn against rook', a, 'Cut the enemy king off from the pawn with your rook, then advance with your king in front of the pawn toward a Lucena position.', 'If your king is in front of the pawn, use the Philidor defence: keep your rook on your third rank, and drop it behind the pawn to check once the pawn advances.', '#/endgame/philidor-the-third-rank-defence');
+      }
+    }
+    return res('Rook ending', me, 'Activate your rook first: put it behind passed pawns, yours or theirs, and use it to cut off the enemy king. A passive rook loses rook endings. Bring your king to the centre.', '', tot <= 2 ? '#/endgame/philidor-the-third-rank-defence' : '#/endgame/rook-behind-the-pawn');
+  }
+  if (only(0, 3, 1) && only(1, 3, 1)) {
+    var b0 = piecesOf(pos, 0, 3)[0], b1 = piecesOf(pos, 1, 3)[0];
+    if (lightSq(b0) !== lightSq(b1)) {
+      var md = P[0].length - P[1].length, ah = md > 0 ? 0 : md < 0 ? 1 : me;
+      return res('Opposite-coloured bishops', ah, 'This ending is very drawish. To win, create passed pawns on both wings so one bishop cannot cover both.', 'Set up a blockade: your king in front of the pawns on the squares your bishop cannot see, and the bishop covering the rest. Even two pawns down this often holds.', '#/endgame/opposite-coloured-bishops');
+    }
+    return res('Same-coloured bishops', me, 'Put your pawns on the opposite colour to your bishop, fix enemy pawns on your bishop\'s colour, and activate your king.', '', '#/endgame/the-right-bishop');
+  }
+  if (!pieces(0) && !pieces(1)) return res('Pawn ending', me, 'Every tempo counts. Activate your king first, look for an outside or protected passed pawn, and count spare pawn moves before committing. Check for a pawn breakthrough.', '', '#/endgame/the-outside-passed-pawn');
+  if (pieces(0) <= 2 && pieces(1) <= 2 && !cnt[0][5] && !cnt[1][5]) return res('Endgame', me, 'Bring your king to the centre: in the endgame it is a strong piece. Create a passed pawn, push it with support, and trade pieces if you are ahead.', '', '#/endgame');
+  return null;
+}
+function endgamePlanHtml(pos) {
+  var e = endgamePlan(pos); if (!e || !e.text) return '';
+  return '<div class="egplan"><div class="small muted">Endgame: <b>' + esc(e.title) + '</b></div><p style="margin:4px 0 8px"><b>Plan for ' + sideWord(pos.turn) + ':</b> ' + esc(e.text) + '</p>' + (e.link ? '<a class="btn alt sm" href="' + e.link + '">Study this ending &rarr;</a>' : '') + '</div>';
 }
 function threatsHtml(pos) {
   var A = attMap(pos), tm = pos.turn, mine = threatsBy(pos, A, 1 - tm), yours = threatsBy(pos, A, tm), out = [];
@@ -1861,7 +1928,7 @@ function planTip(key, pos, side, x) {
   var tip = PLANTIPS[key]; return tip ? tip[own ? 0 : 1] : null;
 }
 function strategyPlanHtml(pos, side, bestUci) {
-  var list = imbalances(pos), mine = [], seen = {}, h = '<h3>A plan for ' + sideWord(side) + '</h3>';
+  var list = imbalances(pos), mine = [], seen = {}, h = '<h3>A plan for ' + sideWord(side) + '</h3>' + (pos.turn === side ? endgamePlanHtml(pos) : '');
   /* engine anchor: concrete moves come before general plans */
   if (bestUci && pos.turn === side) {
     var bm = moveFromUciSafe(pos, bestUci);
@@ -3645,16 +3712,61 @@ var STRATLV = (function () {
         T('Attack the dark squares', 'Black\'s king relies on the bishop on g7 to guard the dark squares around it. Trade that bishop off, and the dark squares near the king become weak for your queen and pieces to use.', '2rq1rk1/pp1bppb1/3p1np1/4n2p/3NP2P/1BN1BP2/PPPQ2P1/2KR3R w - - 0 13')] }] }
   ];
 })();
+
+/* ---------------- ESSENTIAL ENDGAMES: the standard theoretical endings every player should know (original wording; positions checked with Stockfish) ---------------- */
+var ENDLV = (function () {
+  function T(t, x, f) { return [t, x, f]; }
+  function old(n) { for (var i = 0; i < ENDG.length; i++) if (ENDG[i][0] === n) return ENDG[i]; return null; }
+  return [
+    { name: 'Basic checkmates', blurb: 'Win with an extra queen or rook every time, without stalemating.', groups: [
+      { name: 'Mating the lone king', topics: [
+        T('Queen and king mate', 'Use the queen to shrink the enemy king\'s box one rank or file at a time, a knight\'s move away from it. Once it is on the edge, bring your king up and give mate. Always check for stalemate before each queen move.', '8/8/8/4k3/8/8/8/KQ6 w - - 0 1'),
+        T('Rook and king mate', 'The rook builds a box around the king and makes it smaller. Your king walks up to face the enemy king, and when the kings stand opposite each other the rook checks along the edge.', '8/8/8/4k3/8/8/8/R3K3 w - - 0 1'),
+        T('Two-bishop mate', 'Side-by-side bishops form a wall the king cannot cross. Use them with your king to drive the enemy king into a corner, where the mate happens.', '8/8/3k4/8/8/8/8/2BBK3 w - - 0 1')] }] },
+    { name: 'King and pawn endings', blurb: 'The foundation of all endgames: counting, the opposition and key squares.', groups: [
+      { name: 'King and pawn against king', topics: [
+        T('The square of the pawn', 'Draw a square from the pawn to its promotion rank. If the defending king can step into that square, it catches the pawn. Here Black is to move and must step inside right away.', '8/8/8/8/1P3k2/8/8/7K b - - 0 1'),
+        T('Take the opposition', 'Kings standing face to face with one square between them: the side not to move must give way. Take the opposition so the enemy king has to step aside and let yours through.', '8/4k3/8/8/4K3/4P3/8/8 w - - 0 1'),
+        T('Reach a key square', 'Every pawn has key squares: if your king reaches one, the pawn promotes whatever the defence does. For a pawn on d2 they are c4, d4 and e4, two ranks in front of it.', '8/8/3k4/8/8/2K5/3P4/8 w - - 0 1'),
+        T('The rook-pawn draw', 'With only an a- or h-pawn, the defender draws by getting the king to the corner in front of it. Your king cannot drive it out without giving stalemate, so count before you trade into this.', '7k/8/6K1/7P/8/8/8/8 w - - 0 1')] },
+      { name: 'Pawn races and tricks', topics: [
+        T('The outside passed pawn', 'A passed pawn far from the kings is a decoy. Push it, and while the enemy king runs to stop it, your king walks over and eats the pawns on the other side.', '8/8/4k3/5p2/P4P2/4K3/8/8 w - - 0 1'),
+        T('Pawn breakthrough', 'Three pawns against three on adjacent files can break through with a sacrifice. The right first push forces a passed pawn the enemy king is too far away to stop.', '8/ppp5/8/PPP5/8/8/8/k6K w - - 0 1'),
+        T('Chase two goals at once', 'A king move can serve two purposes. Here the white king looks lost, but by walking diagonally it chases the black pawn and heads toward its own pawn at the same time.', '7K/8/k1P5/7p/8/8/8/8 w - - 0 1')].concat(old('Spare pawn moves') ? [old('Spare pawn moves')] : []).concat(old('Key squares and outflanking') ? [old('Key squares and outflanking')] : []) }] },
+    { name: 'Queen endings', blurb: 'The queen usually wins, but know the exceptions.', groups: [
+      { name: 'Queen against pawn', topics: [
+        T('Queen against a pawn on the 7th', 'Check or pin until the enemy king has to stand in front of its own pawn, then use that free move to bring your king closer. Repeat until you can win the pawn. Against a rook or bishop pawn the defender often has a stalemate trick and draws.', '8/8/8/8/8/8/3pk3/Q6K w - - 0 1')] }] },
+    { name: 'Rook endings', blurb: 'The most common endings of all. Two positions, Lucena and Philidor, are the key to most of them.', groups: [
+      { name: 'Rook and pawn against rook', topics: [
+        T('Lucena: build a bridge', 'The pawn is on the 7th and your king is in front of it. First push the enemy king one more file away with a check, then bring your rook to the 4th rank so it can block the checks when your king steps out.', '1K1k4/1P6/8/8/8/8/r7/2R5 w - - 0 1'),
+        T('Philidor: the third-rank defence', 'The defender keeps the rook on its third rank (here the 6th) so the enemy king cannot advance. Only when the pawn steps onto that rank does the rook drop back and check from behind.', '4k3/R7/8/4PK2/8/8/8/1r6 b - - 0 1')].concat(old('Rook behind the pawn') ? [old('Rook behind the pawn')] : []).concat(old('Passive and active defence') ? [old('Passive and active defence')] : []) },
+      { name: 'Rook against pawn', topics: [
+        T('Rook against a lone pawn', 'Cut the enemy king off along a rank or file so it cannot support its pawn, then bring your own king toward the pawn. The defender\'s only hope is a pawn far advanced with its king close by.', '8/8/8/8/8/6pk/8/R5K1 w - - 0 1')] }] },
+    { name: 'Minor-piece endings', blurb: 'Bishops, knights and the drawing tricks that save half points.', groups: [
+      { name: 'Bishops', topics: [
+        T('The wrong bishop', 'A bishop and rook pawn cannot win if the bishop does not control the promotion corner. Here the corner h8 is dark and the bishop is light, so the defending king just shuffles in the corner. Know this before you trade into it.', '7k/8/7K/7P/2B5/8/8/8 w - - 0 1'),
+        T('The right bishop', 'When the bishop controls the promotion corner, the rook pawn wins: the bishop drives the king out of the corner and the pawn marches. Take care not to stalemate the lone king.', '7k/8/6K1/7P/8/8/3B4/8 w - - 0 1'),
+        T('Opposite-coloured bishops', 'With bishops on different colours, the defender can often draw even two pawns down. Put your king in front of the pawns on the squares your bishop cannot control, and use the bishop to cover the others.', '8/8/3k4/4b3/2P1P3/8/8/3BK3 b - - 0 1')] },
+      { name: 'Rook against a minor piece', topics: [
+        T('Rook against bishop', 'Rook against bishop is usually a draw. The defending king goes to the corner that is not the bishop\'s colour, so no mate can arise there.', '8/8/8/8/8/5k2/2r5/6BK w - - 0 1'),
+        T('Rook against knight', 'Rook against knight is usually a draw too, but the knight must stay next to its king. Once they are separated, the rook can pin or trap the knight. Here only one knight move holds.', '8/8/8/8/8/5k2/2r5/5NK1 w - - 0 1')] }] },
+    { name: 'Planning in the ending', blurb: 'General principles that turn a better ending into a win.', groups: [
+      { name: 'Plans', topics: [old('Improve your worst piece'), old('Minority attack')].filter(Boolean) }] }
+  ];
+})();
+function endFlat() { var a = []; ENDLV.forEach(function (L, li) { L.groups.forEach(function (G, gi) { G.topics.forEach(function (t) { a.push({ l: li, g: gi, x: t }); }); }); }); return a; }
 function stratFlat() { var a = []; STRATLV.forEach(function (L, li) { L.groups.forEach(function (G, gi) { G.topics.forEach(function (t) { a.push({ l: li, g: gi, x: t }); }); }); }); return a; }
 function midFlat() { var a = []; MIDLV.forEach(function (L, li) { L.groups.forEach(function (G, gi) { G.topics.forEach(function (t) { a.push({ l: li, g: gi, x: t }); }); }); }); return a; }
 
 /* ---------------- MIDDLEGAME / ENDGAME GUIDES with one free puzzle per category ---------------- */
 function viewLearn(cat, start) {
-  var isStrat = cat === 'strat', isMid = cat === 'mid' || isStrat, LVS = isStrat ? STRATLV : MIDLV, flat = isStrat ? stratFlat() : cat === 'mid' ? midFlat() : null, list = isMid ? flat.map(function (o) { return o.x; }) : ENDG, key = cat === 'mid' ? 'mid2' : cat, board, cur = 0, busy = false, done = false, startPos;
+  var isStrat = cat === 'strat', isEnd = cat === 'end', isMid = cat === 'mid' || isStrat || isEnd, LVS = isStrat ? STRATLV : isEnd ? ENDLV : MIDLV, flat = isStrat ? stratFlat() : isEnd ? endFlat() : midFlat(), list = flat.map(function (o) { return o.x; }), key = cat === 'mid' ? 'mid2' : cat, board, cur = 0, busy = false, done = false, startPos;
   store.learn = store.learn || {};
-  var title = isStrat ? 'Strategy course' : isMid ? 'Middlegame planning' : 'Endgame planning';
+  var title = isStrat ? 'Strategy course' : isEnd ? 'Essential endgames' : 'Middlegame planning';
   var intro = isStrat
     ? 'Six core middlegame concepts and a bonus: the bishop pair, development, bishop versus knight, maneuvering, space and pawn structures. Each lesson explains the idea, then gives you a real position to find a move that fits it. Several moves can be right, and the engine checks yours.'
+    : isEnd
+    ? 'The theoretical endings every player should know, from basic mates to Lucena and Philidor, plus the drawing tricks that save half points. Each lesson explains the technique in RookLab\'s own words, then gives you the position to play.'
     : isMid
     ? 'Strong players read a middlegame by its imbalances, the ways the two sides differ, then pick a plan that uses theirs and limits the opponent\'s. Read each idea, then test it on the board.'
     : 'Games are often decided in the ending, and the same planning habits help earlier. These are short summaries in RookLab\'s own words. Read each idea, then test it on the board.';
@@ -3662,7 +3774,7 @@ function viewLearn(cat, start) {
   function locked(i) { return Acct.limited() && tried() != null && tried() !== i; }
   function upgradeHtml() {
     if (!(Acct.limited() && tried() != null)) return '';
-    return upgradeCardHtml('You\'ve tried your free ' + (isStrat ? 'strategy' : isMid ? 'middlegame' : 'endgame') + ' puzzle', 'Go Pro to solve every puzzle in this guide and unlock the rest of RookLab.');
+    return upgradeCardHtml('You\'ve tried your free ' + (isStrat ? 'strategy' : isEnd ? 'endgame' : 'middlegame') + ' puzzle', 'Go Pro to solve every puzzle in this guide and unlock the rest of RookLab.');
   }
   function card(x, i) {
     if (!x[2]) return '';
@@ -3685,7 +3797,7 @@ function viewLearn(cat, start) {
   }
   $('#view').innerHTML = '<section class="page"><h1>' + title + '</h1><p class="muted" style="max-width:720px">' + intro + '</p>' +
     '<div class="split"><div class="boardcol"><div id="b"></div></div><aside class="card"><div id="lupg"></div><h2 id="lt" style="margin-top:0"></h2><p class="muted" id="ld"></p><div id="lp"></div><div id="lm" class="coach" hidden></div><div class="ctrls" id="lc"></div></aside></div>' +
-    '<h2 class="sect">' + (isStrat ? 'Lessons' : isMid ? 'Levels and topics' : 'All ideas') + '</h2><div class="grid3" id="lcards"></div></section>';
+    '<h2 class="sect">' + (isStrat || isEnd ? 'Lessons' : 'Levels and topics') + '</h2><div class="grid3" id="lcards"></div></section>';
   board = new Board($('#b'), { interactive: true, canMove: function () { return !busy && !done; }, onMove: onMove });
   function refresh() { $('#lupg').innerHTML = upgradeHtml(); $('#lcards').innerHTML = cards(); $$('[data-solve]').forEach(function (bt) { bt.onclick = function () { load(+bt.dataset.solve); window.scrollTo(0, 0); }; }); }
   function load(i) {
