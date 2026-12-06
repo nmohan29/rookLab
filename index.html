@@ -1154,14 +1154,15 @@ var Engine = {
     } catch (e) { pool.workers = []; pool.idle = []; }
     return pool;
   },
-  init: function () { this.cur = this.mkBuiltin(); this.setLabel(); this.trySF(); },
+  init: function () { var self = this; this.readyP = new Promise(function (r) { self._ready = r; }); this.cur = this.mkBuiltin(); this.setLabel(); this.trySF(); },
+  markReady: function () { if (this._ready) { this._ready(); this._ready = null; } },
   setLabel: function () { var el = $('#engname'); if (el) el.textContent = 'Engine: ' + this.name; },
   trySF: function () {
     var file = (typeof ACCOUNT !== 'undefined' && ROOKLAB_CONFIG.stockfish) || '', self = this;
-    if (!file || location.protocol.indexOf('http') !== 0 || typeof Worker === 'undefined') return;
+    if (!file || location.protocol.indexOf('http') !== 0 || typeof Worker === 'undefined') { self.markReady(); return; }
     var pool = { kind: 'sf', workers: [], idle: [] }, made = [], activated = false;
-    function drop() { made.forEach(function (w) { try { w.terminate(); } catch (e) { } }); }
-    var timer = setTimeout(function () { if (!activated) drop(); }, 8000);
+    function drop() { made.forEach(function (w) { try { w.terminate(); } catch (e) { } }); self.markReady(); }
+    var timer = setTimeout(function () { if (!activated) drop(); }, 25000);
     for (var i = 0; i < nWorkers(); i++) {
       var w;
       try { w = new Worker(file); } catch (e) { drop(); return; }
@@ -1183,7 +1184,7 @@ var Engine = {
             w.state = 'idle'; pool.workers.push(w); pool.idle.push(w);
             if (!activated) {
               activated = true; clearTimeout(timer); var old = self.cur; self.cur = pool; self.name = (w.eng || 'Stockfish').replace(/\s*\(.*/, ''); self.setLabel(); self.tune();
-              old.idle.forEach(function (x) { x.terminate(); }); old.idle = [];
+              old.idle.forEach(function (x) { x.terminate(); }); old.idle = []; self.markReady();
             }
             self._pump();
           }
@@ -1202,14 +1203,14 @@ var Engine = {
   },
   tune: function () {
     /* Stockfish is far stronger per move than the built-in engine, so use deeper limits. */
-    if (typeof LVL !== 'undefined') { ['fast', 'std', 'deep'].forEach(function (k) { LVL[k].d = 18; LVL[k].ms = 2500; }); LVL.max.d = 25; LVL.max.ms = 20000; }
+    if (typeof LVL !== 'undefined') { ['fast', 'std', 'deep'].forEach(function (k) { LVL[k].d = 18; LVL[k].ms = 2500; }); LVL.max.d = 22; LVL.max.ms = 12000; }
     if (typeof LV !== 'undefined') { LV[6] = { n: 'Strong', d: 12, ms: 2000, r: 0 }; LV[7] = { n: 'Maximum', d: 20, ms: 4000, r: 0 }; }
   },
   /* drop queued jobs when the user moves on, but keep the Strategy report's jobs (they are cached and would otherwise never finish) */
   dropQueue: function () { this.queue = this.queue.filter(function (j) { return j.keep; }); },
   ask: function (fen, depth, ms, excl, keep) {
     var self = this;
-    return new Promise(function (res) { self.queue.push({ fen: fen, depth: depth, ms: ms, excl: excl || null, keep: !!keep, res: res }); self._pump(); });
+    return (this.readyP || Promise.resolve()).then(function () { return new Promise(function (res) { var job = { fen: fen, depth: depth, ms: ms, excl: excl || null, keep: !!keep, res: res }; if (keep) self.queue.unshift(job); else self.queue.push(job); self._pump(); }); });
   },
   run: function (pool, w, j) {
     w.job = j;
@@ -2285,7 +2286,7 @@ function top2(fen, done) {
     }
     function step() {
       if (line.length >= 5 || !playable(pos)) return Promise.resolve({ m: b, score: r.score, line: line });
-      return Engine.ask(toFEN(pos), LVL.fast.d, LVL.fast.ms, null, true).then(function (q) { var mm = q.best ? moveFromUciSafe(pos, uci(q.best)) : null; if (!mm) return { m: b, score: r.score, line: line }; line.push(mm); pos = makeMove(pos, mm); return step(); });
+      return Engine.ask(toFEN(pos), LVL.fast.d, 600, null, true).then(function (q) { var mm = q.best ? moveFromUciSafe(pos, uci(q.best)) : null; if (!mm) return { m: b, score: r.score, line: line }; line.push(mm); pos = makeMove(pos, mm); return step(); });
     }
     return step();
   }
@@ -3648,7 +3649,7 @@ function analyzeLibrary() {
 }
 
 /* Always analyse at Deep strength: every level name maps to the same deep settings */
-var LVL = { fast: { d: 9, ms: 1800, n: 'Deep' }, std: { d: 9, ms: 1800, n: 'Deep' }, deep: { d: 9, ms: 1800, n: 'Deep' }, max: { d: 12, ms: 6000, n: 'Max' } };
+var LVL = { fast: { d: 18, ms: 2500, n: 'Deep' }, std: { d: 18, ms: 2500, n: 'Deep' }, deep: { d: 18, ms: 2500, n: 'Deep' }, max: { d: 22, ms: 12000, n: 'Max' } };
 /* the analysis strength the user picked (Deep or Max), remembered in the browser */
 function engLevel() { var k = (store.prefs || {}).elvl; return k === 'max' ? 'max' : 'deep'; }
 function setEngLevel(k) { store.prefs = store.prefs || {}; store.prefs.elvl = k === 'max' ? 'max' : 'deep'; save(); }
