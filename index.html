@@ -1210,7 +1210,7 @@ var Engine = {
   dropQueue: function () { this.queue = this.queue.filter(function (j) { return j.keep; }); },
   ask: function (fen, depth, ms, excl, keep) {
     var self = this;
-    return (this.readyP || Promise.resolve()).then(function () { return new Promise(function (res) { var job = { fen: fen, depth: depth, ms: ms, excl: excl || null, keep: !!keep, res: res }; if (keep) self.queue.unshift(job); else self.queue.push(job); self._pump(); }); });
+    return (this.readyP || Promise.resolve()).then(function () { return new Promise(function (res) { var job = { fen: fen, depth: depth, ms: ms, excl: excl || null, keep: keep || null, res: res }; if (keep) self.queue.unshift(job); else self.queue.push(job); self._pump(); }); });
   },
   run: function (pool, w, j) {
     w.job = j;
@@ -2270,12 +2270,24 @@ function tacticNote(pos, m) {
    For every position the engine is asked for its best move and its best alternative (same depth),
    and each is explained: the tactic it carries, or the plan it serves in this phase of the game. */
 var TOP2 = {};
+var TOP2_WANT = null;
+/* Only the position on screen matters: when the user moves on, queued Strategy jobs for other positions are dropped
+   and their half-finished work is forgotten (it restarts if the user comes back). */
 function top2(fen, done) {
-  var L = LVL[engLevel()], ck = fen + '|' + engLevel(); var c = TOP2[ck]; if (c && c.list) { done(c.list); return; }
+  var L = LVL[engLevel()], ck = fen + '|' + engLevel(); var c = TOP2[ck];
+  if (c && c.list) { done(c.list); return; }
+  if (TOP2_WANT !== ck) {
+    TOP2_WANT = ck;
+    var stale = {};
+    Engine.queue = Engine.queue.filter(function (j) { if (j.keep && j.keep !== ck) { stale[j.keep] = 1; return false; } return true; });
+    Object.keys(TOP2).forEach(function (k) { if (k !== ck && !TOP2[k].list) delete TOP2[k]; });
+    c = TOP2[ck];
+  }
   if (c) { c.wait.push(done); return; }
   c = TOP2[ck] = { wait: [done], list: null };
   var p = parseFEN(fen); if (!playable(p)) { c.list = []; c.wait.forEach(function (f) { f([]); }); return; }
   var d = L.d, ms = L.ms;
+  function ask(f, dd, mm, ex) { if (TOP2_WANT !== ck || TOP2[ck] !== c) return Promise.reject('stale'); return Engine.ask(f, dd, mm, ex, ck); }
   /* turn an engine reply into a line of up to 5 moves starting with its best move (Stockfish gives the line; otherwise ask move by move) */
   function lineOf(r) {
     var b = r.best ? moveFromUciSafe(p, uci(r.best)) : null; if (!b) return Promise.resolve(null);
@@ -2286,20 +2298,24 @@ function top2(fen, done) {
     }
     function step() {
       if (line.length >= 5 || !playable(pos)) return Promise.resolve({ m: b, score: r.score, line: line });
-      return Engine.ask(toFEN(pos), LVL.fast.d, 600, null, true).then(function (q) { var mm = q.best ? moveFromUciSafe(pos, uci(q.best)) : null; if (!mm) return { m: b, score: r.score, line: line }; line.push(mm); pos = makeMove(pos, mm); return step(); });
+      return ask(toFEN(pos), LVL.fast.d, 600, null).then(function (q) { var mm = q.best ? moveFromUciSafe(pos, uci(q.best)) : null; if (!mm) return { m: b, score: r.score, line: line }; line.push(mm); pos = makeMove(pos, mm); return step(); });
     }
     return step();
   }
   var nLegal = legalMoves(p, false).length;
   function more(l) {
     if (l.length >= 3 || l.length >= nLegal) return Promise.resolve(l);
-    var ex = l.map(function (c) { return uci(c.m); });
-    return Engine.ask(fen, d, ms, ex, true).then(lineOf).then(function (c) { if (c && ex.indexOf(uci(c.m)) < 0) { l.push(c); return more(l); } return l; });
+    var ex = l.map(function (x) { return uci(x.m); });
+    return ask(fen, d, ms, ex).then(lineOf).then(function (x) { if (x && ex.indexOf(uci(x.m)) < 0) { l.push(x); return more(l); } return l; });
   }
-  Engine.ask(fen, d, ms, null, true).then(function (r1) {
+  ask(fen, d, ms, null).then(function (r1) {
     return lineOf(r1).then(function (c1) { return c1 ? more([c1]) : []; });
   }).then(function (l) { c.list = l; var w = c.wait; c.wait = []; w.forEach(function (f) { try { f(l); } catch (e) { } }); })
-    .catch(function () { delete TOP2[ck]; var w = c.wait; c.wait = []; w.forEach(function (f) { try { f([]); } catch (e) { } }); });
+    .catch(function (e) {
+      if (TOP2[ck] === c) delete TOP2[ck];
+      if (e === 'stale') return;   /* the user moved on; this position restarts if shown again */
+      var w = c.wait; c.wait = []; w.forEach(function (f) { try { f([]); } catch (x) { } });
+    });
 }
 function phaseName(pos) {
   var npm = 0, dev = 0;
