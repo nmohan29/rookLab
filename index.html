@@ -50,6 +50,11 @@ body.wide main{max-width:1500px}
 @media(max-width:860px){.split3{grid-template-columns:1fr}}
 @media(max-width:860px){.split{grid-template-columns:1fr}}
 .boardcol{min-width:0}
+.wplevels{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0}.wplv{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:10px 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:inherit;cursor:pointer;min-width:150px;text-align:left}.wplv.on{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent) inset}.wplv.locked{opacity:.5;cursor:not-allowed}.wplv span{font-size:13px;color:var(--muted)}
+.wpgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:16px;align-items:start}@media(max-width:860px){.wpgrid{grid-template-columns:1fr}}
+.wpbig{font-size:20px;font-weight:700;margin:4px 0}.wpbar{height:10px;border-radius:99px;background:var(--line);overflow:hidden}.wpbar i{display:block;height:100%;background:#3a9d6a}
+.wptab{width:100%;border-collapse:collapse;font-size:14px}.wptab th,.wptab td{text-align:left;padding:6px 6px;border-bottom:1px solid var(--line)}.wptab th{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.wpclockbox{display:flex;flex-direction:column;align-items:flex-end}.wpclockbox b{font-size:26px;font-variant-numeric:tabular-nums}.wpok{color:#3a9d6a;font-weight:700}#view button[hidden]{display:none}.wpbad{color:#d64848;font-weight:700}
 .evalwrap{display:flex;gap:8px;align-items:stretch}
 .ebar{width:22px;border-radius:6px;overflow:hidden;background:#3b3631;position:relative;border:1px solid var(--line);flex:none}
 .ebar .w{position:absolute;left:0;right:0;bottom:0;background:#f5f1ea;transition:height .25s}
@@ -504,6 +509,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--amber);outline-o
     <a href="#/openings" data-r="openings">Openings</a>
     <a href="#/study" data-r="study" id="navstudy" hidden>Study</a>
     <a href="#/traps" data-r="traps" id="navtraps" hidden>Traps</a>
+    <a href="#/woodpecker" data-r="woodpecker" id="navwood" hidden>Woodpecker</a>
   </nav>
   <div class="right"><span class="starchip" id="starchip" hidden></span><button class="kidsbtn" id="kidsbtn" aria-label="Beginner mode">Beginner mode</button><button class="themebtn" id="themebtn" aria-label="Toggle dark mode"></button><a href="#/settings" data-r="settings">Settings</a><a href="#/account" data-r="account" class="signin" id="signin">Sign in</a></div>
 </header>
@@ -2645,6 +2651,11 @@ function viewBoard(parts) {
       info = { score: score, depth: r.depth, best: m, pv: [] };
       ecache[toFEN(p)] = { c: score, b: m ? uci(m) : null };
       busy = false; drawEng(); softRender(); coach(); stratTab();
+      /* Stockfish already gives the whole line: show it at once */
+      if (r.pv && r.pv.length > 1) {
+        var qq = p; for (var z = 0; z < r.pv.length && z < 6; z++) { var mz = moveFromUciSafe(qq, r.pv[z]); if (!mz) break; pvSans.push(sanOf(qq, mz)); qq = makeMove(qq, mz); }
+        info.pv = pvSans.slice(); drawEng(); return;
+      }
       function ext() {
         if (my !== tok || !m || k >= 5) { return; }
         try { var san = sanOf(q, m); pvSans.push(san); q = makeMove(q, m); } catch (e) { return; }
@@ -2782,7 +2793,13 @@ function viewBoard(parts) {
       G = { start: b.positions[0], moves: b.moves, sans: b.sans, positions: b.positions }; cur = 0; refresh();
       if (b.error) toast(b.error + '. Loaded the moves before it.');
     }
-    $('#loadpgn').onclick = function () { loadPGN($('#pgn').value); };
+    $('#loadpgn').onclick = function () {
+      var t = $('#pgn').value.trim();
+      /* a FEN pasted into the PGN box: set that position instead */
+      if (/^[pnbrqkPNBRQK1-8]+(\/[pnbrqkPNBRQK1-8]+){7}(\s|$)/.test(t)) { $('#fen').value = t; $('#loadfen').click(); return; }
+      loadPGN(t);
+    };
+    $('#fen').onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); $('#loadfen').click(); } };
     $('#pgnfile').onchange = function (e) { var f = e.target.files[0]; if (!f) return; var r = new FileReader(); r.onload = function () { loadPGN(String(r.result)); }; r.readAsText(f); };
     $('#rev').onclick = function () {
       var ids = G.sans.length >= 2 ? addGamesFromPGN(pgnText(), 'Analysis board', null) : [];
@@ -2797,7 +2814,7 @@ function viewBoard(parts) {
       };
     });
   }
-  function refresh() { editing = false; panel(); layerChips(); render(); coach(true); think(); var c = $('#moves .cur'); if (c) c.scrollIntoView({ block: 'nearest' }); }
+  function refresh() { editing = false; think(); panel(); layerChips(); render(); coach(true); var c = $('#moves .cur'); if (c) c.scrollIntoView({ block: 'nearest' }); }
   function go(i) { cur = Math.max(0, Math.min(G.moves.length, i)); editing = false; panel(); render(); coach(true); think(); var c = $('#moves .cur'); if (c) c.scrollIntoView({ block: 'nearest' }); }
 
   /* ----- editor ----- */
@@ -4624,7 +4641,7 @@ function isStudyAdmin() {
   e = e.trim().toLowerCase(); if (studyAdminCache[e] != null) return Promise.resolve(studyAdminCache[e]);
   return sha256Hex(e).then(function (h) { return (studyAdminCache[e] = STUDY_ADMINS.indexOf(h) >= 0); }).catch(function () { return false; });
 }
-function paintStudyNav() { isStudyAdmin().then(function (ok) { ['#navstudy', '#navtraps'].forEach(function (id) { var a = $(id); if (a) a.hidden = !ok; }); }); }
+function paintStudyNav() { isStudyAdmin().then(function (ok) { ['#navstudy', '#navtraps', '#navwood'].forEach(function (id) { var a = $(id); if (a) a.hidden = !ok; }); }); }
 var StudyDB = {
   open: function () { return new Promise(function (res, rej) { var r = indexedDB.open('rooklab-study', 1); r.onupgradeneeded = function () { r.result.createObjectStore('files'); }; r.onsuccess = function () { res(r.result); }; r.onerror = function () { rej(r.error); }; }); },
   get: function (k) { return this.open().then(function (db) { return new Promise(function (res) { var q = db.transaction('files').objectStore('files').get(k); q.onsuccess = function () { res(q.result || null); }; q.onerror = function () { res(null); }; }); }); },
@@ -4672,6 +4689,178 @@ var STUDY_LIBS = {
   study: { key: 'pgn', title: 'Private study', intro: 'Open annotated PGN files from your computer, for example the PGN editions of books you own. Each file becomes its own collection that you can switch between.' },
   traps: { key: 'traps', title: 'Opening traps', intro: 'Open the PGN files of an opening-traps course you own (you can pick several parts at once). In Train mode you play the side that sets or punishes the trap, and the other side\'s moves are played for you.', auto: true }
 };
+/* ===== Woodpecker (admins only): the cyclical solving method.
+   A set of exercises is picked at random from one difficulty level, then solved again and again
+   (7 cycles), each cycle aiming for about half the time of the one before. After 7 cycles the next
+   level unlocks. The book's PGN is read from the admin's own computer and kept only in this browser. */
+var WP_LEVELS = [
+  { key: 'easy', name: 'Easy', re: /^4\)/ },
+  { key: 'int1', name: 'Intermediate I', re: /^5\./ },
+  { key: 'int2', name: 'Intermediate II', re: /^6\./ },
+  { key: 'int3', name: 'Intermediate III', re: /^7\)/ },
+  { key: 'adv', name: 'Advanced', re: /^8\)/ }
+];
+var WP_CYCLES = 7, WP_DAYS = [28, 14, 7, 4, 2, 1, 1];
+function wpFmt(ms) {
+  var s = Math.round((ms || 0) / 1000), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60;
+  return h ? h + 'h ' + (m < 10 ? '0' : '') + m + 'm' : m + 'm ' + (x < 10 ? '0' : '') + x + 's';
+}
+function wpDays(a, b) { return Math.max(1, Math.ceil(((b || Date.now()) - a) / 86400000)); }
+function viewWoodpecker() {
+  var v = $('#view'), alive = true, puzzles = null, board = null, timerI = null, P = null, step = 0, wrong = false, shownSol = false, tickAt = 0, busyMove = false;
+  v.innerHTML = '<section class="page"><p class="muted">Checking access…</p></section>';
+  function W() { store.wp = store.wp || { level: 0, sets: {} }; return store.wp; }
+  isStudyAdmin().then(function (ok) {
+    if (!alive) return;
+    if (!ok) { v.innerHTML = '<section class="page"><h1>Not available</h1><p class="muted">This page is not available for your account.</p><a class="btn" href="#/home">Back to RookLab</a></section>'; return; }
+    StudyDB.get('wp:pgn').then(function (rec) { if (!alive) return; if (!rec) drawLoad(); else { puzzles = parseBook(rec.text); home(); } });
+  });
+  function parseBook(text) {
+    var by = {}; WP_LEVELS.forEach(function (L) { by[L.key] = []; });
+    studySplit(text).forEach(function (g) {
+      var m = /^Exercise (\d+)/.exec(g.h.Black || ''); if (!m || !g.h.FEN) return;
+      var L = WP_LEVELS.filter(function (x) { return x.re.test(g.h.White || ''); })[0]; if (!L) return;
+      g.no = +m[1]; g.level = L.key; by[L.key].push(g);
+    });
+    Object.keys(by).forEach(function (k) { by[k].sort(function (a, b) { return a.no - b.no; }); });
+    return by;
+  }
+  function drawLoad(msg) {
+    stopTimer();
+    v.innerHTML = '<section class="page"><h1>Woodpecker</h1><p class="muted" style="max-width:720px">Open the PGN of <i>The Woodpecker Method</i> that you own. It is read and kept only in this browser, never uploaded, so it stays private. Then RookLab builds your training set and tracks your cycles.</p>' +
+      '<div class="card" style="max-width:640px"><label class="btn" style="cursor:pointer">Open the Woodpecker PGN<input type="file" id="wpf" accept=".pgn,.txt" hidden></label>' + (msg ? '<p class="small" style="color:var(--blunder)">' + esc(msg) + '</p>' : '') + '</div></section>';
+    $('#wpf').onchange = function (e) {
+      var f = e.target.files[0]; if (!f) return; var r = new FileReader();
+      r.onload = function () {
+        var t = String(r.result), by = parseBook(t), n = Object.keys(by).reduce(function (a, k) { return a + by[k].length; }, 0);
+        if (!n) { drawLoad('No Woodpecker exercises were found in that file.'); return; }
+        StudyDB.set('wp:pgn', { name: f.name, text: t }).then(function () { puzzles = by; toast(n + ' exercises loaded'); home(); });
+      };
+      r.readAsText(f);
+    };
+  }
+  function setOf(L) { return W().sets[L.key]; }
+  function unlocked(i) { if (i === 0) return true; var s = setOf(WP_LEVELS[i - 1]); return !!(s && s.cycles && s.cycles.filter(function (c) { return c.end; }).length >= WP_CYCLES); }
+  function home() {
+    stopTimer(); P = null;
+    var w = W(), L = WP_LEVELS[w.level] || WP_LEVELS[0], s = setOf(L);
+    var steps = WP_LEVELS.map(function (x, i) {
+      var st = setOf(x), done = st ? st.cycles.filter(function (c) { return c.end; }).length : 0, un = unlocked(i);
+      return '<button class="wplv' + (i === w.level ? ' on' : '') + (un ? '' : ' locked') + '" data-i="' + i + '"' + (un ? '' : ' disabled') + '><b>' + (un ? '' : '&#128274; ') + esc(x.name) + '</b><span>' + (puzzles[x.key] || []).length + ' exercises</span><span class="small">' + (done >= WP_CYCLES ? '&#10003; complete' : st ? 'cycle ' + Math.min(WP_CYCLES, done + 1) + ' of ' + WP_CYCLES : un ? 'not started' : 'locked') + '</span></button>';
+    }).join('');
+    var h = '<section class="page"><div class="row between"><div><h1>Woodpecker</h1><p class="muted" style="max-width:760px">Solve the same set again and again. Each cycle, aim for about half the time of the one before; take at least a day off between cycles. After ' + WP_CYCLES + ' cycles the next level unlocks.</p></div><button class="b alt sm" id="wpreload">Load a different PGN</button></div>' +
+      '<div class="wplevels">' + steps + '</div>';
+    if (!s) {
+      var n = (puzzles[L.key] || []).length, opts = [25, 50, 100, 150, 250].filter(function (k) { return k < n; }).concat([n]);
+      h += '<div class="card" style="max-width:720px"><h2>' + esc(L.name) + ': build your set</h2><p>RookLab picks exercises at random from this level and keeps them in book order. The same set is used for all ' + WP_CYCLES + ' cycles. A working amateur might start with 25–100; pick a size you can finish in about four weeks.</p><div class="row" style="gap:8px;flex-wrap:wrap">' +
+        opts.map(function (k) { return '<button class="b' + (k === Math.min(50, n) ? '' : ' alt') + '" data-size="' + k + '">' + (k === n ? 'All ' + n : k + ' exercises') + '</button>'; }).join('') + '</div></div>';
+    } else {
+      var cyc = s.cycles, curC = cyc[cyc.length - 1], doneN = cyc.filter(function (c) { return c.end; }).length, allDone = doneN >= WP_CYCLES;
+      var prevDone = cyc.filter(function (c) { return c.end; }).slice(-1)[0];
+      h += '<div class="wpgrid"><div class="card"><h2>' + esc(L.name) + ' · ' + s.ids.length + ' exercises</h2>';
+      if (allDone) h += '<p class="wpbig">&#127881; All ' + WP_CYCLES + ' cycles done.</p><p>' + (w.level < WP_LEVELS.length - 1 ? 'The next level, <b>' + esc(WP_LEVELS[w.level + 1].name) + '</b>, is unlocked.' : 'You have finished every level.') + '</p>' + (w.level < WP_LEVELS.length - 1 ? '<button class="b" id="wpnext">Go to ' + esc(WP_LEVELS[w.level + 1].name) + '</button>' : '');
+      else if (curC && !curC.end) {
+        var target = prevDone ? prevDone.ms / 2 : 0;
+        h += '<p class="wpbig">Cycle ' + cyc.length + ' of ' + WP_CYCLES + '</p><div class="wpbar"><i style="width:' + Math.round(curC.i / s.ids.length * 100) + '%"></i></div><p>' + curC.i + ' / ' + s.ids.length + ' solved · time so far <b>' + wpFmt(curC.ms) + '</b>' + (target ? ' · target under <b>' + wpFmt(target) + '</b>' : '') + ' · day ' + wpDays(curC.start) + ' of ' + WP_DAYS[cyc.length - 1] + '</p><button class="b" id="wpgo">' + (curC.i ? 'Continue cycle' : 'Start cycle') + ' ' + cyc.length + '</button>';
+      } else {
+        var rest = prevDone ? Date.now() - prevDone.end : 0, rested = rest >= 86400000;
+        h += '<p class="wpbig">Cycle ' + doneN + ' finished in ' + wpFmt(prevDone.ms) + '</p><p>' + (rested ? 'You have had your rest day.' : 'Take at least one full day off before the next cycle (rested ' + wpFmt(rest) + ' so far).') + ' Next target: finish in under <b>' + wpFmt(prevDone.ms / 2) + '</b>, within about ' + WP_DAYS[doneN] + ' day' + (WP_DAYS[doneN] > 1 ? 's' : '') + '.</p><button class="b' + (rested ? '' : ' alt') + '" id="wpnewc">Start cycle ' + (doneN + 1) + (rested ? '' : ' anyway') + '</button>';
+      }
+      h += '</div><div class="card"><h3>Your cycles</h3><table class="wptab"><tr><th>Cycle</th><th>Solving time</th><th>Days</th><th>Solved</th><th>Score</th><th>vs previous</th></tr>' +
+        cyc.map(function (c, k) {
+          var p = k ? cyc[k - 1] : null, vs = p && p.end && c.end ? Math.round((1 - c.ms / p.ms) * 100) : null;
+          return '<tr><td>' + (k + 1) + '</td><td>' + wpFmt(c.ms) + (c.end ? '' : ' <span class="small muted">(in progress)</span>') + '</td><td>' + wpDays(c.start, c.end) + ' / ' + WP_DAYS[k] + '</td><td>' + c.i + ' / ' + s.ids.length + '</td><td>' + (c.max ? Math.round(c.pts / c.max * 100) + '%' : '–') + '</td><td>' + (vs == null ? '–' : '<span style="color:' + (vs >= 40 ? '#3a9d6a' : vs >= 0 ? 'var(--amber)' : '#d64848') + '">' + (vs >= 0 ? vs + '% faster' : (-vs) + '% slower') + '</span>') + '</td></tr>';
+        }).join('') + Array.from({ length: Math.max(0, WP_CYCLES - cyc.length) }, function (_, k) { return '<tr class="muted"><td>' + (cyc.length + k + 1) + '</td><td colspan="5">to do</td></tr>'; }).join('') +
+        '</table><p class="small muted">Score: 1 point for the first move and 1 for each key move. Times count only while a puzzle is on screen.</p>' + (allDone ? '' : '<button class="b alt sm" id="wpreset">Start this level again with a new set</button>') + '</div></div>';
+    }
+    h += '</section>';
+    v.innerHTML = h;
+    $$('.wplv').forEach(function (b) { b.onclick = function () { if (b.disabled) return; W().level = +b.dataset.i; save(); home(); }; });
+    $$('[data-size]').forEach(function (b) {
+      b.onclick = function () {
+        var list = (puzzles[L.key] || []).slice(), k = +b.dataset.size;
+        for (var i = list.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = list[i]; list[i] = list[j]; list[j] = t; }
+        var ids = list.slice(0, k).map(function (g) { return g.no; }).sort(function (a, b) { return a - b; });
+        W().sets[L.key] = { ids: ids, created: Date.now(), cycles: [{ start: Date.now(), end: 0, ms: 0, i: 0, pts: 0, max: 0 }] }; save(); home();
+      };
+    });
+    var b1 = $('#wpgo'); if (b1) b1.onclick = function () { solve(L); };
+    var b2 = $('#wpnewc'); if (b2) b2.onclick = function () { setOf(L).cycles.push({ start: Date.now(), end: 0, ms: 0, i: 0, pts: 0, max: 0 }); save(); solve(L); };
+    var b3 = $('#wpnext'); if (b3) b3.onclick = function () { W().level++; save(); home(); };
+    var b4 = $('#wpreset'); if (b4) b4.onclick = function () { if (!b4.dataset.sure) { b4.dataset.sure = '1'; b4.textContent = 'Click again to drop this set and its cycle history'; return; } delete W().sets[L.key]; save(); home(); };
+    $('#wpreload').onclick = function () { StudyDB.del('wp:pgn').then(function () { drawLoad(); }); };
+  }
+  /* ---- solving ---- */
+  function startTimer(C) {
+    stopTimer(); tickAt = Date.now();
+    timerI = setInterval(function () {
+      if (!alive) return stopTimer();
+      var now = Date.now(); if (!document.hidden) C.ms += now - tickAt; tickAt = now;
+      var el = $('#wpclock'); if (el) el.textContent = wpFmt(C.ms);
+    }, 1000);
+  }
+  function stopTimer() { if (timerI) { clearInterval(timerI); timerI = null; save(); } }
+  function keyEnd(nodes) { var e = -1; nodes.forEach(function (n, i) { if (n.comments.join(' ').indexOf('✔') >= 0) e = i; }); return e >= 0 ? e : nodes.length - 1; }
+  function solve(L) {
+    var s = setOf(L), C = s.cycles[s.cycles.length - 1];
+    if (C.i >= s.ids.length) { C.end = C.end || Date.now(); save(); home(); return; }
+    var no = s.ids[C.i], g = (puzzles[L.key] || []).filter(function (x) { return x.no === no; })[0];
+    if (!g) { C.i++; save(); solve(L); return; }
+    var T = studyParse(g), main = T.nodes.filter(function (n) { return n.main; }), end = keyEnd(main), side = T.pos.turn;
+    var src = (T.comments.join(' ').match(/\d+\.\s*[^,]+(?:,\s*[^,]+)?(?:\d{4})?/) || [''])[0];
+    P = { L: L, s: s, C: C, g: g, T: T, main: main, end: end, side: side, pts: 0, max: 0, missed: false };
+    step = 0; wrong = false; shownSol = false;
+    /* points available: the first move plus each key (✔) move of the solver */
+    main.forEach(function (n, i) { if (i <= end && (n.before.turn === side) && (i === 0 || n.comments.join(' ').indexOf('✔') >= 0)) P.max++; });
+    v.innerHTML = '<section class="page"><div class="row between"><div><h1 style="margin-bottom:2px">' + esc(L.name) + ' · cycle ' + s.cycles.length + '</h1><p class="muted" style="margin:0">Exercise ' + (C.i + 1) + ' of ' + s.ids.length + ' <span class="small">(book no. ' + no + ')</span></p></div><div class="wpclockbox"><span class="small muted">Cycle time</span><b id="wpclock">' + wpFmt(C.ms) + '</b></div></div>' +
+      '<div class="wpbar" style="margin:10px 0"><i style="width:' + Math.round(C.i / s.ids.length * 100) + '%"></i></div>' +
+      '<div class="split"><div class="boardcol"><div id="b"></div></div><aside class="card"><p class="wpbig">' + (side === 0 ? 'White' : 'Black') + ' to move</p><p class="small muted" id="wpsrc">' + esc(src) + '</p><div id="wpmsg"><p>Find the best move and play the whole line until the key moves are done.</p></div>' +
+      '<div class="ctrls"><button class="b alt sm" id="wpsol">Show solution</button><button class="b" id="wpnx" hidden>Next exercise</button><button class="b alt sm" id="wpout">Pause</button></div></aside></div></section>';
+    board = new Board($('#b'), { interactive: true, flip: side === 1, canMove: function () { return !busyMove && !shownSol && step <= end && step < main.length && main[step].before.turn === side; }, onMove: onMove });
+    board.set(T.pos);
+    startTimer(C);
+    $('#wpsol').onclick = function () { reveal(); };
+    $('#wpnx').onclick = function () { next(); };
+    $('#wpout').onclick = function () { home(); };
+  }
+  function say(h) { $('#wpmsg').innerHTML = h; }
+  function onMove(m) {
+    var n = P.main[step]; if (!n) return;
+    var u = uci(m), ok = u === uci(n.m), mate = gameStatus(makeMove(n.before, m)) === 'checkmate';
+    if (ok || mate) {
+      if (!wrong && (step === 0 || n.comments.join(' ').indexOf('✔') >= 0)) P.pts++;
+      board.set(makeMove(n.before, m), m);
+      if (mate || step >= P.end) { finish(true); return; }
+      step++;
+      var r = P.main[step];
+      if (r && r.before.turn !== P.side) {
+        busyMove = true;
+        setTimeout(function () { if (!alive || !P) return; busyMove = false; board.set(r.pos, r.m); step++; if (step > P.end || step >= P.main.length) finish(true); else say('<p class="wpok">&#10003; Correct, keep going.</p>'); }, 450);
+      } else say('<p class="wpok">&#10003; Correct, keep going.</p>');
+    } else {
+      wrong = true; P.missed = true;
+      board.set(n.before, null);
+      say('<p class="wpbad">&#10007; Not the book move. Try again, or show the solution.</p>');
+    }
+  }
+  function reveal() {
+    shownSol = true; P.missed = true;
+    var line = P.main.slice(0, Math.max(P.end + 1, 1)), p = P.T.pos, out = [];
+    line.forEach(function (n, i) { var num = n.before.turn === 0 ? n.before.full + '. ' : (i === 0 ? n.before.full + '... ' : ''); out.push(num + n.san); });
+    board.set(P.main[P.end].pos, P.main[P.end].m);
+    finish(false, out.join(' '));
+  }
+  function finish(solved, solTxt) {
+    var C = P.C; C.pts += solved && !P.missed ? P.pts : (solved ? Math.max(0, P.pts) : 0); C.max += P.max;
+    if (!solTxt) { var out = []; P.main.slice(0, P.end + 1).forEach(function (n, i) { out.push((n.before.turn === 0 ? n.before.full + '. ' : (i === 0 ? n.before.full + '... ' : '')) + n.san); }); solTxt = out.join(' '); }
+    C.i++; if (C.i >= P.s.ids.length) C.end = Date.now(); save();
+    say((solved && !P.missed ? '<p class="wpok">&#10003; Solved!</p>' : solved ? '<p class="wpok">Solved after a miss.</p>' : '<p class="wpbad">Solution shown.</p>') + '<p class="small"><span class="muted">Book line:</span> ' + esc(solTxt) + '</p>' + (C.end ? '<p><b>Cycle complete in ' + wpFmt(C.ms) + '!</b></p>' : ''));
+    $('#wpsol').hidden = true; $('#wpnx').hidden = false; $('#wpnx').textContent = C.end ? 'See your cycle results' : 'Next exercise';
+    $('#wpnx').focus();
+  }
+  function next() { var C = P.C; if (C.end) { home(); return; } solve(P.L); }
+  return function () { alive = false; stopTimer(); };
+}
 function viewTraps() { return viewStudy('traps'); }
 function viewStudy(lib) {
   var L = STUDY_LIBS[lib] || STUDY_LIBS.study;
@@ -4840,7 +5029,7 @@ function viewStudy(lib) {
   return function () { alive = false; etok++; };
 }
 
-var routes = { study: function () { return viewStudy('study'); }, traps: viewTraps, kids: viewKids, strategy: viewStrategy, structures: viewStructures, middlegame: viewMiddlegame, endgame: viewEndgame, about: viewAbout, home: viewHome, play: viewPlay, analyze: viewAnalyze, board: viewBoard, train: viewTrain, coach: viewCoach, openings: viewOpenings, account: viewAccount, settings: viewSettings };
+var routes = { study: function () { return viewStudy('study'); }, traps: viewTraps, woodpecker: viewWoodpecker, kids: viewKids, strategy: viewStrategy, structures: viewStructures, middlegame: viewMiddlegame, endgame: viewEndgame, about: viewAbout, home: viewHome, play: viewPlay, analyze: viewAnalyze, board: viewBoard, train: viewTrain, coach: viewCoach, openings: viewOpenings, account: viewAccount, settings: viewSettings };
 var cleanup = null;
 function route() {
   if (cleanup) { try { cleanup(); } catch (e) { } cleanup = null; }
