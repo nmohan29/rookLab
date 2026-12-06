@@ -1205,9 +1205,11 @@ var Engine = {
     if (typeof LVL !== 'undefined') { ['fast', 'std', 'deep'].forEach(function (k) { LVL[k].d = 18; LVL[k].ms = 2500; }); LVL.max.d = 25; LVL.max.ms = 20000; }
     if (typeof LV !== 'undefined') { LV[6] = { n: 'Strong', d: 12, ms: 2000, r: 0 }; LV[7] = { n: 'Maximum', d: 20, ms: 4000, r: 0 }; }
   },
-  ask: function (fen, depth, ms, excl) {
+  /* drop queued jobs when the user moves on, but keep the Strategy report's jobs (they are cached and would otherwise never finish) */
+  dropQueue: function () { this.queue = this.queue.filter(function (j) { return j.keep; }); },
+  ask: function (fen, depth, ms, excl, keep) {
     var self = this;
-    return new Promise(function (res) { self.queue.push({ fen: fen, depth: depth, ms: ms, excl: excl || null, res: res }); self._pump(); });
+    return new Promise(function (res) { self.queue.push({ fen: fen, depth: depth, ms: ms, excl: excl || null, keep: !!keep, res: res }); self._pump(); });
   },
   run: function (pool, w, j) {
     w.job = j;
@@ -2283,7 +2285,7 @@ function top2(fen, done) {
     }
     function step() {
       if (line.length >= 5 || !playable(pos)) return Promise.resolve({ m: b, score: r.score, line: line });
-      return Engine.ask(toFEN(pos), LVL.fast.d, LVL.fast.ms).then(function (q) { var mm = q.best ? moveFromUciSafe(pos, uci(q.best)) : null; if (!mm) return { m: b, score: r.score, line: line }; line.push(mm); pos = makeMove(pos, mm); return step(); });
+      return Engine.ask(toFEN(pos), LVL.fast.d, LVL.fast.ms, null, true).then(function (q) { var mm = q.best ? moveFromUciSafe(pos, uci(q.best)) : null; if (!mm) return { m: b, score: r.score, line: line }; line.push(mm); pos = makeMove(pos, mm); return step(); });
     }
     return step();
   }
@@ -2291,11 +2293,12 @@ function top2(fen, done) {
   function more(l) {
     if (l.length >= 3 || l.length >= nLegal) return Promise.resolve(l);
     var ex = l.map(function (c) { return uci(c.m); });
-    return Engine.ask(fen, d, ms, ex).then(lineOf).then(function (c) { if (c && ex.indexOf(uci(c.m)) < 0) { l.push(c); return more(l); } return l; });
+    return Engine.ask(fen, d, ms, ex, true).then(lineOf).then(function (c) { if (c && ex.indexOf(uci(c.m)) < 0) { l.push(c); return more(l); } return l; });
   }
-  Engine.ask(fen, d, ms).then(function (r1) {
+  Engine.ask(fen, d, ms, null, true).then(function (r1) {
     return lineOf(r1).then(function (c1) { return c1 ? more([c1]) : []; });
-  }).then(function (l) { c.list = l; var w = c.wait; c.wait = []; w.forEach(function (f) { try { f(l); } catch (e) { } }); });
+  }).then(function (l) { c.list = l; var w = c.wait; c.wait = []; w.forEach(function (f) { try { f(l); } catch (e) { } }); })
+    .catch(function () { delete TOP2[ck]; var w = c.wait; c.wait = []; w.forEach(function (f) { try { f([]); } catch (e) { } }); });
 }
 function phaseName(pos) {
   var npm = 0, dev = 0;
@@ -2583,7 +2586,7 @@ function viewBoard(parts) {
     el.innerHTML = h + '<p class="small muted">Eval (White\'s view): ' + evalStr(d.e0) + ' → ' + evalStr(d.e1) + '</p>';
   }
   function think() {
-    var my = ++tok; info = null; Engine.queue.length = 0;
+    var my = ++tok; info = null; Engine.dropQueue();
     var p = pos(), st = gameStatus(p);
     if (!engineOn) { drawEng(); return; }
     if (!playable(p)) { info = { over: st }; drawEng(); coach(); return; }
@@ -2758,7 +2761,7 @@ function viewBoard(parts) {
     $('#ebar').innerHTML = '<span class="el l">Editing position</span>';
   }
   function startEdit() {
-    var p = pos(); editing = true; tok++; Engine.queue.length = 0;
+    var p = pos(); editing = true; tok++; Engine.dropQueue();
     var cs = p.castle; E = { b: p.b.slice(), turn: p.turn, cast: { K: !!(cs & 1), Q: !!(cs & 2), k: !!(cs & 4), q: !!(cs & 8) } }; pick = 0;
     editorPanel($('#panel')); editView(); coach(true); $('#eng').innerHTML = '<span class="muted small">Editing position</span>';
   }
@@ -2808,7 +2811,7 @@ function viewBoard(parts) {
     var f = decodeURIComponent(parts[1]);
     if (!fenError(f)) { newGame(parseFEN(f)); refresh(); showTab('str'); }
   }
-  return function () { document.removeEventListener('keydown', key); tok++; Engine.queue.length = 0; };
+  return function () { document.removeEventListener('keydown', key); tok++; Engine.dropQueue(); };
 }
 
 /* ===== Linked accounts: Chess.com and Lichess public APIs (read-only, no passwords involved) ===== */
@@ -3914,7 +3917,7 @@ function analyzeGame(id, auto) {
   document.addEventListener('keydown', key);
   renderAll();
   if (!evals && auto && N > 0) run('std');
-  return function () { document.removeEventListener('keydown', key); runTok++; if (running) Engine.queue.length = 0; };
+  return function () { document.removeEventListener('keydown', key); runTok++; if (running) Engine.dropQueue(); };
 }
 
 /* ---------------- TRAIN ---------------- */
@@ -4733,7 +4736,7 @@ function viewStudy(lib) {
   function think() {
     var o = $('#sengo'); if (!o) return; if (!engOn || !T) { o.textContent = ''; render(); return; }
     var p = posNow(), my = ++etok, f = toFEN(p); if (!playable(p)) { o.textContent = gameStatus(p); return; }
-    o.textContent = 'thinking…'; Engine.queue.length = 0;
+    o.textContent = 'thinking…'; Engine.dropQueue();
     Engine.ask(f, LVL.deep.d, LVL.deep.ms).then(function (r) { if (my !== etok || !alive) return; var b = r.best ? moveFromUciSafe(p, uci(r.best)) : null; info = { fen: f, cp: r.score, best: b }; var w = p.turn === 0 ? r.score : -r.score; o.innerHTML = '<b>' + evalStr(w) + '</b>' + (b ? ' · best: <b>' + esc(sanOf(p, b)) + '</b>' : ''); render(); });
   }
   function mv(nd) { var num = nd.before.turn === 0 ? nd.before.full + '. ' : (nd.prev == null || nd.pre.length || (nd.prev && (nd.prev.comments.length || nd.prev.vars.length)) || (nd.prev && nd.prev.next !== nd) ? nd.before.full + '... ' : ''); return '<button class="smv' + (nd.main ? ' mn' : '') + '" data-n="' + nd.id + '">' + num + esc(nd.san) + esc(nd.nags.join('')) + '</button>'; }
