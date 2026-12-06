@@ -1202,7 +1202,7 @@ var Engine = {
   },
   tune: function () {
     /* Stockfish is far stronger per move than the built-in engine, so use deeper limits. */
-    if (typeof LVL !== 'undefined') { LVL.fast.d = 10; LVL.fast.ms = 250; LVL.std.d = 14; LVL.std.ms = 700; LVL.deep.d = 18; LVL.deep.ms = 2500; }
+    if (typeof LVL !== 'undefined') { ['fast', 'std', 'deep'].forEach(function (k) { LVL[k].d = 18; LVL[k].ms = 2500; }); LVL.max.d = 25; LVL.max.ms = 20000; }
     if (typeof LV !== 'undefined') { LV[6] = { n: 'Strong', d: 12, ms: 2000, r: 0 }; LV[7] = { n: 'Maximum', d: 20, ms: 4000, r: 0 }; }
   },
   ask: function (fen, depth, ms, excl) {
@@ -2268,11 +2268,11 @@ function tacticNote(pos, m) {
    and each is explained: the tactic it carries, or the plan it serves in this phase of the game. */
 var TOP2 = {};
 function top2(fen, done) {
-  var c = TOP2[fen]; if (c && c.list) { done(c.list); return; }
+  var L = LVL[engLevel()], ck = fen + '|' + engLevel(); var c = TOP2[ck]; if (c && c.list) { done(c.list); return; }
   if (c) { c.wait.push(done); return; }
-  c = TOP2[fen] = { wait: [done], list: null };
+  c = TOP2[ck] = { wait: [done], list: null };
   var p = parseFEN(fen); if (!playable(p)) { c.list = []; c.wait.forEach(function (f) { f([]); }); return; }
-  var d = LVL.std.d, ms = LVL.std.ms;
+  var d = L.d, ms = L.ms;
   /* turn an engine reply into a line of up to 5 moves starting with its best move (Stockfish gives the line; otherwise ask move by move) */
   function lineOf(r) {
     var b = r.best ? moveFromUciSafe(p, uci(r.best)) : null; if (!b) return Promise.resolve(null);
@@ -2461,7 +2461,7 @@ function stratFullHtml(pos, side, bestUci) {
   var fen = toFEN(pos), key = 't2-' + Math.random().toString(36).slice(2), you = side === pos.turn;
   var head = '<h3>' + (you ? 'What\'s the plan for ' : 'Watch out: what ') + sideWord(pos.turn) + (you ? '?' : ' wants') + '</h3>';
   if (!playable(pos)) return head + '<p class="muted">' + esc(gameStatus(pos)) + '.</p>';
-  var c = TOP2[fen];
+  var c = TOP2[fen + '|' + engLevel()];
   if (c && c.list) return head + coachReport(pos, side, c.list);
   top2(fen, function (list) { $$('[data-t2="' + key + '"]').forEach(function (el) { el.innerHTML = coachReport(pos, side, list); }); });
   return head + '<div data-t2="' + key + '"><p class="small muted">Asking the engine for its three best moves and their lines…</p></div>';
@@ -2495,7 +2495,7 @@ function fenFromEditor(b, turn, cast) {
 
 function playable(p) { var st = gameStatus(p); return st === 'ongoing' || st === 'check'; }
 function viewBoard(parts) {
-  var G = { start: parseFEN(START), moves: [], sans: [], positions: [parseFEN(START)] }, cur = 0, board, editing = false, engineOn = true, tok = 0, level = 'fast', busy = false;
+  var G = { start: parseFEN(START), moves: [], sans: [], positions: [parseFEN(START)] }, cur = 0, board, editing = false, engineOn = true, tok = 0, level = engLevel(), busy = false;
   var E = null, pick = 0;
   var v = $('#view');
   v.innerHTML =
@@ -2617,7 +2617,7 @@ function viewBoard(parts) {
   function drawEng() {
     var el = $('#eng'), h = '';
     h += '<label class="small"><input type="checkbox" id="eon"' + (engineOn ? ' checked' : '') + '> Engine</label> ';
-    h += '<select id="elv">' + Object.keys(LVL).map(function (k) { return '<option value="' + k + '"' + (k === level ? ' selected' : '') + '>' + LVL[k].n + '</option>'; }).join('') + '</select> ';
+    h += levelSelect('elv') + ' ';
     if (!engineOn) h += '<span class="muted small">Engine is off.</span>';
     else if (info && info.over) h += '<b>' + (info.over === 'checkmate' ? 'Checkmate' : 'Draw') + '</b>';
     else if (busy || !info) h += '<span class="muted small">Thinking…</span>';
@@ -2628,7 +2628,8 @@ function viewBoard(parts) {
     }
     el.innerHTML = h;
     $('#eon').onchange = function (e) { engineOn = e.target.checked; coach(true); think(); render(); };
-    $('#elv').onchange = function (e) { level = e.target.value; think(); };
+    $('#elv').onchange = function (e) { setEngLevel(e.target.value); level = engLevel(); ecache = {}; think(); coach(true); stratTab(); };
+
   }
 
   /* ----- board and panel ----- */
@@ -3163,7 +3164,7 @@ function viewSettings() {
     '<p class="small muted">RookLab reads your public games and ratings from the Chess.com and Lichess public APIs. It never asks for your password. Private games are not available through these APIs, and a username is not proof of ownership.</p></div>' +
     '<div class="card"><h2>RookLab account</h2><p class="muted">' + (Acct.enabled() ? (Acct.sess && Acct.sess.user ? 'Signed in as ' + esc(Acct.sess.user.email) + '.' : 'Not signed in. Sign in to sync across devices.') : 'Accounts are switched off in this copy.') + '</p>' +
     (Acct.enabled() ? '<a class="btn alt sm" href="#/account">Open account</a>' : '') +
-    lookPanel() + '<h3>Engine</h3><p class="muted">' + esc(Engine.name) + '</p><h3>Your data</h3><p class="small muted">Games, reviews and puzzles are stored in this browser. Use the buttons below to back them up or restore them.</p><div class="ctrls"><button class="b alt sm" id="exp">Export data</button><label class="btn alt sm" style="cursor:pointer">Import data<input id="impf" type="file" accept=".json" hidden></label><button class="b alt sm" id="wipe">Reset</button></div><h3>About</h3><p class="small muted"><a href="#/about">About &amp; credits</a> · Support: <a href="mailto:support@rooklab.site">support@rooklab.site</a></p></div></div></section>';
+    lookPanel() + '<h3>Your data</h3><p class="small muted">Games, reviews and puzzles are stored in this browser. Use the buttons below to back them up or restore them.</p><div class="ctrls"><button class="b alt sm" id="exp">Export data</button><label class="btn alt sm" style="cursor:pointer">Import data<input id="impf" type="file" accept=".json" hidden></label><button class="b alt sm" id="wipe">Reset</button></div><h3>About</h3><p class="small muted"><a href="#/about">About &amp; credits</a> · Support: <a href="mailto:support@rooklab.site">support@rooklab.site</a></p></div></div></section>';
   wireConnect('s', viewSettings);
   $('#exp').onclick = exportData; $('#impf').onchange = importData; $('#wipe').onclick = wipeData;
   $$('[data-mode]').forEach(function (b) { b.onclick = function () { Look.set('mode', b.dataset.mode); viewSettings(); }; });
@@ -3643,7 +3644,12 @@ function analyzeLibrary() {
   };
 }
 
-var LVL = { fast: { d: 4, ms: 150, n: 'Fast' }, std: { d: 6, ms: 450, n: 'Standard' }, deep: { d: 9, ms: 1800, n: 'Deep' } };
+/* Always analyse at Deep strength: every level name maps to the same deep settings */
+var LVL = { fast: { d: 9, ms: 1800, n: 'Deep' }, std: { d: 9, ms: 1800, n: 'Deep' }, deep: { d: 9, ms: 1800, n: 'Deep' }, max: { d: 12, ms: 6000, n: 'Max' } };
+/* the analysis strength the user picked (Deep or Max), remembered in the browser */
+function engLevel() { var k = (store.prefs || {}).elvl; return k === 'max' ? 'max' : 'deep'; }
+function setEngLevel(k) { store.prefs = store.prefs || {}; store.prefs.elvl = k === 'max' ? 'max' : 'deep'; save(); }
+function levelSelect(id) { return '<select id="' + id + '" title="Analysis strength">' + ['deep', 'max'].map(function (k) { return '<option value="' + k + '"' + (k === engLevel() ? ' selected' : '') + '>' + LVL[k].n + ' (depth ' + LVL[k].d + ')</option>'; }).join('') + '</select>'; }
 
 function analyzeGame(id, auto) {
   var g = store.games.filter(function (x) { return x.id === id; })[0];
@@ -3675,11 +3681,11 @@ function analyzeGame(id, auto) {
   }
   function runbarHtml() {
     if (running) return '<div class="small">Reviewing… <span id="pct">0</span>%</div><div class="prog"><i id="pbar"></i></div>';
-    var sel = '<select id="lvl">' + Object.keys(LVL).map(function (k) { return '<option value="' + k + '"' + (k === 'std' ? ' selected' : '') + '>' + LVL[k].n + '</option>'; }).join('') + '</select>';
+    var sel = levelSelect('lvl');
     var me = '<select id="me"><option value="">Both sides</option><option value="0"' + (g.me === 0 ? ' selected' : '') + '>I was White</option><option value="1"' + (g.me === 1 ? ' selected' : '') + '>I was Black</option></select>';
     return '<div class="row">' + sel + '<button class="b sm" id="run">' + (evals ? 'Re-run review' : 'Run review') + '</button>' + me + '</div>' +
       (built.error ? '<p class="small" style="color:var(--blunder)">' + esc(built.error) + ' – only the moves before it are reviewed.</p>' : '') +
-      '<p class="small muted">Engine runs locally in your browser. Deeper takes longer.</p>';
+      '<p class="small muted">Deep analysis runs in your browser, so a full game takes a little while.</p>';
   }
   function sumHtml() {
     var nm = opening(), h = nm ? '<p class="small"><span class="tag">' + nm.eco + '</span><b>' + esc(nm.name) + '</b></p>' : (g.opening ? '<p class="small"><b>' + esc(g.opening) + '</b></p>' : '');
@@ -3843,7 +3849,7 @@ function analyzeGame(id, auto) {
     var el = $('#eng'); if (gated()) { el.innerHTML = '<span class="muted small">Engine suggestions after move 5 are for Pro.</span>'; return; }
     if (!evals) { el.innerHTML = '<span class="muted small">Run the review to see engine suggestions.</span>'; return; }
     var e = evals[cur], bm = e && e.b ? moveFromUciSafe(built.positions[cur], e.b) : null;
-    el.innerHTML = '<span class="small muted">Engine (' + esc(Engine.name) + ')</span> <b>' + evalStr(e.c) + '</b>' + (bm ? ' <span class="small">best here: <b>' + esc(sanOf(built.positions[cur], bm)) + '</b></span>' : '');
+    el.innerHTML = '<span class="small muted">Engine</span> <b>' + evalStr(e.c) + '</b>' + (bm ? ' <span class="small">best here: <b>' + esc(sanOf(built.positions[cur], bm)) + '</b></span>' : '');
   }
   function renderAll() {
     $('#runbar').innerHTML = runbarHtml(); $('#sum').innerHTML = sumHtml(); $('#graph').innerHTML = graphHtml(); layerChips(); render(); wireRun(); wireKeys();
@@ -3890,7 +3896,7 @@ function analyzeGame(id, auto) {
     };
   });
   function wireRun() {
-    var r = $('#run'); if (r) r.onclick = function () { run($('#lvl').value); };
+    var r = $('#run'); if (r) r.onclick = function () { setEngLevel($('#lvl').value); run($('#lvl').value); };
     var me = $('#me'); if (me) me.onchange = function () {
       g.me = me.value === '' ? null : +me.value; save(); if (evals) { dv = derive(built, evals, g.me); makePuzzles(); } renderAll();
     };
