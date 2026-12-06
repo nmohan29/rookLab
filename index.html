@@ -1190,11 +1190,15 @@ var Engine = {
           }
         } else if (w.state === 'busy') {
           var m = /^info .*\bdepth (\d+) .*\bscore (cp|mate) (-?\d+)(?: (lowerbound|upperbound))?/.exec(line);
-          if (m && !m[4]) { w.depth = +m[1]; w.score = sfScore(m[2], +m[3]); var pvm = / pv (.+)$/.exec(line); if (pvm) w.pv = pvm[1].trim().split(/\s+/); }
+          if (m && !m[4]) {
+            var mpi = /\bmultipv (\d+)/.exec(line), idx = mpi ? +mpi[1] : 1, sc = sfScore(m[2], +m[3]), pvm = / pv (.+)$/.exec(line), pvl = pvm ? pvm[1].trim().split(/\s+/) : null;
+            if (idx === 1) { w.depth = +m[1]; w.score = sc; if (pvl) w.pv = pvl; }
+            if (w.job && w.job.multi) { w.mp = w.mp || []; w.mp[idx - 1] = { score: sc, pv: pvl, depth: +m[1] }; }
+          }
           var b = /^bestmove (\S+)/.exec(line);
           if (b) {
             w.state = 'idle';
-            self.done(pool, w, { best: b[1] === '(none)' ? null : uciToMove(b[1]), score: w.score == null ? 0 : w.score, depth: w.depth || 0, nodes: 0, mate: null, pv: w.pv || null });
+            self.done(pool, w, { best: b[1] === '(none)' ? null : uciToMove(b[1]), score: w.score == null ? 0 : w.score, depth: w.depth || 0, nodes: 0, mate: null, pv: w.pv || null, multi: w.mp ? w.mp.filter(Boolean) : null });
           }
         }
       }; })(w);
@@ -1208,13 +1212,21 @@ var Engine = {
   },
   /* drop queued jobs when the user moves on, but keep the Strategy report's jobs (they are cached and would otherwise never finish) */
   dropQueue: function () { this.queue = this.queue.filter(function (j) { return j.keep; }); },
+  /* one search that returns the top n lines (Stockfish MultiPV); null when the built-in engine is in use */
+  askMulti: function (fen, depth, ms, n, keep) {
+    var self = this;
+    return (this.readyP || Promise.resolve()).then(function () {
+      if (!self.cur || self.cur.kind !== 'sf') return null;
+      return new Promise(function (res) { var job = { fen: fen, depth: depth, ms: ms, excl: null, multi: n, keep: keep || null, res: res }; if (keep) self.queue.unshift(job); else self.queue.push(job); self._pump(); });
+    });
+  },
   ask: function (fen, depth, ms, excl, keep) {
     var self = this;
     return (this.readyP || Promise.resolve()).then(function () { return new Promise(function (res) { var job = { fen: fen, depth: depth, ms: ms, excl: excl || null, keep: keep || null, res: res }; if (keep) self.queue.unshift(job); else self.queue.push(job); self._pump(); }); });
   },
   run: function (pool, w, j) {
     w.job = j;
-    if (pool.kind === 'sf') { w.state = 'busy'; w.score = null; w.depth = 0; w.pv = null; w.postMessage('position fen ' + j.fen); w.postMessage('go depth ' + j.depth + ' movetime ' + j.ms + (j.excl ? ' searchmoves ' + legalMoves(parseFEN(j.fen), false).map(uci).filter(function (u) { return [].concat(j.excl).indexOf(u) < 0; }).join(' ') : '')); }
+    if (pool.kind === 'sf') { w.state = 'busy'; w.score = null; w.depth = 0; w.pv = null; w.mp = null; w.postMessage('setoption name MultiPV value ' + (j.multi || 1)); w.postMessage('position fen ' + j.fen); w.postMessage('go depth ' + j.depth + ' movetime ' + j.ms + (j.excl ? ' searchmoves ' + legalMoves(parseFEN(j.fen), false).map(uci).filter(function (u) { return [].concat(j.excl).indexOf(u) < 0; }).join(' ') : '')); }
     else w.postMessage({ fen: j.fen, depth: j.depth, ms: j.ms, excl: j.excl });
   },
   done: function (pool, w, res) {
@@ -2308,8 +2320,24 @@ function top2(fen, done) {
     var ex = l.map(function (x) { return uci(x.m); });
     return ask(fen, d, ms, ex).then(lineOf).then(function (x) { if (x && ex.indexOf(uci(x.m)) < 0) { l.push(x); return more(l); } return l; });
   }
-  ask(fen, d, ms, null).then(function (r1) {
-    return lineOf(r1).then(function (c1) { return c1 ? more([c1]) : []; });
+  function viaMulti() {
+    if (TOP2_WANT !== ck || TOP2[ck] !== c) return Promise.reject('stale');
+    return Engine.askMulti(fen, d, ms, Math.min(3, nLegal), ck).then(function (r) {
+      if (!r || !r.multi || !r.multi.length) return null;
+      var out = [];
+      r.multi.forEach(function (x) {
+        if (!x || !x.pv || !x.pv.length) return;
+        var b = moveFromUciSafe(p, x.pv[0]); if (!b) return;
+        var pos = makeMove(p, b), line = [b];
+        for (var k = 1; k < x.pv.length && line.length < 5; k++) { var mm = moveFromUciSafe(pos, x.pv[k]); if (!mm) break; line.push(mm); pos = makeMove(pos, mm); }
+        out.push({ m: b, score: x.score, line: line });
+      });
+      return out.length ? out : null;
+    });
+  }
+  viaMulti().then(function (l) {
+    if (l) return l;
+    return ask(fen, d, ms, null).then(function (r1) { return lineOf(r1).then(function (c1) { return c1 ? more([c1]) : []; }); });
   }).then(function (l) { c.list = l; var w = c.wait; c.wait = []; w.forEach(function (f) { try { f(l); } catch (e) { } }); })
     .catch(function (e) {
       if (TOP2[ck] === c) delete TOP2[ck];
@@ -2477,13 +2505,14 @@ function coachReport(pos, side, list) {
   h += '<div class="crsec"><div class="crh">' + (you ? 'Your practical plan' : 'What ' + sideWord(col) + ' wants to do') + '</div><p>' + (tn ? 'Play the tactic first: ' : 'Next few moves: ') + '<b>' + esc(steps.join(', then ')) + '</b>.' + (tn ? ' General plans can wait until the material is collected.' : esc(longer)) + '</p>' + (phase === 'Endgame' && !tn ? endgamePlanHtml(pos) : '') + '</div>';
   return h;
 }
-function stratFullHtml(pos, side, bestUci) {
+function prefetchStrat(next) { if (next && playable(next)) setTimeout(function () { top2(toFEN(next), function () { }); }, 50); }
+function stratFullHtml(pos, side, bestUci, next) {
   var fen = toFEN(pos), key = 't2-' + Math.random().toString(36).slice(2), you = side === pos.turn;
   var head = '<h3>' + (you ? 'What\'s the plan for ' : 'Watch out: what ') + sideWord(pos.turn) + (you ? '?' : ' wants') + '</h3>';
   if (!playable(pos)) return head + '<p class="muted">' + esc(gameStatus(pos)) + '.</p>';
   var c = TOP2[fen + '|' + engLevel()];
-  if (c && c.list) return head + coachReport(pos, side, c.list);
-  top2(fen, function (list) { $$('[data-t2="' + key + '"]').forEach(function (el) { el.innerHTML = coachReport(pos, side, list); }); });
+  if (c && c.list) { prefetchStrat(next); return head + coachReport(pos, side, c.list); }
+  top2(fen, function (list) { $$('[data-t2="' + key + '"]').forEach(function (el) { el.innerHTML = coachReport(pos, side, list); }); if (list.length) prefetchStrat(next); });
   return head + '<div data-t2="' + key + '"><p class="small muted">Asking the engine for its three best moves and their lines…</p></div>';
 }
 function strategyPlanHtml(pos, side, bestUci) { return stratFullHtml(pos, side, bestUci); }
@@ -2727,7 +2756,7 @@ function viewBoard(parts) {
   function stratTab() {
     var el = $('#t-str'); if (!el) return; if (editing) { el.innerHTML = '<p class="small muted">Finish editing the position to see strategy notes.</p>'; return; }
     var p = pos();
-    try { el.innerHTML = stratFullHtml(p, p.turn, (ecache[toFEN(p)] || {}).b); } catch (e) { el.innerHTML = '<p class="muted">No strategy notes for this position.</p>'; }
+    try { el.innerHTML = stratFullHtml(p, p.turn, (ecache[toFEN(p)] || {}).b, G.positions[cur + 1]); } catch (e) { el.innerHTML = '<p class="muted">No strategy notes for this position.</p>'; }
   }
   function showTab(k) {
     tabNow = k;
@@ -3786,7 +3815,7 @@ function analyzeGame(id, auto) {
     $('#coach').innerHTML = coachHtml();
     bars(); badge(d); engine();
     $('#moves').innerHTML = movesHtml(built.sans, cur, dvs()); chipsRender();
-    try { $('#strat').innerHTML = gated() ? proCard('Strategy notes after move 5 are for Pro members') : stratFullHtml(built.positions[cur], g.me != null ? g.me : built.positions[cur].turn, evals && evals[cur] && evals[cur].b); } catch (e) { }
+    try { $('#strat').innerHTML = gated() ? proCard('Strategy notes after move 5 are for Pro members') : stratFullHtml(built.positions[cur], g.me != null ? g.me : built.positions[cur].turn, evals && evals[cur] && evals[cur].b, built.positions[cur + 1]); } catch (e) { }
     var curBtn = $('#moves .cur'); if (curBtn) curBtn.scrollIntoView({ block: 'nearest' });
     var gc = $('#gcur'); if (gc && evals) { var x = cur / (evals.length - 1 || 1) * 400; gc.setAttribute('x1', x); gc.setAttribute('x2', x); }
   }
