@@ -2286,7 +2286,8 @@ var TOP2_WANT = null;
 /* Only the position on screen matters: when the user moves on, queued Strategy jobs for other positions are dropped
    and their half-finished work is forgotten (it restarts if the user comes back). */
 function top2(fen, done) {
-  var L = LVL[engLevel()], ck = fen + '|' + engLevel(); var c = TOP2[ck];
+  /* Strategy always uses Deep (depth 18, about 2.5 s) so it stays quick, whatever level the review uses */
+  var L = LVL.deep, ck = fen + '|deep'; var c = TOP2[ck];
   if (c && c.list) { done(c.list); return; }
   if (TOP2_WANT !== ck) {
     TOP2_WANT = ck;
@@ -2510,7 +2511,7 @@ function stratFullHtml(pos, side, bestUci, next) {
   var fen = toFEN(pos), key = 't2-' + Math.random().toString(36).slice(2), you = side === pos.turn;
   var head = '<h3>' + (you ? 'What\'s the plan for ' : 'Watch out: what ') + sideWord(pos.turn) + (you ? '?' : ' wants') + '</h3>';
   if (!playable(pos)) return head + '<p class="muted">' + esc(gameStatus(pos)) + '.</p>';
-  var c = TOP2[fen + '|' + engLevel()];
+  var c = TOP2[fen + '|deep'];
   if (c && c.list) { prefetchStrat(next); return head + coachReport(pos, side, c.list); }
   top2(fen, function (list) { $$('[data-t2="' + key + '"]').forEach(function (el) { el.innerHTML = coachReport(pos, side, list); }); if (list.length) prefetchStrat(next); });
   return head + '<div data-t2="' + key + '"><p class="small muted">Asking the engine for its three best moves and their lines…</p></div>';
