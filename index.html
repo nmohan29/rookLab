@@ -42,6 +42,8 @@ body.wide main{max-width:1500px}
 .stratcol{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto;border-top:4px solid var(--accent)}
 .stratcol .sthd{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}.stratcol .sthd h3{margin:0;font-size:17px}
 .stratcol .stratx,.stratfab{display:none}
+.crsec{margin:10px 0}.crsec ul{margin:4px 0;padding-left:18px}.crsec li{margin:4px 0}.crh{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--amber);margin-bottom:3px}
+.t2row{border:1px solid var(--line);border-radius:12px;padding:8px 10px;margin:8px 0}.t2row.first{border-color:rgba(58,157,106,.6);background:rgba(58,157,106,.08)}.t2row p{margin:4px 0}.t2hd{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.t2n{display:inline-flex;width:20px;height:20px;border-radius:50%;background:var(--line);align-items:center;justify-content:center;font-size:12px;font-weight:700}.t2row.first .t2n{background:#3a9d6a;color:#fff}.phasetag{display:inline-block;background:var(--line);border-radius:99px;padding:1px 8px;font-weight:600;margin-right:4px}.t2more{margin-top:8px;border-top:1px dashed var(--line);padding-top:6px}
 .tacbox{border:1px solid rgba(224,164,88,.55);background:rgba(224,164,88,.10);border-radius:12px;padding:10px 12px;margin:6px 0}.tachd{font-weight:700;font-size:16px;margin-bottom:4px}.tactag{display:inline-block;background:#E0A458;color:#1C1712;font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;padding:2px 8px;border-radius:99px;margin-right:4px;vertical-align:2px}
 .moves>p{grid-column:1/-1}
 @media(max-width:1299px){.split3{grid-template-columns:minmax(0,560px) minmax(280px,1fr)}.stratcol{position:fixed;top:0;right:0;bottom:0;width:min(380px,92vw);max-height:none;z-index:60;border-radius:14px 0 0 14px;margin:0;transform:translateX(105%);transition:transform .22s ease;box-shadow:-8px 0 30px rgba(0,0,0,.35)}.stratcol.open{transform:none}.stratcol .stratx{display:inline-flex}.stratfab{display:block;position:fixed;right:0;top:42%;z-index:59;writing-mode:vertical-rl;padding:14px 8px;border:0;border-radius:10px 0 0 10px;background:var(--accent);color:var(--accent-ink);font:600 14px Outfit,system-ui;cursor:pointer;box-shadow:-3px 3px 12px rgba(0,0,0,.3)}.stratfab.hide{display:none}}
@@ -846,7 +848,7 @@ function evaluate(pos) {
 }
 
 /* ---------- search ---------- */
-function search(pos, maxDepth, maxMs) {
+function search(pos, maxDepth, maxMs, excl) {
   var t0 = Date.now(), nodes = 0, stop = false, killers = [], hist = new Int32Array(15 * 64);
   function same(a, b) { return a && b && a.f === b.f && a.t === b.t && a.pr === b.pr; }
   function order(ms, ply, pvm) {
@@ -910,6 +912,7 @@ function search(pos, maxDepth, maxMs) {
     return best;
   }
   var root = legalMoves(pos, false);
+  if (excl && root.length > 1) { var ex = [].concat(excl), kept = root.filter(function (m) { return ex.indexOf(uci(m)) < 0; }); if (kept.length) root = kept; }
   if (!root.length) return { best: null, score: inCheck(pos) ? -MATE : 0, depth: 0, nodes: 0, mate: null };
   var best = null, bs = 0, reached = 0, pvm = null;
   for (var d = 1; d <= maxDepth; d++) {
@@ -1129,7 +1132,7 @@ function seedPuzzles() {
 }
 
 /* ---------- engine pool (Web Workers built from the core source; falls back to the main thread) ---------- */
-var WORKER_TAIL = ';self.onmessage=function(e){var d=e.data;var r=Tempo.search(Tempo.parseFEN(d.fen),d.depth,d.ms);' +
+var WORKER_TAIL = ';self.onmessage=function(e){var d=e.data;var r=Tempo.search(Tempo.parseFEN(d.fen),d.depth,d.ms,d.excl);' +
   'self.postMessage({best:r.best,score:r.score,depth:r.depth,nodes:r.nodes,mate:r.mate});};';
 function nWorkers() { return Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 1)); }
 function sfScore(kind, val) { if (kind === 'cp') return val; var k = Math.abs(val); return val > 0 ? MATE - (2 * k - 1) : -(MATE - 2 * k); }
@@ -1186,11 +1189,11 @@ var Engine = {
           }
         } else if (w.state === 'busy') {
           var m = /^info .*\bdepth (\d+) .*\bscore (cp|mate) (-?\d+)(?: (lowerbound|upperbound))?/.exec(line);
-          if (m && !m[4]) { w.depth = +m[1]; w.score = sfScore(m[2], +m[3]); }
+          if (m && !m[4]) { w.depth = +m[1]; w.score = sfScore(m[2], +m[3]); var pvm = / pv (.+)$/.exec(line); if (pvm) w.pv = pvm[1].trim().split(/\s+/); }
           var b = /^bestmove (\S+)/.exec(line);
           if (b) {
             w.state = 'idle';
-            self.done(pool, w, { best: b[1] === '(none)' ? null : uciToMove(b[1]), score: w.score == null ? 0 : w.score, depth: w.depth || 0, nodes: 0, mate: null });
+            self.done(pool, w, { best: b[1] === '(none)' ? null : uciToMove(b[1]), score: w.score == null ? 0 : w.score, depth: w.depth || 0, nodes: 0, mate: null, pv: w.pv || null });
           }
         }
       }; })(w);
@@ -1202,14 +1205,14 @@ var Engine = {
     if (typeof LVL !== 'undefined') { LVL.fast.d = 10; LVL.fast.ms = 250; LVL.std.d = 14; LVL.std.ms = 700; LVL.deep.d = 18; LVL.deep.ms = 2500; }
     if (typeof LV !== 'undefined') { LV[6] = { n: 'Strong', d: 12, ms: 2000, r: 0 }; LV[7] = { n: 'Maximum', d: 20, ms: 4000, r: 0 }; }
   },
-  ask: function (fen, depth, ms) {
+  ask: function (fen, depth, ms, excl) {
     var self = this;
-    return new Promise(function (res) { self.queue.push({ fen: fen, depth: depth, ms: ms, res: res }); self._pump(); });
+    return new Promise(function (res) { self.queue.push({ fen: fen, depth: depth, ms: ms, excl: excl || null, res: res }); self._pump(); });
   },
   run: function (pool, w, j) {
     w.job = j;
-    if (pool.kind === 'sf') { w.state = 'busy'; w.score = null; w.depth = 0; w.postMessage('position fen ' + j.fen); w.postMessage('go depth ' + j.depth + ' movetime ' + j.ms); }
-    else w.postMessage({ fen: j.fen, depth: j.depth, ms: j.ms });
+    if (pool.kind === 'sf') { w.state = 'busy'; w.score = null; w.depth = 0; w.pv = null; w.postMessage('position fen ' + j.fen); w.postMessage('go depth ' + j.depth + ' movetime ' + j.ms + (j.excl ? ' searchmoves ' + legalMoves(parseFEN(j.fen), false).map(uci).filter(function (u) { return [].concat(j.excl).indexOf(u) < 0; }).join(' ') : '')); }
+    else w.postMessage({ fen: j.fen, depth: j.depth, ms: j.ms, excl: j.excl });
   },
   done: function (pool, w, res) {
     var j = w.job; w.job = null;
@@ -1222,7 +1225,7 @@ var Engine = {
       var pool = this.cur;
       if (!pool.workers.length) {
         var j0 = this.queue.shift();
-        (function (j) { setTimeout(function () { j.res(T.search(parseFEN(j.fen), j.depth, j.ms)); }, 5); })(j0);
+        (function (j) { setTimeout(function () { j.res(T.search(parseFEN(j.fen), j.depth, j.ms, j.excl)); }, 5); })(j0);
         continue;
       }
       var w = pool.idle.pop(); if (!w) return;
@@ -2260,31 +2263,210 @@ function tacticNote(pos, m) {
   }
   return null;
 }
-/* imbalances + plan, but only the tactic when the engine's move is a concrete tactic */
-function stratFullHtml(pos, side, bestUci) {
-  var pl = strategyPlanHtml(pos, side, bestUci);
-  if (pl.indexOf('<!--tactic-->') === 0) return pl;
-  return '<p class="small muted">Strategic imbalances in the current position.</p>' + imbalancesHtml(pos) + pl;
+/* ===== Strategy from the engine's top two choices =====
+   For every position the engine is asked for its best move and its best alternative (same depth),
+   and each is explained: the tactic it carries, or the plan it serves in this phase of the game. */
+var TOP2 = {};
+function top2(fen, done) {
+  var c = TOP2[fen]; if (c && c.list) { done(c.list); return; }
+  if (c) { c.wait.push(done); return; }
+  c = TOP2[fen] = { wait: [done], list: null };
+  var p = parseFEN(fen); if (!playable(p)) { c.list = []; c.wait.forEach(function (f) { f([]); }); return; }
+  var d = LVL.std.d, ms = LVL.std.ms;
+  /* turn an engine reply into a line of up to 5 moves starting with its best move (Stockfish gives the line; otherwise ask move by move) */
+  function lineOf(r) {
+    var b = r.best ? moveFromUciSafe(p, uci(r.best)) : null; if (!b) return Promise.resolve(null);
+    var pos = makeMove(p, b), line = [b];
+    if (r.pv && r.pv.length > 1) {
+      for (var k = 1; k < r.pv.length && line.length < 5; k++) { var mm = moveFromUciSafe(pos, r.pv[k]); if (!mm) break; line.push(mm); pos = makeMove(pos, mm); }
+      return Promise.resolve({ m: b, score: r.score, line: line });
+    }
+    function step() {
+      if (line.length >= 5 || !playable(pos)) return Promise.resolve({ m: b, score: r.score, line: line });
+      return Engine.ask(toFEN(pos), LVL.fast.d, LVL.fast.ms).then(function (q) { var mm = q.best ? moveFromUciSafe(pos, uci(q.best)) : null; if (!mm) return { m: b, score: r.score, line: line }; line.push(mm); pos = makeMove(pos, mm); return step(); });
+    }
+    return step();
+  }
+  var nLegal = legalMoves(p, false).length;
+  function more(l) {
+    if (l.length >= 3 || l.length >= nLegal) return Promise.resolve(l);
+    var ex = l.map(function (c) { return uci(c.m); });
+    return Engine.ask(fen, d, ms, ex).then(lineOf).then(function (c) { if (c && ex.indexOf(uci(c.m)) < 0) { l.push(c); return more(l); } return l; });
+  }
+  Engine.ask(fen, d, ms).then(function (r1) {
+    return lineOf(r1).then(function (c1) { return c1 ? more([c1]) : []; });
+  }).then(function (l) { c.list = l; var w = c.wait; c.wait = []; w.forEach(function (f) { try { f(l); } catch (e) { } }); });
 }
-function strategyPlanHtml(pos, side, bestUci) {
-  var list = imbalances(pos), mine = [], seen = {}, h = '<h3>A plan for ' + sideWord(side) + '</h3>';
-  /* engine anchor: when the engine's move is a concrete tactic, show only that tactic */
-  if (bestUci && pos.turn === side) {
-    var bm = moveFromUciSafe(pos, bestUci);
-    if (bm) {
-      var tn = null; try { tn = tacticNote(pos, bm); } catch (e) { tn = null; }
-      if (tn) return '<!--tactic-->' + h + '<div class="tacbox"><div class="tachd"><span class="tactag">Tactic</span> ' + esc(tn.name) + '</div><p>' + tn.html + '</p><p class="small muted">There is a concrete tactic here, so general plans can wait.</p></div>';
-      h += (pos.turn === side ? endgamePlanHtml(pos) : '') + '<p><b>Engine\'s move:</b> ' + esc(sanOf(pos, bm)) + ', which ' + esc(describeMove(pos, bm)) + '.' + (threatsBy(pos, attMap(pos), side).some(function (t) { return t.gain >= 2; }) || bm.c || inCheck(makeMove(pos, bm)) ? ' <span class="muted">There is something concrete here, so calculate before following a general plan.</span>' : '') + '</p>';
-    } else h += endgamePlanHtml(pos);
-  } else if (pos.turn === side) h += endgamePlanHtml(pos);
-  list.forEach(function (x) {
-    if (x.adv < 0 || seen[x.key]) return; seen[x.key] = 1;
-    var t = planTip(x.key, pos, side, x); if (!t) return;
-    mine.push('<li><b>' + esc(x.title) + ':</b> ' + esc(t) + '</li>');
+function phaseName(pos) {
+  var npm = 0, dev = 0;
+  for (var s = 0; s < 64; s++) { var t = pos.b[s] & 7; if (t >= 2 && t <= 5) npm += VAL[t]; }
+  [[57, 2], [62, 2], [58, 3], [61, 3]].forEach(function (x) { if (pos.b[x[0]] === x[1]) dev++; if (pos.b[x[0] - 56] === (x[1] | 8)) dev++; });
+  if (npm <= 2400) return 'Endgame';
+  if (pos.full <= 10 || dev >= 3) return 'Opening';
+  return 'Middlegame';
+}
+/* what a (non-tactical) move is for, in plain words, taking the phase into account */
+function moveIdea(pos, m, phase) {
+  var after = makeMove(pos, m), col = m.p >> 3, en = 1 - col, t = m.p & 7, to = m.t, f = to & 7, rr = relRank(to, col), out = [];
+  var fileL = fileName(to);
+  if (m.fl === 3 || m.fl === 4) out.push('castles: the king gets to safety and the rooks connect');
+  else if (m.pr) out.push('promotes the pawn');
+  else if (m.c) {
+    var cv = PV[m.c & 7], A = attMap(after), rec = A[en][to].length;
+    out.push(cv === PV[t] && rec ? 'trades ' + ((m.c & 7) === t ? NAMES[t] + 's' : 'its ' + NAMES[t] + ' for the ' + NAMES[m.c & 7]) + ' on ' + sqName(to) + (phase === 'Endgame' ? ', simplifying toward a winning ending' : ', reducing the opponent\'s activity') : 'captures the ' + NAMES[m.c & 7] + ' on ' + sqName(to));
+  } else if (t === 1) {
+    var hitsPawn = attacksFrom(after.b, to).some(function (x) { return after.b[x] === (1 | (en << 3)); });
+    if (isPassed(after, to, col)) out.push(rr >= 5 ? 'pushes the passed pawn closer to promotion' : 'advances the passed pawn');
+    else if (hitsPawn) out.push('is a pawn break: it challenges the enemy pawn chain and opens lines for the pieces');
+    else if ((f === 3 || f === 4) && phase !== 'Endgame') out.push('takes space in the centre');
+    else if (rr <= 2 && ((f >= 5 && pos.k[col] % 8 >= 5) || (f <= 2 && pos.k[col] % 8 <= 2)) && phase !== 'Endgame') out.push('strengthens the pawn cover around the king and gives it a flight square');
+    else if ((f >= 5 && pos.k[en] % 8 >= 5) || (f <= 2 && pos.k[en] % 8 <= 2)) out.push(phase === 'Middlegame' && rr >= 3 ? 'starts a pawn storm against the enemy king' : 'gains space on the wing where the enemy king lives');
+    else out.push('gains space and takes squares away from enemy pieces');
+  } else if (t === 6) {
+    out.push(phase === 'Endgame' ? 'activates the king: in the endgame the king is a strong piece' : 'moves the king to a safer square');
+  } else if (t === 2 || t === 3) {
+    var home = col === 0 ? 7 : 0;
+    if ((m.f >> 3) === home && phase !== 'Endgame') out.push('develops the ' + NAMES[t] + (t === 2 && (f >= 2 && f <= 5) ? ' toward the centre' : ''));
+    else if (t === 2 && isOutpost(after, to, col)) out.push('puts the knight on an outpost on ' + sqName(to) + ', where no pawn can chase it');
+    else {
+      var kz = kingZone(after, en), aim = attacksFrom(after.b, to).filter(function (x) { return kz.indexOf(x) >= 0; }).length;
+      out.push(aim >= 2 ? 'brings the ' + NAMES[t] + ' into the attack on the king' : 'reroutes the ' + NAMES[t] + ' to a better square');
+    }
+  } else if (t === 4) {
+    if (rr === 6) out.push('puts the rook on the seventh rank, where it attacks pawns and hems in the king');
+    else if (isOpenFile(after, f)) out.push('takes the open ' + fileL + '-file');
+    else if (semiOpen(after, f, col)) out.push('puts the rook on the half-open ' + fileL + '-file to press the pawn there');
+    else out.push('activates the rook');
+  } else if (t === 5) {
+    var kz2 = kingZone(after, en), aim2 = attacksFrom(after.b, to).filter(function (x) { return kz2.indexOf(x) >= 0; }).length;
+    out.push(aim2 >= 2 ? 'brings the queen closer to the enemy king' : 'improves the queen');
+  }
+  if (inCheck(after) && !(m.fl === 3 || m.fl === 4)) out.push('gives check');
+  /* new threats created by the move */
+  try {
+    var before = threatsBy(pos, attMap(pos), col).map(function (x) { return x.t; });
+    var nt = threatsBy(after, attMap(after), col).filter(function (x) { return x.gain >= 1 && before.indexOf(x.t) < 0; })[0];
+    if (nt) out.push('threatens to win the ' + NAMES[nt.piece] + ' on ' + sqName(nt.t));
+  } catch (e) { }
+  /* a piece offered for exchange */
+  if (!m.c && t >= 2 && t <= 5) { var A2 = attMap(after); if (A2[en][to].some(function (x) { return (after.b[x] & 7) === t; })) out.push('offers a trade of ' + NAMES[t] + 's'); }
+  return out.join(', and ');
+}
+function evalWords(score) { var e = score / 100; return Math.abs(score) > MATE - 200 ? (score > 0 ? 'forced mate' : 'gets mated') : (e >= 0 ? '+' : '') + e.toFixed(1); }
+function lineSan(pos, line) {
+  var out = [], p = pos;
+  line.forEach(function (m, k) {
+    var n = p.turn === 0 ? p.full + '.' : (k === 0 ? p.full + '...' : '');
+    out.push((n ? n + ' ' : '') + sanOf(p, m)); p = makeMove(p, m);
   });
-  return h + (mine.length ? '<ul>' + mine.slice(0, 5).join('') + '</ul>' : '<p class="muted">No big imbalance. Improve your worst-placed piece, fight for the centre and keep your king safe.</p>');
+  return out.join(' ');
 }
-
+function matOf(pos, col) { var n = 0; for (var s = 0; s < 64; s++) { var q = pos.b[s]; if (q && (q >> 3) === col && (q & 7) < 6) n += PV[q & 7]; } return n; }
+/* what the opponent's reply in the line does, in a few words */
+function replyIdea(pos, m) {
+  var t = m.p & 7, after = makeMove(pos, m);
+  if (inCheck(pos)) return t === 6 ? 'moves the king out of check' : m.c ? 'takes the checking piece' : 'blocks the check';
+  if (m.c) return 'takes on ' + sqName(m.t);
+  if (inCheck(after)) return 'counters with check';
+  if (m.fl === 3 || m.fl === 4) return 'castles';
+  return '';
+}
+/* the plan behind one engine choice: follow the line and explain the side's moves in order */
+function planOfLine(pos, c, phase) {
+  var col = pos.turn, p = pos, bits = [], own = 0;
+  c.line.forEach(function (m, k) {
+    var san = sanOf(p, m);
+    if (k === 0) { p = makeMove(p, m); own++; return; }
+    if ((m.p >> 3) !== col) { var ri = replyIdea(p, m); bits.push(sideWord(1 - col) + (ri ? ' ' + san + ' ' + ri : ' replies ' + san)); }
+    else {
+      var tn = null; try { tn = tacticNote(p, m); } catch (e) { }
+      if (tn && m.c && /^(Pin|Skewer|Winning material)$/.test(tn.name)) tn = null;
+      bits.push('then <b>' + esc(san) + '</b> ' + (tn ? '(' + esc(tn.name.toLowerCase()) + ')' : esc(moveIdea(p, m, phase).split(':')[0])));
+      own++;
+    }
+    p = makeMove(p, m);
+  });
+  var d = (matOf(p, col) - matOf(p, 1 - col)) - (matOf(pos, col) - matOf(pos, 1 - col)), res = '';
+  if (gameStatus(p) === 'checkmate') res = 'The line ends in checkmate.';
+  else if (d >= 9) res = 'At the end of the line ' + sideWord(col) + ' is a queen up on balance.';
+  else if (d >= 5) res = 'At the end of the line ' + sideWord(col) + ' has won about a rook.';
+  else if (d >= 3) res = 'At the end of the line ' + sideWord(col) + ' has won a piece.';
+  else if (d === 2) res = 'At the end of the line ' + sideWord(col) + ' has won the exchange or two pawns.';
+  else if (d === 1) res = 'At the end of the line ' + sideWord(col) + ' has won a pawn.';
+  else if (d < 0) res = sideWord(col) + ' gives up material (' + (-d) + ') for activity or attack: the engine judges it worth it.';
+  return { steps: bits, result: res };
+}
+/* ===== Coach-style plan report (modelled on how strong review sites answer "What's the plan here?"):
+   verdict, the picture (structure, pieces, trumps), the top engine try with its intention and line,
+   why the alternatives are worse, and a practical plan for the next few moves. ===== */
+function verdictWords(score, side) {
+  var a = Math.abs(score), who = sideWord(side), lead = score >= 0;
+  if (a > MATE - 200) return lead ? who + ' has a forced mate' : who + ' is getting mated';
+  if (a < 35) return 'The position is about equal';
+  var lvl = a < 90 ? 'slightly' : a < 200 ? 'clearly' : a < 400 ? 'much' : 'decisively';
+  return who + ' is ' + lvl + ' ' + (lead ? 'better' : 'worse');
+}
+function whiteEval(score, side) { var w = side === 0 ? score : -score; if (Math.abs(w) > MATE - 200) return (w > 0 ? 'White' : 'Black') + ' mates'; return (w >= 0 ? '+' : '') + (w / 100).toFixed(2) + ' for White'; }
+function whyWorse(pos, best, c) {
+  var col = pos.turn, why = [];
+  var reply = c.line[1], p1 = makeMove(pos, c.m);
+  if (reply) { var tn = null; try { tn = tacticNote(p1, reply); } catch (e) { } if (tn) why.push('it allows ' + sanOf(p1, reply) + ' (' + tn.name.toLowerCase() + ')'); }
+  var p = pos; c.line.forEach(function (m) { p = makeMove(p, m); });
+  var d = (matOf(p, col) - matOf(p, 1 - col)) - (matOf(pos, col) - matOf(pos, 1 - col));
+  if (!why.length && d < 0) why.push('the engine line ends with ' + sideWord(col) + ' ' + (-d === 1 ? 'a pawn' : -d >= 3 ? 'a piece' : 'material') + ' down');
+  if (!why.length && reply) { var ri = replyIdea(p1, reply) || moveIdea(p1, reply, phaseName(p1)).split(':')[0]; why.push('after ' + sanOf(p1, reply) + ', ' + sideWord(1 - col) + ' ' + ri + ', and gets the easier game'); }
+  return why.join(', and ') || 'the engine simply rates it lower';
+}
+/* "intending to meet Ng5 with Bxg5, trading the knight" from the first reply and answer in the line */
+function intentOf(pos, c) {
+  if (c.line.length < 3) return '';
+  var p1 = makeMove(pos, c.m), r = c.line[1], p2 = makeMove(p1, r), a = c.line[2];
+  var idea = a.c ? (PV[a.c & 7] === PV[a.p & 7] ? 'trading off the ' + NAMES[a.c & 7] : 'taking the ' + NAMES[a.c & 7]) : moveIdea(p2, a, phaseName(p2)).split(':')[0].split(', and')[0];
+  return ', intending to meet ' + sanOf(p1, r) + ' with ' + sanOf(p2, a) + ' (' + idea + ')';
+}
+function coachReport(pos, side, list) {
+  if (!list || !list.length) return '<p class="muted">No engine choices for this position.</p>';
+  var col = pos.turn, phase = phaseName(pos), best = list[0], you = side === col, h = '';
+  var imbs = imbalances(pos).filter(function (x) { return x.text; });
+  var mine = imbs.filter(function (x) { return x.adv === col; }), theirs = imbs.filter(function (x) { return x.adv === 1 - col; });
+  var reasons = (best.score >= 0 ? mine : theirs).slice(0, 2).map(function (x) { return x.title.toLowerCase(); });
+  h += '<div class="crsec"><div class="crh">Verdict <span class="phasetag">' + phase + '</span></div><p><b>' + esc(verdictWords(best.score, col)) + '</b> <span class="small muted">(' + esc(whiteEval(best.score, col)) + ')</span>' + (reasons.length && Math.abs(best.score) >= 35 ? ', mainly because of ' + esc(reasons.join(' and ')) + '.' : '.') + '</p></div>';
+  var pic = mine.slice(0, 2).map(function (x) { return '<li><b>' + esc(sideWord(col)) + '\'s trump, ' + esc(x.title.toLowerCase()) + ':</b> ' + esc(x.text) + '</li>'; })
+    .concat(theirs.slice(0, 2).map(function (x) { return '<li><b>' + esc(sideWord(1 - col)) + '\'s trump, ' + esc(x.title.toLowerCase()) + ':</b> ' + esc(x.text) + '</li>'; }))
+    .concat(imbs.filter(function (x) { return x.adv < 0; }).slice(0, 1).map(function (x) { return '<li><b>' + esc(x.title) + ':</b> ' + esc(x.text) + '</li>'; }));
+  if (pic.length) h += '<div class="crsec"><div class="crh">The picture</div><ul>' + pic.join('') + '</ul></div>';
+  var tn = null; try { tn = tacticNote(pos, best.m); } catch (e) { }
+  var pl = planOfLine(pos, best, phase), san = sanOf(pos, best.m);
+  h += '<div class="crsec t2row first"><div class="crh">Top engine try ' + (tn ? '<span class="tactag">' + esc(tn.name) + '</span>' : '') + '</div>' +
+    '<p>' + (tn ? tn.html : '<b>' + esc(san) + '</b> ' + esc(moveIdea(pos, best.m, phase)) + intentOf(pos, best) + '.') + '</p>' +
+    (pl.steps.length ? '<p><span class="muted">The idea:</span> ' + pl.steps.join('; ') + '.' + (pl.result ? ' <b>' + esc(pl.result) + '</b>' : '') + '</p>' : '') +
+    '<p class="small t2line"><span class="muted">Engine line:</span> ' + esc(lineSan(pos, best.line)) + ' <span class="muted">(' + esc(whiteEval(best.score, col)) + ')</span></p></div>';
+  var alts = list.slice(1);
+  if (alts.length) {
+    h += '<div class="crsec"><div class="crh">' + (alts.every(function (c) { return best.score - c.score < 30; }) ? 'Also good' : 'The alternatives') + '</div><ul>' + alts.map(function (c) {
+      var gap = best.score - c.score, s2 = sanOf(pos, c.m), t2 = null; try { t2 = tacticNote(pos, c.m); } catch (e) { }
+      var head = '<b>' + esc(s2) + '</b> <span class="small muted">(' + esc(whiteEval(c.score, col)) + ')</span> ';
+      if (gap < 30) return '<li>' + head + 'is just as good: it ' + esc(t2 ? 'is a ' + t2.name.toLowerCase() : moveIdea(pos, c.m, phase)) + '. <span class="small muted">' + esc(lineSan(pos, c.line)) + '</span></li>';
+      return '<li>' + head + 'is ' + (gap < 100 ? 'a bit' : gap < 250 ? 'clearly' : 'much') + ' weaker: ' + esc(whyWorse(pos, best, c)) + '. <span class="small muted">' + esc(lineSan(pos, c.line)) + '</span></li>';
+    }).join('') + '</ul></div>';
+  }
+  var steps = [], p = pos, k = 0;
+  best.line.forEach(function (m) { if ((m.p >> 3) === col && k < 3) { steps.push(sanOf(p, m)); k++; } p = makeMove(p, m); });
+  var longer = '';
+  if (!tn) { var key = mine[0] || theirs[0]; if (key) { var tip = planTip(key.key, pos, col, key); if (tip) longer = ' After that: ' + tip; } }
+  h += '<div class="crsec"><div class="crh">' + (you ? 'Your practical plan' : 'What ' + sideWord(col) + ' wants to do') + '</div><p>' + (tn ? 'Play the tactic first: ' : 'Next few moves: ') + '<b>' + esc(steps.join(', then ')) + '</b>.' + (tn ? ' General plans can wait until the material is collected.' : esc(longer)) + '</p>' + (phase === 'Endgame' && !tn ? endgamePlanHtml(pos) : '') + '</div>';
+  return h;
+}
+function stratFullHtml(pos, side, bestUci) {
+  var fen = toFEN(pos), key = 't2-' + Math.random().toString(36).slice(2), you = side === pos.turn;
+  var head = '<h3>' + (you ? 'What\'s the plan for ' : 'Watch out: what ') + sideWord(pos.turn) + (you ? '?' : ' wants') + '</h3>';
+  if (!playable(pos)) return head + '<p class="muted">' + esc(gameStatus(pos)) + '.</p>';
+  var c = TOP2[fen];
+  if (c && c.list) return head + coachReport(pos, side, c.list);
+  top2(fen, function (list) { $$('[data-t2="' + key + '"]').forEach(function (el) { el.innerHTML = coachReport(pos, side, list); }); });
+  return head + '<div data-t2="' + key + '"><p class="small muted">Asking the engine for its three best moves and their lines…</p></div>';
+}
+function strategyPlanHtml(pos, side, bestUci) { return stratFullHtml(pos, side, bestUci); }
 /* ===== Analysis board: free play from any position, board editor, FEN / PGN in and out, live engine ===== */
 function fenError(fen) {
   var p = String(fen || '').trim().split(/\s+/), rows, i, kings = [0, 0];
@@ -2524,7 +2706,7 @@ function viewBoard(parts) {
   function stratTab() {
     var el = $('#t-str'); if (!el) return; if (editing) { el.innerHTML = '<p class="small muted">Finish editing the position to see strategy notes.</p>'; return; }
     var p = pos();
-    try { el.innerHTML = stratFullHtml(p, p.turn, (ecache[toFEN(p)] || {}).b) + (engineOn && !ecache[toFEN(p)] && playable(p) ? '<p class="small muted">The engine\'s move appears here once it has finished thinking.</p>' : ''); } catch (e) { el.innerHTML = '<p class="muted">No strategy notes for this position.</p>'; }
+    try { el.innerHTML = stratFullHtml(p, p.turn, (ecache[toFEN(p)] || {}).b); } catch (e) { el.innerHTML = '<p class="muted">No strategy notes for this position.</p>'; }
   }
   function showTab(k) {
     tabNow = k;
