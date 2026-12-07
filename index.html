@@ -4687,7 +4687,7 @@ var StudyDB = {
   get: function (k) {
     var isIdx = /:idx$/.test(k);
     return LocalStudyDB.get(k).then(function (loc) {
-      if (loc != null && !isIdx) return loc;
+      if (loc != null && !isIdx) { StudyDB.ensureUp(k, loc); return loc; }
       return StudyCloud.get(k).then(function (cl) {
         if (cl === undefined) return loc != null ? loc : (StudyCloud.ok() ? undefined : null);
         if (cl === null) {
@@ -4698,11 +4698,27 @@ var StudyDB = {
           }
           return loc;
         }
+        /* a list: keep collections this device added that never reached the cloud (not ones deleted elsewhere) */
+        if (isIdx && Array.isArray(cl) && Array.isArray(loc) && StudyCloud.ok()) {
+          var base2 = k.replace(/:idx$/, ''), have = {}, extra = [];
+          cl.forEach(function (c) { have[c.id] = 1; });
+          loc.forEach(function (c) { var f = 'rooklab.up.' + Acct.sess.user.id + '.' + base2 + ':c:' + c.id; var up = false; try { up = !!localStorage.getItem(f); } catch (e) { } if (!have[c.id] && !up) extra.push(c); });
+          if (extra.length) {
+            cl = cl.concat(extra); StudyCloud.put(k, cl).then(cloudWarn);
+            extra.forEach(function (c) { LocalStudyDB.get(base2 + ':c:' + c.id).then(function (rec) { if (rec) StudyDB.ensureUp(base2 + ':c:' + c.id, rec); }); });
+          }
+        }
         return LocalStudyDB.set(k, cl).then(function () { return cl; });
       });
     });
   },
-  set: function (k, v) { return LocalStudyDB.set(k, v).then(function () { StudyCloud.put(k, v).then(cloudWarn); }); },
+  /* make sure a file this device already had is also in the cloud (once per device and file) */
+  ensureUp: function (k, v) {
+    if (!StudyCloud.ok()) return; var flag = 'rooklab.up.' + Acct.sess.user.id + '.' + k;
+    try { if (localStorage.getItem(flag)) return; } catch (e) { return; }
+    StudyCloud.put(k, v).then(function (ok) { if (ok) { try { localStorage.setItem(flag, '1'); } catch (e) { } } });
+  },
+  set: function (k, v) { return LocalStudyDB.set(k, v).then(function () { StudyCloud.put(k, v).then(function (ok) { cloudWarn(ok); if (ok && StudyCloud.ok()) { try { localStorage.setItem('rooklab.up.' + Acct.sess.user.id + '.' + k, '1'); } catch (e) { } } }); }); },
   del: function (k) { return LocalStudyDB.del(k).then(function () { StudyCloud.del(k); }); }
 };
 function fixText(t) {
