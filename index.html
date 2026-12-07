@@ -4642,11 +4642,68 @@ function isStudyAdmin() {
   return sha256Hex(e).then(function (h) { return (studyAdminCache[e] = STUDY_ADMINS.indexOf(h) >= 0); }).catch(function () { return false; });
 }
 function paintStudyNav() { isStudyAdmin().then(function (ok) { ['#navstudy', '#navtraps', '#navwood'].forEach(function (id) { var a = $(id); if (a) a.hidden = !ok; }); }); }
-var StudyDB = {
+var LocalStudyDB = {
   open: function () { return new Promise(function (res, rej) { var r = indexedDB.open('rooklab-study', 1); r.onupgradeneeded = function () { r.result.createObjectStore('files'); }; r.onsuccess = function () { res(r.result); }; r.onerror = function () { rej(r.error); }; }); },
   get: function (k) { return this.open().then(function (db) { return new Promise(function (res) { var q = db.transaction('files').objectStore('files').get(k); q.onsuccess = function () { res(q.result || null); }; q.onerror = function () { res(null); }; }); }); },
   set: function (k, v) { return this.open().then(function (db) { return new Promise(function (res) { var t = db.transaction('files', 'readwrite'); t.objectStore('files').put(v, k); t.oncomplete = function () { res(true); }; t.onerror = function () { res(false); }; }); }); },
   del: function (k) { return this.open().then(function (db) { return new Promise(function (res) { var t = db.transaction('files', 'readwrite'); t.objectStore('files').delete(k); t.oncomplete = function () { res(true); }; }); }); }
+};
+
+/* ===== Private files in the admin's own cloud space (Supabase Storage, private bucket "study").
+   Each account can only read and write its own folder (<user id>/...), so a PGN loaded once
+   is available on every device where the same account signs in. The browser keeps a local copy. */
+var StudyCloud = {
+  bucket: 'study', lastErr: '',
+  ok: function () { return typeof Acct !== 'undefined' && Acct.enabled() && Acct.sess && Acct.sess.user && location.protocol.indexOf('http') === 0; },
+  url: function (k) { return ACCOUNT.supabaseUrl + '/storage/v1/object/' + this.bucket + '/' + Acct.sess.user.id + '/' + String(k).replace(/[^A-Za-z0-9._-]/g, '_') + '.json'; },
+  /* resolves the value, null when the file does not exist, or undefined when the cloud could not be reached */
+  get: function (k) {
+    var self = this; if (!this.ok()) return Promise.resolve(undefined);
+    return Acct.ensure().then(function (ok) {
+      if (!ok) return undefined;
+      return fetch(self.url(k), { headers: Acct.hdr(), cache: 'no-store' }).then(function (r) {
+        if (r.status === 400 || r.status === 404) return null;
+        if (!r.ok) { self.lastErr = 'read ' + r.status; return undefined; }
+        return r.json();
+      });
+    }).catch(function () { return undefined; });
+  },
+  put: function (k, v) {
+    var self = this; if (!this.ok()) return Promise.resolve(false);
+    return Acct.ensure().then(function (ok) {
+      if (!ok) return false;
+      return fetch(self.url(k), { method: 'POST', headers: Object.assign(Acct.hdr(), { 'Content-Type': 'application/json', 'x-upsert': 'true' }), body: JSON.stringify(v) })
+        .then(function (r) { if (!r.ok) { self.lastErr = 'write ' + r.status; return false; } return true; });
+    }).catch(function () { return false; });
+  },
+  del: function (k) {
+    var self = this; if (!this.ok()) return Promise.resolve(false);
+    return Acct.ensure().then(function (ok) { if (!ok) return false; return fetch(self.url(k), { method: 'DELETE', headers: Acct.hdr() }).then(function (r) { return r.ok; }); }).catch(function () { return false; });
+  }
+};
+function cloudWarn(ok) { if (!ok && StudyCloud.ok()) toast('Saved on this device, but the cloud copy failed (' + (StudyCloud.lastErr || 'offline') + '). Check the Supabase "study" bucket.'); }
+var StudyDB = {
+  /* lists (":idx") are read from the cloud first so every device sees new collections; files are read locally first */
+  get: function (k) {
+    var isIdx = /:idx$/.test(k);
+    return LocalStudyDB.get(k).then(function (loc) {
+      if (loc != null && !isIdx) return loc;
+      return StudyCloud.get(k).then(function (cl) {
+        if (cl === undefined) return loc != null ? loc : (StudyCloud.ok() ? undefined : null);
+        if (cl === null) {
+          /* first time on the cloud: upload what this device already has */
+          if (loc != null) {
+            StudyCloud.put(k, loc).then(cloudWarn);
+            if (isIdx && Array.isArray(loc)) { var base = k.replace(/:idx$/, ''); loc.forEach(function (c) { LocalStudyDB.get(base + ':c:' + c.id).then(function (rec) { if (rec) StudyCloud.put(base + ':c:' + c.id, rec); }); }); }
+          }
+          return loc;
+        }
+        return LocalStudyDB.set(k, cl).then(function () { return cl; });
+      });
+    });
+  },
+  set: function (k, v) { return LocalStudyDB.set(k, v).then(function () { StudyCloud.put(k, v).then(cloudWarn); }); },
+  del: function (k) { return LocalStudyDB.del(k).then(function () { StudyCloud.del(k); }); }
 };
 function fixText(t) {
   t = String(t || '').replace(/@@StartBracket@@/g, '(').replace(/@@EndBracket@@/g, ')').replace(/StartBracket/g, '(').replace(/EndBracket/g, ')').replace(/\[%[^\]]*\]/g, '').replace(/\s+/g, ' ').trim();
@@ -4710,10 +4767,17 @@ function viewWoodpecker() {
   var v = $('#view'), alive = true, puzzles = null, board = null, timerI = null, P = null, step = 0, wrong = false, shownSol = false, tickAt = 0, busyMove = false;
   v.innerHTML = '<section class="page"><p class="muted">Checking access…</p></section>';
   function W() { store.wp = store.wp || { level: 0, sets: {} }; return store.wp; }
+  var wpUpT = null;
+  function saveWP() { W().updated = Date.now(); save(); clearTimeout(wpUpT); wpUpT = setTimeout(function () { StudyCloud.put('wp:progress', W()); }, 1500); }
   isStudyAdmin().then(function (ok) {
     if (!alive) return;
     if (!ok) { v.innerHTML = '<section class="page"><h1>Not available</h1><p class="muted">This page is not available for your account.</p><a class="btn" href="#/home">Back to RookLab</a></section>'; return; }
-    StudyDB.get('wp:pgn').then(function (rec) { if (!alive) return; if (!rec) drawLoad(); else { puzzles = parseBook(rec.text); home(); } });
+    /* progress: take whichever copy (this device or the cloud) was changed last */
+    StudyCloud.get('wp:progress').then(function (cl) {
+      if (cl && cl.sets && (cl.updated || 0) > (W().updated || 0)) { store.wp = cl; saveWP(); }
+      else if (cl === null && store.wp) StudyCloud.put('wp:progress', W());
+      return StudyDB.get('wp:pgn');
+    }).then(function (rec) { if (!alive) return; if (!rec) drawLoad(rec === undefined ? 'Could not reach your cloud copy. Check your connection, or open the PGN again.' : ''); else { puzzles = parseBook(rec.text); home(); } });
   });
   function parseBook(text) {
     var by = {}; WP_LEVELS.forEach(function (L) { by[L.key] = []; });
@@ -4775,19 +4839,19 @@ function viewWoodpecker() {
     }
     h += '</section>';
     v.innerHTML = h;
-    $$('.wplv').forEach(function (b) { b.onclick = function () { if (b.disabled) return; W().level = +b.dataset.i; save(); home(); }; });
+    $$('.wplv').forEach(function (b) { b.onclick = function () { if (b.disabled) return; W().level = +b.dataset.i; saveWP(); home(); }; });
     $$('[data-size]').forEach(function (b) {
       b.onclick = function () {
         var list = (puzzles[L.key] || []).slice(), k = +b.dataset.size;
         for (var i = list.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = list[i]; list[i] = list[j]; list[j] = t; }
         var ids = list.slice(0, k).map(function (g) { return g.no; }).sort(function (a, b) { return a - b; });
-        W().sets[L.key] = { ids: ids, created: Date.now(), cycles: [{ start: Date.now(), end: 0, ms: 0, i: 0, pts: 0, max: 0 }] }; save(); home();
+        W().sets[L.key] = { ids: ids, created: Date.now(), cycles: [{ start: Date.now(), end: 0, ms: 0, i: 0, pts: 0, max: 0 }] }; saveWP(); home();
       };
     });
     var b1 = $('#wpgo'); if (b1) b1.onclick = function () { solve(L); };
-    var b2 = $('#wpnewc'); if (b2) b2.onclick = function () { setOf(L).cycles.push({ start: Date.now(), end: 0, ms: 0, i: 0, pts: 0, max: 0 }); save(); solve(L); };
-    var b3 = $('#wpnext'); if (b3) b3.onclick = function () { W().level++; save(); home(); };
-    var b4 = $('#wpreset'); if (b4) b4.onclick = function () { if (!b4.dataset.sure) { b4.dataset.sure = '1'; b4.textContent = 'Click again to drop this set and its cycle history'; return; } delete W().sets[L.key]; save(); home(); };
+    var b2 = $('#wpnewc'); if (b2) b2.onclick = function () { setOf(L).cycles.push({ start: Date.now(), end: 0, ms: 0, i: 0, pts: 0, max: 0 }); saveWP(); solve(L); };
+    var b3 = $('#wpnext'); if (b3) b3.onclick = function () { W().level++; saveWP(); home(); };
+    var b4 = $('#wpreset'); if (b4) b4.onclick = function () { if (!b4.dataset.sure) { b4.dataset.sure = '1'; b4.textContent = 'Click again to drop this set and its cycle history'; return; } delete W().sets[L.key]; saveWP(); home(); };
     $('#wpreload').onclick = function () { StudyDB.del('wp:pgn').then(function () { drawLoad(); }); };
   }
   /* ---- solving ---- */
@@ -4799,13 +4863,13 @@ function viewWoodpecker() {
       var el = $('#wpclock'); if (el) el.textContent = wpFmt(C.ms);
     }, 1000);
   }
-  function stopTimer() { if (timerI) { clearInterval(timerI); timerI = null; save(); } }
+  function stopTimer() { if (timerI) { clearInterval(timerI); timerI = null; saveWP(); } }
   function keyEnd(nodes) { var e = -1; nodes.forEach(function (n, i) { if (n.comments.join(' ').indexOf('✔') >= 0) e = i; }); return e >= 0 ? e : nodes.length - 1; }
   function solve(L) {
     var s = setOf(L), C = s.cycles[s.cycles.length - 1];
-    if (C.i >= s.ids.length) { C.end = C.end || Date.now(); save(); home(); return; }
+    if (C.i >= s.ids.length) { C.end = C.end || Date.now(); saveWP(); home(); return; }
     var no = s.ids[C.i], g = (puzzles[L.key] || []).filter(function (x) { return x.no === no; })[0];
-    if (!g) { C.i++; save(); solve(L); return; }
+    if (!g) { C.i++; saveWP(); solve(L); return; }
     var T = studyParse(g), main = T.nodes.filter(function (n) { return n.main; }), end = keyEnd(main), side = T.pos.turn;
     var src = (T.comments.join(' ').match(/\d+\.\s*[^,]+(?:,\s*[^,]+)?(?:\d{4})?/) || [''])[0];
     P = { L: L, s: s, C: C, g: g, T: T, main: main, end: end, side: side, pts: 0, max: 0, missed: false };
@@ -4853,7 +4917,7 @@ function viewWoodpecker() {
   function finish(solved, solTxt) {
     var C = P.C; C.pts += solved && !P.missed ? P.pts : (solved ? Math.max(0, P.pts) : 0); C.max += P.max;
     if (!solTxt) { var out = []; P.main.slice(0, P.end + 1).forEach(function (n, i) { out.push((n.before.turn === 0 ? n.before.full + '. ' : (i === 0 ? n.before.full + '... ' : '')) + n.san); }); solTxt = out.join(' '); }
-    C.i++; if (C.i >= P.s.ids.length) C.end = Date.now(); save();
+    C.i++; if (C.i >= P.s.ids.length) C.end = Date.now(); saveWP();
     say((solved && !P.missed ? '<p class="wpok">&#10003; Solved!</p>' : solved ? '<p class="wpok">Solved after a miss.</p>' : '<p class="wpbad">Solution shown.</p>') + '<p class="small"><span class="muted">Book line:</span> ' + esc(solTxt) + '</p>' + (C.end ? '<p><b>Cycle complete in ' + wpFmt(C.ms) + '!</b></p>' : ''));
     $('#wpsol').hidden = true; $('#wpnx').hidden = false; $('#wpnx').textContent = C.end ? 'See your cycle results' : 'Next exercise';
     $('#wpnx').focus();
@@ -4885,7 +4949,7 @@ function viewStudy(lib) {
   function niceName(n) { return String(n || 'Collection').split(',')[0].replace(/\.(pgn|txt)$/i, '').replace(/[_]+/g, ' ').trim(); }
   function openColl(id) {
     StudyDB.get(L.key + ':c:' + id).then(function (rec) {
-      if (!alive) return; if (!rec) { colls = colls.filter(function (c) { return c.id !== id; }); StudyDB.set(L.key + ':idx', colls); if (colls.length) openColl(colls[0].id); else drawEmpty(); return; }
+      if (!alive) return; if (rec === undefined) { toast('Could not reach your cloud copy of this collection. Check your connection.'); return; } if (!rec) { colls = colls.filter(function (c) { return c.id !== id; }); StudyDB.set(L.key + ':idx', colls); if (colls.length) openColl(colls[0].id); else drawEmpty(); return; }
       cid = id; try { localStorage.setItem(lastKey, id); } catch (e) { }
       games = splitAll(rec); gi = -1; draw(rec.name);
     });
