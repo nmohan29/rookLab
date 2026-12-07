@@ -54,7 +54,7 @@ body.wide main{max-width:1500px}
 .wpgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:16px;align-items:start}@media(max-width:860px){.wpgrid{grid-template-columns:1fr}}
 .wpbig{font-size:20px;font-weight:700;margin:4px 0}.wpbar{height:10px;border-radius:99px;background:var(--line);overflow:hidden}.wpbar i{display:block;height:100%;background:#3a9d6a}
 .wptab{width:100%;border-collapse:collapse;font-size:14px}.wptab th,.wptab td{text-align:left;padding:6px 6px;border-bottom:1px solid var(--line)}.wptab th{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
-.wpclockbox{display:flex;flex-direction:column;align-items:flex-end}.wpclockbox b{font-size:26px;font-variant-numeric:tabular-nums}.wpok{color:#3a9d6a;font-weight:700}#view button[hidden]{display:none}.wpbad{color:#d64848;font-weight:700}
+.wpclockbox{display:flex;flex-direction:column;align-items:flex-end}.wpclockbox b{font-size:26px;font-variant-numeric:tabular-nums}.wpok{color:#3a9d6a;font-weight:700}.wcgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}.wccard{display:flex;flex-direction:column;gap:2px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:inherit;text-decoration:none}.wccard:hover{border-color:var(--accent)}.wcy{font-size:13px;color:var(--amber);font-weight:700}.wcscore{font-size:20px;margin:6px 0 12px}.wcres{display:inline-block;min-width:44px;text-align:center;border-radius:99px;padding:1px 8px;font-weight:700;font-size:13px;background:var(--line)}.wcres.w{background:#e9e4d8;color:#1c1712}.wcres.l{background:#2a2320;color:#fff;border:1px solid #555}.wcact{white-space:nowrap}.wcact .b{margin-right:4px}#view button[hidden]{display:none}.wpbad{color:#d64848;font-weight:700}
 .evalwrap{display:flex;gap:8px;align-items:stretch}
 .ebar{width:22px;border-radius:6px;overflow:hidden;background:#3b3631;position:relative;border:1px solid var(--line);flex:none}
 .ebar .w{position:absolute;left:0;right:0;bottom:0;background:#f5f1ea;transition:height .25s}
@@ -507,6 +507,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--amber);outline-o
     <a href="#/middlegame" data-r="middlegame">Middlegame</a>
     <a href="#/endgame" data-r="endgame">Endgame</a>
     <a href="#/openings" data-r="openings">Openings</a>
+    <a href="#/wc" data-r="wc">World Championship</a>
     <a href="#/study" data-r="study" id="navstudy" hidden>Study</a>
     <a href="#/traps" data-r="traps" id="navtraps" hidden>Traps</a>
     <a href="#/woodpecker" data-r="woodpecker" id="navwood" hidden>Woodpecker</a>
@@ -2871,6 +2872,11 @@ function viewBoard(parts) {
   document.addEventListener('keydown', key);
   panel(); layerChips(); render(); think();
   if (parts && parts[0] === 'edit') startEdit();
+  /* a game handed over by another page (for example a World Championship game) */
+  if (parts && parts[0] === 'pgn' && window.__rlPGN) {
+    var hp = parsePGN(window.__rlPGN); window.__rlPGN = null;
+    if (hp.length) { var hb = buildGame(hp[0]); G = { start: hb.positions[0], moves: hb.moves, sans: hb.sans, positions: hb.positions }; cur = 0; refresh(); }
+  }
   if (parts && parts[0] === 'fen' && parts[1]) {
     var f = decodeURIComponent(parts[1]);
     if (!fenError(f)) { newGame(parseFEN(f)); refresh(); showTab('str'); }
@@ -4941,6 +4947,107 @@ function viewWoodpecker() {
   function next() { var C = P.C; if (C.end) { home(); return; } solve(P.L); }
   return function () { alive = false; stopTimer(); };
 }
+/* ===== World Championship: every game of every title match, loaded live from Lichess's public
+   World Championship studies and broadcasts, then replayed, analysed or reviewed in RookLab. ===== */
+var WC_MATCHES = [
+  ['1886', 'Steinitz vs. Zukertort', 's:beM3pwZa'], ['1889', 'Steinitz vs. Chigorin', 's:D9TyW8VV'], ['1890', 'Steinitz vs. Gunsberg', 's:QFkiT2sJ'],
+  ['1892', 'Steinitz vs. Chigorin II', 's:G6WWBFU0'], ['1894', 'Steinitz vs. Lasker', 's:qyDrsjZ2'], ['1896', 'Lasker vs. Steinitz II', 's:qQ60p6GU'],
+  ['1907', 'Lasker vs. Marshall', 's:2k6CI0TT'], ['1908', 'Lasker vs. Tarrasch', 's:TFFyOff1'], ['1910', 'Lasker vs. Schlechter', 's:0KNdpNQd'],
+  ['1910', 'Lasker vs. Janowski', 's:0udqWQdc'], ['1921', 'Lasker vs. Capablanca', 's:mUCqnOSS'], ['1927', 'Capablanca vs. Alekhine', 's:G5ogxOsz'],
+  ['1929', 'Alekhine vs. Bogoljubow', 's:wnoAvzBk'], ['1934', 'Alekhine vs. Bogoljubow II', 's:O9v2NaOU'], ['1935', 'Alekhine vs. Euwe', 's:vNaOB23W'],
+  ['1937', 'Alekhine vs. Euwe II', 's:CcnVF8Aj'], ['1948', 'World Championship Tournament', 's:eA8PlINJ'], ['1951', 'Botvinnik vs. Bronstein', 's:Niha8CRu'],
+  ['1954', 'Botvinnik vs. Smyslov', 's:YL4pmkIt'], ['1957', 'Botvinnik vs. Smyslov II', 's:MPkpQJkr'], ['1958', 'Botvinnik vs. Smyslov III', 's:AK4EthCc'],
+  ['1960', 'Botvinnik vs. Tal', 's:wC9lnnUr'], ['1961', 'Botvinnik vs. Tal II', 's:eN0uvvNe'], ['1963', 'Botvinnik vs. Petrosian', 's:5TfavKIP'],
+  ['1966', 'Petrosian vs. Spassky', 's:hm6ViybN'], ['1969', 'Petrosian vs. Spassky II', 's:4c6eS6SH'], ['1972', 'Spassky vs. Fischer', 's:Eyl4uwTZ'],
+  ['1978', 'Karpov vs. Korchnoi', 's:iQgHCyqA'], ['1981', 'Karpov vs. Korchnoi II', 's:G4s4xOR9'], ['1984', 'Karpov vs. Kasparov', 's:wgJ634pR'],
+  ['1985', 'Karpov vs. Kasparov II', 's:b6q7gDGK'], ['1986', 'Karpov vs. Kasparov III', 's:4S5UuAGn'], ['1987', 'Karpov vs. Kasparov IV', 's:dXHewez0'],
+  ['1990', 'Karpov vs. Kasparov V', 's:dOfsx9Cq'], ['1993', 'Kasparov vs. Short', 's:HdrEkPSF'], ['1995', 'Kasparov vs. Anand', 's:HpQRsYHb'],
+  ['2000', 'Kasparov vs. Kramnik', 's:XAbxnp53'], ['2004', 'Kramnik vs. Leko', 's:9ubc1elI'], ['2006', 'Kramnik vs. Topalov', 's:huDqpKnt'],
+  ['2007', 'World Championship Tournament', 's:LeX7mHMl'], ['2008', 'Anand vs. Kramnik', 's:HALtyMwL'], ['2010', 'Anand vs. Topalov', 's:a3SlSwsE'],
+  ['2012', 'Anand vs. Gelfand', 's:JSPeC3w6'], ['2013', 'Anand vs. Carlsen', 's:PWQ5l7ky'], ['2014', 'Anand vs. Carlsen II', 's:nurfx2OL'],
+  ['2016', 'Carlsen vs. Karjakin', 's:edeMUtJW'], ['2018', 'Carlsen vs. Caruana', 's:7WCFYt0R'], ['2021', 'Carlsen vs. Nepomniachtchi', 'b:A6snaCgb'],
+  ['2023', 'Ding vs. Nepomniachtchi', 'b:lrdHUzyS'], ['2024', 'Ding vs. Gukesh', 'b:n3yHJI5Y'], ['2026', 'Gukesh vs. Sindarov', 'b:qfkdt8mn']
+];
+var WC_WOMEN = [
+  ['1956', "Women's Championship Tournament", 's:3jHEElLY'], ['1958', 'Rubtsova vs. Bykova', 's:VnQkhwUy'], ['1959', 'Bykova vs. Zvorykina', 's:CmPAhrt7'],
+  ['1962', 'Bykova vs. Gaprindashvili', 's:45nzR0lH'], ['1965', 'Gaprindashvili vs. Kushnir', 's:TlSMeoSy'], ['1969', 'Gaprindashvili vs. Kushnir II', 's:HXq1eCqO'],
+  ['1972', 'Gaprindashvili vs. Kushnir III', 's:Zk8T60Uk'], ['1975', 'Gaprindashvili vs. Alexandria', 's:J2UsvFd1'], ['1978', 'Gaprindashvili vs. Chiburdanidze', 's:J9GGiLxm'],
+  ['1981', 'Chiburdanidze vs. Alexandria', 's:a1fbAQMn'], ['1984', 'Chiburdanidze vs. Levitina', 's:IWuGpo0U'], ['1986', 'Chiburdanidze vs. Akhmilovskaya', 's:HwxDCW4d'],
+  ['1988', 'Chiburdanidze vs. Ioseliani', 's:MHBZ6RQE'], ['1991', 'Chiburdanidze vs. Xie', 's:a2qUVLj3'], ['1993', 'Xie vs. Ioseliani', 's:XsNaAXrS'],
+  ['1996', 'Xie vs. Polgar', 's:NA28aU3x'], ['1999', 'Xie vs. Galliamova', 's:Ef87T9U8'], ['2011', 'Hou vs. Koneru', 's:sabfoIzO'],
+  ['2013', 'Ushenina vs. Hou', 's:tV9n1lY7'], ['2016', 'Muzychuk vs. Hou', 's:l8GckzzE'], ['2018', 'Tan vs. Ju', 's:fjMKuM8W'],
+  ['2020', 'Ju vs. Goryachkina', 's:8DC5cVBx'], ['2023', 'Ju vs. Lei', 'b:2adDCe7c'], ['2025', 'Ju vs. Tan II', 'b:238ze7J9']
+];
+var WC_CACHE = {};
+function wcSlug(m) { return (m[0] + '-' + m[1]).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/-+$/, ''); }
+function wcFind(slug) { var all = WC_MATCHES.concat(WC_WOMEN); for (var i = 0; i < all.length; i++) if (wcSlug(all[i]) === slug) return all[i]; return null; }
+function wcLoad(m) {
+  var src = m[2], key = 'wc:' + src;
+  if (WC_CACHE[key]) return Promise.resolve(WC_CACHE[key]);
+  var live = /^b:/.test(src) && +m[0] >= new Date().getFullYear() - 1;
+  var url = /^s:/.test(src) ? 'https://lichess.org/api/study/' + src.slice(2) + '.pgn?comments=false&variations=false&clocks=false' : 'https://lichess.org/api/broadcast/' + src.slice(2) + '.pgn';
+  function fromNet() { return fetch(url).then(function (r) { if (!r.ok) throw new Error('Lichess ' + r.status); return r.text(); }).then(function (t) { if (!live) LocalStudyDB.set(key, { text: t, at: Date.now() }); return t; }); }
+  var p = live ? fromNet() : LocalStudyDB.get(key).then(function (c) { return c && c.text ? c.text : fromNet(); });
+  return p.then(function (t) {
+    var games = studySplit(t).filter(function (g) { return /\d+\.\s*\S/.test(g.body.replace(/\{[^}]*\}/g, '')); });
+    games.forEach(function (g, i) { g.idx = i; g.text = '[' + Object.keys(g.h).map(function (k) { return k + ' "' + String(g.h[k]).replace(/"/g, "'") + '"'; }).join(']\n[') + ']\n\n' + g.body.trim(); });
+    WC_CACHE[key] = games; return games;
+  });
+}
+function wcName(s) { s = String(s || '?'); var p = s.split(','); return p.length > 1 ? p[0].trim() : s; }
+function viewWC(rest) {
+  var v = $('#view'), alive = true;
+  if (rest && rest[0]) return wcMatch(rest[0], rest[1]);
+  var women = rest && rest[0] === 'women';
+  function list(arr) {
+    var eras = {};
+    arr.forEach(function (m) { var e = +m[0] < 1948 ? 'Founding era (1886–1946)' : +m[0] < 1993 ? 'FIDE era (1948–1990)' : +m[0] < 2007 ? 'Split title (1993–2006)' : 'Modern era (2007–today)'; (eras[e] = eras[e] || []).push(m); });
+    return Object.keys(eras).reverse().map(function (e) { return '<h3 style="margin:18px 0 8px">' + e + '</h3><div class="wcgrid">' + eras[e].slice().reverse().map(function (m) { return '<a class="wccard" href="#/wc/' + wcSlug(m) + '"><span class="wcy">' + m[0] + '</span><b>' + esc(m[1]) + '</b></a>'; }).join('') + '</div>'; }).join('');
+  }
+  v.innerHTML = '<section class="page"><h1>World Championship</h1><p class="muted" style="max-width:760px">Every game of every World Championship match, from Steinitz–Zukertort in 1886 to today. Open a match, play through any game, analyse it on the board or run a full RookLab review. Games come from the public Lichess World Championship collection.</p>' +
+    '<div class="tabs" style="margin:10px 0"><button class="on" data-wc="open">World Championship</button><button data-wc="women">Women\'s World Championship</button></div><div id="wclist">' + list(WC_MATCHES) + '</div></section>';
+  $$('[data-wc]').forEach(function (b) { b.onclick = function () { $$('[data-wc]').forEach(function (x) { x.classList.toggle('on', x === b); }); $('#wclist').innerHTML = list(b.dataset.wc === 'women' ? WC_WOMEN : WC_MATCHES); }; });
+  return function () { alive = false; };
+}
+function wcMatch(slug, gsel) {
+  var v = $('#view'), alive = true, m = wcFind(slug);
+  if (!m) { v.innerHTML = '<section class="page"><h1>Match not found</h1><a class="btn" href="#/wc">All matches</a></section>'; return; }
+  v.innerHTML = '<section class="page"><a href="#/wc" class="small">&larr; All World Championship matches</a><h1>' + m[0] + ' · ' + esc(m[1]) + '</h1><div id="wcm"><p class="muted">Loading the games from Lichess…</p></div></section>';
+  wcLoad(m).then(function (games) {
+    if (!alive) return;
+    var score = {};
+    games.forEach(function (g) {
+      var w = wcName(g.h.White), b = wcName(g.h.Black), r = g.h.Result;
+      score[w] = score[w] || 0; score[b] = score[b] || 0;
+      if (r === '1-0') score[w] += 1; else if (r === '0-1') score[b] += 1; else if (r === '1/2-1/2') { score[w] += .5; score[b] += .5; }
+    });
+    var ppl = Object.keys(score).sort(function (a, b) { return score[b] - score[a]; });
+    var fmt = function (x) { return String(x).replace('.5', '½').replace(/^0½$/, '½'); };
+    var head = ppl.length === 2 ? '<p class="wcscore"><b>' + esc(ppl[0]) + '</b> ' + fmt(score[ppl[0]]) + ' – ' + fmt(score[ppl[1]]) + ' <b>' + esc(ppl[1]) + '</b> <span class="small muted">(' + games.length + ' games' + (games.some(function (g) { return g.h.Result === '*'; }) ? ', match in progress' : '') + ')</span></p>' : '<p class="muted">' + games.length + ' games · ' + ppl.length + ' players</p>';
+    var rows = games.map(function (g, i) {
+      var r = g.h.Result || '*', cls = r === '1-0' ? 'w' : r === '0-1' ? 'l' : r === '*' ? '' : 'd';
+      var plies = (g.body.replace(/\{[^}]*\}/g, '').match(/\b(?:[KQRBN]?[a-h]?[1-8]?x?[a-h][1-8](?:=?[QRBN])?|O-O(?:-O)?)[+#]?/g) || []).length;
+      var rd = g.h.Round && g.h.Round !== '?' && g.h.Round !== '-' ? g.h.Round : String(i + 1);
+      var ttl = /tie|rapid|blitz|armageddon/i.test((g.h.Event || '') + (g.h.ChapterName || '')) ? ' <span class="tag">tiebreak</span>' : '';
+      return '<tr><td>' + esc(rd) + ttl + '</td><td>' + esc(wcName(g.h.White)) + '</td><td>' + esc(wcName(g.h.Black)) + '</td><td><span class="wcres ' + cls + '">' + esc(r.replace('1/2-1/2', '½–½')) + '</span></td><td class="small muted">' + esc(g.h.Opening || g.h.ECO || '') + '</td><td class="small muted">' + Math.ceil(plies / 2) + '</td><td class="wcact">' +
+        (plies ? '<button class="b sm" data-an="' + i + '">Analyse</button><button class="b alt sm" data-rv="' + i + '">Review</button>' : '<span class="small muted">not played yet</span>') + '</td></tr>';
+    }).join('');
+    $('#wcm').innerHTML = head + '<div class="card" style="overflow:auto"><table class="wptab wctab"><tr><th>Game</th><th>White</th><th>Black</th><th>Result</th><th>Opening</th><th>Moves</th><th></th></tr>' + rows + '</table></div>' +
+      '<p class="small muted">Analyse opens the game on the Analysis board with the engine and Strategy. Review runs a full RookLab game review (accuracy, mistakes and coach notes) and saves it under Review.</p>';
+    $$('[data-an]').forEach(function (b) { b.onclick = function () { window.__rlPGN = games[+b.dataset.an].text; location.hash = '#/board/pgn'; }; });
+    $$('[data-rv]').forEach(function (b) {
+      b.onclick = function () {
+        var g = games[+b.dataset.rv], link = g.h.ChapterURL || g.h.GameURL || ('https://lichess.org/rooklab-wc/' + slug + '/' + g.idx);
+        var have = store.games.filter(function (x) { return x.key === link; })[0];
+        if (have) { location.hash = '#/analyze/' + have.id + (have.analysis ? '' : '/go'); return; }
+        var t = g.text.replace(/^\[Link "[^"]*"\]\n?/m, '');
+        var ids = addGamesFromPGN('[Link "' + link + '"]\n' + t, 'World Championship ' + m[0]);
+        if (ids.length) location.hash = '#/analyze/' + ids[0] + '/go'; else toast('Could not read that game.');
+      };
+    });
+  }).catch(function (e) { if (alive) $('#wcm').innerHTML = '<p class="muted">Could not load the games from Lichess (' + esc(e.message) + '). Check your connection and try again.</p>'; });
+  return function () { alive = false; };
+}
 function viewTraps() { return viewStudy('traps'); }
 function viewStudy(lib) {
   var L = STUDY_LIBS[lib] || STUDY_LIBS.study;
@@ -5109,7 +5216,7 @@ function viewStudy(lib) {
   return function () { alive = false; etok++; };
 }
 
-var routes = { study: function () { return viewStudy('study'); }, traps: viewTraps, woodpecker: viewWoodpecker, kids: viewKids, strategy: viewStrategy, structures: viewStructures, middlegame: viewMiddlegame, endgame: viewEndgame, about: viewAbout, home: viewHome, play: viewPlay, analyze: viewAnalyze, board: viewBoard, train: viewTrain, coach: viewCoach, openings: viewOpenings, account: viewAccount, settings: viewSettings };
+var routes = { wc: viewWC, study: function () { return viewStudy('study'); }, traps: viewTraps, woodpecker: viewWoodpecker, kids: viewKids, strategy: viewStrategy, structures: viewStructures, middlegame: viewMiddlegame, endgame: viewEndgame, about: viewAbout, home: viewHome, play: viewPlay, analyze: viewAnalyze, board: viewBoard, train: viewTrain, coach: viewCoach, openings: viewOpenings, account: viewAccount, settings: viewSettings };
 var cleanup = null;
 function route() {
   if (cleanup) { try { cleanup(); } catch (e) { } cleanup = null; }
