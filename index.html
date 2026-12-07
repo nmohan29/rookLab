@@ -502,6 +502,10 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--amber);outline-o
 .bwrap .ebar .el.bot{bottom:4px;top:auto}.bwrap .ebar .el.top{top:4px;bottom:auto}
 .bwrap .ebar .el.onw{color:#1d1815}.bwrap .ebar .el.onb{color:#f6f1e8}
 @media (max-width:600px){.bwrap{gap:5px}.bwrap .ebar{width:18px}.bwrap .ebar .el{font-size:8px}}
+
+.mvc[data-mv]{cursor:pointer}.mvc[data-mv]:hover{background:rgba(58,157,106,.18)}
+.mvc{font-weight:800;padding:0 1px;border-bottom:2px solid #3a9d6a;border-radius:2px;white-space:nowrap}
+.dstory p{font-size:16px;line-height:1.6;margin:0 0 10px}
 </style>
 </head>
 <body>
@@ -2308,7 +2312,7 @@ function tacticNote(pos, m) {
    For every position the engine is asked for its best move and its best alternative (same depth),
    and each is explained: the tactic it carries, or the plan it serves in this phase of the game. */
 var TOP2 = {};
-var TOP2_WANT = null;
+var TOP2_WANT = null, STORY_WANT = null;
 /* Only the position on screen matters: when the user moves on, queued Strategy jobs for other positions are dropped
    and their half-finished work is forgotten (it restarts if the user comes back). */
 function top2(fen, done) {
@@ -2318,7 +2322,7 @@ function top2(fen, done) {
   if (TOP2_WANT !== ck) {
     TOP2_WANT = ck;
     var stale = {};
-    Engine.queue = Engine.queue.filter(function (j) { if (j.keep && j.keep !== ck) { stale[j.keep] = 1; return false; } return true; });
+    Engine.queue = Engine.queue.filter(function (j) { if (j.keep && j.keep !== ck && j.keep !== 'story:' + STORY_WANT) { stale[j.keep] = 1; return false; } return true; });
     Object.keys(TOP2).forEach(function (k) { if (k !== ck && !TOP2[k].list) delete TOP2[k]; });
     c = TOP2[ck];
   }
@@ -2531,6 +2535,157 @@ function coachReport(pos, side, list) {
   if (!tn) { var key = mine[0] || theirs[0]; if (key) { var tip = planTip(key.key, pos, col, key); if (tip) longer = ' After that: ' + tip; } }
   h += '<div class="crsec"><div class="crh">' + (you ? 'Your practical plan' : 'What ' + sideWord(col) + ' wants to do') + '</div><p>' + (tn ? 'Play the tactic first: ' : 'Next few moves: ') + '<b>' + esc(steps.join(', then ')) + '</b>.' + (tn ? ' General plans can wait until the material is collected.' : esc(longer)) + '</p>' + (phase === 'Endgame' && !tn ? endgamePlanHtml(pos) : '') + '</div>';
   return h;
+}
+
+/* ===== Move story: a short, concrete narrative of a move (in the style of a commentator):
+   what it attacks, why the tempting reply fails (with the engine's refutation line),
+   what the opponent must play instead and what follows. Uses the Strategy engine result. */
+var DSTORY = {};
+function shortName(n, col) {
+  n = String(n || '').trim();
+  if (!n || n === '?' || /^(white|black|you|me)$/i.test(n)) return col === 0 ? 'White' : 'Black';
+  if (n.indexOf(',') > 0) return n.split(',')[0].trim();
+  var w = n.split(/\s+/).filter(function (x) { return x.replace(/\./g, '').length > 1; });
+  if (!w.length) return n;
+  if (w.length === 1) return w[0];
+  return w[w.length - 1];
+}
+function dsChip(t, mv) { return '<b class="mvc"' + (mv ? ' data-mv="' + mv.f + ',' + mv.t + '"' : '') + '>' + esc(t) + '</b>'; }
+function dsLine(pos, line) {
+  var out = [], p = pos;
+  line.forEach(function (m, k) { var n = p.turn === 0 ? p.full + '.' : (k === 0 ? p.full + '...' : ''); out.push(dsChip(n + sanOf(p, m), m)); p = makeMove(p, m); });
+  return out.join(' ');
+}
+function dsUciLine(pos, first, pv, max) {
+  var line = [], p = pos;
+  if (first) { line.push(first); p = makeMove(p, first); }
+  for (var k = 0; pv && k < pv.length && line.length < max; k++) { var mm = moveFromUciSafe(p, typeof pv[k] === 'string' ? pv[k] : uci(pv[k])); if (!mm) break; line.push(mm); p = makeMove(p, mm); }
+  return line;
+}
+/* the line up to where the fighting stops (two quiet plies in a row) */
+function dsCut(pos, line) {
+  var p = pos, quiet = 0;
+  for (var i = 0; i < line.length; i++) { p = makeMove(p, line[i]); quiet = (line[i].c || inCheck(p)) ? 0 : quiet + 1; if (quiet >= 2) return line.slice(0, i); }
+  return line;
+}
+/* what a line achieves for `col`, in words ('winning the queen'), or '' */
+function dsOutcome(pos, line, col, score) {
+  var p = pos, base = matOf(pos, col) - matOf(pos, 1 - col), took = 0, diffs = [];
+  var quiet = 0;
+  for (var i = 0; i < line.length; i++) {
+    var m = line[i]; if (m.c && (m.p >> 3) === col) took = Math.max(took, m.c & 7); p = makeMove(p, m); diffs.push(matOf(p, col) - matOf(p, 1 - col) - base);
+    quiet = (m.c || inCheck(p)) ? 0 : quiet + 1; if (quiet >= 2) break;
+  }
+  if (gameStatus(p) === 'checkmate') return 'and it is checkmate';
+  if (score != null && Math.abs(score) > MATE - 100 && score > 0) return 'with a forced mate';
+  var g = diffs.length ? diffs[diffs.length - 1] : 0, lm = line[line.length - 1];
+  if (lm && lm.c && (lm.p >> 3) === col && attMap(p)[1 - col][lm.t].length) g -= PV[lm.p & 7];   /* the last capture can be taken back */
+  if (g >= 7 && took === 5) return 'winning the queen';
+  if (g >= 4) return took === 4 ? 'winning a rook' : 'winning a lot of material';
+  if (g >= 2.5) return 'winning a piece';
+  if (g >= 1.5 && took === 4) return 'winning the exchange';
+  if (g >= 0.8) return 'winning a pawn';
+  if (score != null && score >= 300) return 'with a winning position';
+  return '';
+}
+function dsOpening(before, m, names) {
+  var after = makeMove(before, m), col = m.p >> 3, en = 1 - col, t = m.p & 7, me = names[col], op = names[en], san = sanOf(before, m);
+  var verb, A = attMap(after);
+  if (m.fl === 3 || m.fl === 4) verb = 'castles';
+  else if (m.c) verb = (t === 1 ? 'captures' : 'takes') + ' the ' + NAMES[m.c & 7] + ' on ' + sqName(m.t);
+  else if (t === 1) verb = (Math.abs((m.t >> 3) - (m.f >> 3)) === 2 || relRank(m.t, col) >= 4 ? 'thrusts the ' : 'pushes the ') + fileName(m.t) + '-pawn forward';
+  else verb = 'brings the ' + NAMES[t] + ' to ' + sqName(m.t);
+  if (m.pr) verb = 'promotes to a ' + NAMES[m.pr];
+  var bits = [];
+  if (inCheck(after)) { if (gameStatus(after) === 'checkmate') return me + ' ' + verb + ' with ' + dsChip(san, m) + ', and it is checkmate.'; bits.push('giving check'); }
+  var hits = attacksFrom(after.b, m.t).filter(function (x) { var q = after.b[x]; return q && (q >> 3) === en && (q & 7) !== 6 && (q & 7) !== 1 && (PV[q & 7] > PV[t] || !A[en][x].length); });
+  hits.sort(function (a, b) { return PV[after.b[b] & 7] - PV[after.b[a] & 7]; });
+  if (hits.length >= 2) bits.push('forking ' + op + '\'s ' + NAMES[after.b[hits[0]] & 7] + ' on ' + dsChip(sqName(hits[0])) + ' and ' + NAMES[after.b[hits[1]] & 7] + ' on ' + dsChip(sqName(hits[1])));
+  else if (hits.length) {
+    var x = hits[0], X = after.b[x] & 7, guards = attacksFrom(after.b, x).filter(function (y) { var q = after.b[y]; return q && (q >> 3) === en && (q & 7) !== 6 && PV[q & 7] >= 3; });
+    guards.sort(function (a, b) { return PV[after.b[b] & 7] - PV[after.b[a] & 7]; });
+    var s1 = 'attacking ' + op + '\'s ' + NAMES[X] + ' on ' + dsChip(sqName(x));
+    if (guards.length) s1 += ' and deflecting it from the defence of the ' + dsChip(sqName(guards[0])) + '-' + NAMES[after.b[guards[0]] & 7];
+    bits.push(s1);
+  }
+  if (!bits.length) {
+    var idea = moveIdea(before, m, phaseName(before)).split(':')[0].split(', and')[0];
+    return me + ' plays ' + dsChip(san, m) + ': it ' + esc(idea) + '.';
+  }
+  return me + ' ' + verb + ' with ' + dsChip(san, m) + ', ' + bits.join(', ') + '.';
+}
+/* How a strong human commentator explains a move (and what Chessiro-style coaches feed their writer):
+   1) what the move does on the board, 2) the replies a human would be tempted by (grabs, checks, the obvious
+   retreat) and the engine line that refutes each, 3) the threat if the opponent ignores it (null move),
+   4) for an error, the punishing line and the better move. Every claim is checked with Stockfish. */
+function dsPlaus(after, r, m) {
+  var col = r.p >> 3, en = 1 - col, A = attMap(after), sc = 0;
+  if (r.c) sc += 1.5 + PV[r.c & 7] / 3 + (A[en][r.t].length ? 0 : 1) + (r.t === m.t ? 1 : 0);   /* every grab tempts a human */
+  var p2 = makeMove(after, r); if (inCheck(p2)) sc += 1.6;
+  if (!r.c && A[en][r.f].length && PV[r.p & 7] >= 3 && !A[en][r.t].length) sc += 1;   /* the obvious escape of an attacked piece */
+  return sc;
+}
+function deepStory(before, m, names, done, opts) {
+  opts = opts || {};
+  var after = makeMove(before, m), col = m.p >> 3, en = 1 - col, fenA = toFEN(after), ck = fenA + '|deep', key = toFEN(before) + '|' + uci(m) + '|' + names.join('/') + '|' + (opts.cls || '');
+  if (DSTORY[key]) { var hh = DSTORY[key]; setTimeout(function () { done(hh); }, 0); return; }
+  var head = '<p>' + dsOpening(before, m, names) + '</p>';
+  if (!playable(after)) { done(DSTORY[key] = head + (gameStatus(after) === 'checkmate' ? '' : '<p>The game ends here.</p>')); return; }
+  var me = names[col], op = names[en], D = 16, MS = 1500;
+  STORY_WANT = ck;
+  function ask(f) { if (STORY_WANT !== ck) return Promise.reject('stale'); return Engine.ask(f, D, MS, null, 'story:' + ck); }
+  top2(fenA, function (list) {
+    if (!list || !list.length) { done(head); return; }
+    var best = list[0], bestOpp = best.score, topU = list.map(function (x) { return uci(x.m); });
+    /* 2) tempting human replies the engine does not play */
+    var cand = legalMoves(after, false).filter(function (r) { return topU.indexOf(uci(r)) < 0; })
+      .map(function (r) { return { r: r, pl: dsPlaus(after, r, m) }; }).filter(function (x) { return x.pl >= 1.5; })
+      .sort(function (a, b) { return b.pl - a.pl; }).slice(0, 3);
+    var jobs = cand.map(function (x) { return ask(toFEN(makeMove(after, x.r))).then(function (res) { x.res = res; x.loss = bestOpp + res.score; return x; }); });
+    /* 3) the threat: what the mover would do if the opponent passed */
+    var nullP = null;
+    if (!inCheck(after)) { nullP = Object.assign({}, after, { b: after.b.slice(), k: after.k.slice(), turn: col, ep: -1, full: after.full + (col === 0 ? 1 : 0) }); if (!playable(nullP)) nullP = null; }
+    jobs.push(nullP ? ask(toFEN(nullP)).then(function (r) { return { threat: r }; }) : Promise.resolve({ threat: null }));
+    /* 4) for an error: the better move and its line */
+    var bestBefore = opts.best ? moveFromUciSafe(before, opts.best) : null, isErr = /inaccuracy|mistake|blunder/.test(opts.cls || '');
+    jobs.push(isErr && bestBefore ? ask(toFEN(makeMove(before, bestBefore))).then(function (r) { return { better: r }; }) : Promise.resolve({ better: null }));
+    Promise.all(jobs).then(function (rs) {
+      var threat = rs[rs.length - 2].threat, better = rs[rs.length - 1].better, tried = rs.slice(0, rs.length - 2);
+      var bad = tried.filter(function (x) { return x.loss >= 150 && x.res.best; }).sort(function (a, b) { return ((b.r.c ? PV[b.r.c & 7] : 0) - (a.r.c ? PV[a.r.c & 7] : 0)) || (b.pl - a.pl); });
+      var tGain = threat && threat.best ? threat.score + bestOpp : 0, urgent = tGain >= 150 || inCheck(after);
+      var h = head;
+      if (isErr) {
+        /* the error: what it allows */
+        var oc0 = dsOutcome(after, best.line, en, best.score), sw = Math.round(best.score);
+        h += '<p>But it lets ' + op + ' in: ' + dsLine(after, best.line) + (oc0 ? ', ' + oc0 : sw >= 300 ? ', and ' + op + ' is winning' : sw >= 120 ? ', and ' + op + ' is clearly better' : sw >= 50 ? ', and ' + op + ' gets the better game' : '') + '.</p>';
+        if (bestBefore) {
+          var bl = dsUciLine(before, bestBefore, better && better.pv, 4), idea = moveIdea(before, bestBefore, phaseName(before)).split(':')[0].split(', and')[0];
+          h += '<p>Stronger was ' + dsLine(before, [bestBefore]) + ', which ' + esc(idea) + (bl.length > 1 ? ': ' + dsLine(before, bl) : '') + '.</p>';
+        }
+      } else {
+        if (threat && threat.best && tGain >= 150) {
+          var tl = dsCut(nullP, dsUciLine(nullP, null, threat.pv || [uci(threat.best)], 5)), toc = dsOutcome(nullP, tl, col, threat.score);
+          var plain = tl.length && tl[0].f === m.t && tl[0].c && (tl[0].c & 7) !== 1;   /* just taking what the move attacks: already said */
+          if (tl.length && !plain) h += '<p>The threat is ' + dsLine(nullP, tl) + (toc ? ', ' + toc : '') + '.</p>';
+        }
+        if (bad.length) {
+          var x = bad[0], p2 = makeMove(after, x.r), line = dsCut(p2, dsUciLine(p2, null, x.res.pv || [uci(x.res.best)], 6)), oc = dsOutcome(p2, line, col, x.res.score);
+          var lead = x.r.c ? 'Grabbing the ' + NAMES[x.r.c & 7] + ' with ' : inCheck(p2) ? 'The check ' : 'The natural-looking ';
+          h += '<p>' + lead + dsLine(after, [x.r]) + ' fails ' + (x.loss >= 400 ? 'immediately ' : '') + 'to ' + dsLine(p2, line) + (oc ? ', ' + oc : '') + '.';
+          bad.slice(1, 2).forEach(function (y) { var p3 = makeMove(after, y.r); h += ' ' + dsLine(after, [y.r]) + ' loses as well, to ' + dsLine(p3, dsUciLine(p3, null, y.res.pv || [uci(y.res.best)], 1)) + '.'; });
+          h += '</p>';
+        }
+        var bm = best.m, retreat = !bm.c && attacksFrom(after.b, m.t).indexOf(bm.f) >= 0;
+        var verb = bm.c ? 'take with ' : retreat ? 'retreat with ' : 'answer with ';
+        var s2 = op + (urgent ? ' must ' + verb : '\'s best is to ' + verb) + dsLine(after, [bm]) + (bad.length ? ' instead' : '');
+        if (best.line.length >= 2) { var pb = makeMove(after, bm), f = best.line[1]; s2 += ', and then ' + dsLine(pb, [f]) + ' ' + esc(moveIdea(pb, f, phaseName(pb)).split(':')[0].split(', and')[0]); }
+        h += '<p>' + s2 + '.</p>';
+      }
+      var sc = -bestOpp, w = Math.abs(sc) < 40 ? 'The position stays balanced' : (sc > 0 ? me : op) + (Math.abs(sc) < 120 ? ' keeps a small edge' : Math.abs(sc) < 300 ? ' is clearly better' : ' is winning');
+      h += '<p class="small muted">' + esc(w) + ' (' + evalStr(col === 0 ? sc : -sc) + ').</p>';
+      DSTORY[key] = h; done(h);
+    }).catch(function (e) { if (e !== 'stale') { try { console.warn('story', e); } catch (x) { } done(head); } });
+  });
 }
 /* warm up the next move's Strategy, but only while the user is still on the position that asked for it (never steal the slot from the one on screen) */
 function prefetchStrat(next, from) { if (next && playable(next)) setTimeout(function () { if (from && TOP2_WANT !== from + '|deep') return; top2(toFEN(next), function () { }); }, 50); }
@@ -3818,7 +3973,7 @@ function analyzeGame(id, auto) {
     if (!d) return '<p><b>' + num + ' ' + esc(san) + '</b></p>' + story + '<p class="muted small">Run the review for a rating and engine verdict on this move.</p>';
     var before = built.positions[i - 1], after = built.positions[i], mvObj = built.moves[i - 1], bm = moveFromUciSafe(before, d.best), bsan = bm ? sanOf(before, bm) : null, side = phaseWord(d.mover);
     var h = '<div class="hd"><span class="dotc c-' + d.cls + '"></span>' + num + ' ' + esc(san) + ' – ' + CLS[d.cls][0] + '</div>';
-    h += story;
+    h += d.cls === 'book' ? story : '<div class="dstory" data-ds="' + i + '">' + story + '</div>';
     if (d.cls === 'book') {
       var be = bookEntry(posKey(after)), nm = be && (be.named || be.via);
       h += '<p>A known opening move' + (nm ? ': <b>' + esc(nm.name) + '</b> (' + nm.eco + ')' : '') + '.</p>' + (nm && nm.idea ? '<p class="muted">' + esc(nm.idea) + '</p>' : '');
@@ -3854,11 +4009,11 @@ function analyzeGame(id, auto) {
     if (!LY.best) arrows = [];
     arrows = insightArrows(built.positions[cur], before, cur ? built.moves[cur - 1] : null, LY).concat(arrows);
     if (gated()) arrows = [];
-    board.set(built.positions[cur], last, arrows);
+    board.set(built.positions[cur], last, arrows); hoverBase = { last: last, arrows: arrows };
     qaButtons();
     setEvalBar($('#ebar'), evals ? evals[cur].c : null, board.flip);
     if (!evals && !gated() && playable(built.positions[cur])) (function (at, ps) { top2(toFEN(ps), function (l) { if (at !== cur || evals || !l || !l.length) return; setEvalBar($('#ebar'), ps.turn === 0 ? l[0].score : -l[0].score, board.flip); }); })(cur, built.positions[cur]);
-    $('#coach').innerHTML = coachHtml();
+    $('#coach').innerHTML = coachHtml(); storyKick();
     bars(); badge(d); engine();
     $('#moves').innerHTML = movesHtml(built.sans, cur, dvs()); chipsRender();
     try { $('#strat').innerHTML = gated() ? proCard('Strategy notes after move 5 are for Pro members') : stratFullHtml(built.positions[cur], g.me != null ? g.me : built.positions[cur].turn, evals && evals[cur] && evals[cur].b, built.positions[cur + 1]); } catch (e) { }
@@ -3884,11 +4039,26 @@ function analyzeGame(id, auto) {
     }).join('');
     $$('[data-ly]', el).forEach(function (c) { c.onchange = function () { layers()[c.dataset.ly] = c.checked ? 1 : 0; save(); layerChips(); render(); }; });
   }
+  function storyOpts(at) { var d = dv && dv[at]; return d ? { cls: d.cls, best: d.best } : {}; }
+  function storyNames() { return [shortName(g.white, 0), shortName(g.black, 1)]; }
+  function storyKick() {
+    var at = cur; if (!at || gated() || !Engine.cur || Engine.cur.kind !== 'sf' || !$('[data-ds="' + at + '"]')) return;
+    deepStory(built.positions[at - 1], built.moves[at - 1], storyNames(), function (h) { if (at !== cur) return; var el = $('[data-ds="' + at + '"]'); if (el) el.innerHTML = h; }, storyOpts(at));
+  }
   function bestReplyInfo() {
     var e = evals && evals[cur], bm = e && e.b ? moveFromUciSafe(built.positions[cur], e.b) : null;
     return bm ? { san: sanOf(built.positions[cur], bm), why: describeMove(built.positions[cur], bm) } : null;
   }
-  var chat = null, chatArrow = null;
+  var chat = null, chatArrow = null, hoverBase = null;
+  /* moves named in the coach text light up on the board when hovered or tapped */
+  (function () {
+    function show(el) { if (!hoverBase) return; var mv = el && el.getAttribute('data-mv'); if (!mv) return; var a = mv.split(','); board.set(built.positions[cur], hoverBase.last, hoverBase.arrows.concat([{ f: +a[0], t: +a[1], color: '#e0a800' }])); }
+    function hide() { if (hoverBase) board.set(built.positions[cur], hoverBase.last, hoverBase.arrows); }
+    var root = $('#view').firstElementChild || $('#view');
+    root.addEventListener('mouseover', function (e) { var c = e.target.closest && e.target.closest('.mvc[data-mv]'); if (c) show(c); });
+    root.addEventListener('mouseout', function (e) { var c = e.target.closest && e.target.closest('.mvc[data-mv]'); if (c) hide(); });
+    root.addEventListener('click', function (e) { var c = e.target.closest && e.target.closest('.mvc[data-mv]'); if (c) show(c); });
+  })();
   function qaButtons() {
     if (!chat) chat = coachChat($('#rchat'), { pos: function () { return built.positions[cur]; }, getEval: function (p) { if (!evals) return null; var i = built.positions.indexOf(p); if (i < 0 || !evals[i]) return null; var e = evals[i]; return { cp: p.turn === 0 ? e.c : -e.c, best: e.b ? moveFromUciSafe(p, e.b) : null }; }, last: function () { return cur ? { before: built.positions[cur - 1], m: built.moves[cur - 1] } : null; }, locked: gated, arrow: function (m) { chatArrow = m; if (m) { board.arrows = (board.arrows || []).filter(function (a) { return a.color !== '#5B9BD5'; }).concat([{ f: m.f, t: m.t, color: '#5B9BD5' }]); board.render(); } } });
     chat.sync();
@@ -3910,7 +4080,13 @@ function analyzeGame(id, auto) {
   function answer(k, title) {
     var el = $('#qa'), pos = built.positions[cur], h = '';
     try {
-      if (k === 'idea') h = ideaOf(built.positions[cur - 1], built.moves[cur - 1], bestReplyInfo(), [built.moves[cur - 2], built.moves[cur - 4]]);
+      if (k === 'idea') {
+        h = ideaOf(built.positions[cur - 1], built.moves[cur - 1], bestReplyInfo(), [built.moves[cur - 2], built.moves[cur - 4]]);
+        if (Engine.cur && Engine.cur.kind === 'sf') {
+          var at = cur, sk = 'q' + at; h = '<div class="dstory" data-dq="' + sk + '"><p class="small muted">Working through the critical lines…</p></div>';
+          deepStory(built.positions[at - 1], built.moves[at - 1], storyNames(), function (x) { var e2 = $('[data-dq="' + sk + '"]'); if (e2 && at === cur) e2.innerHTML = x; }, storyOpts(at));
+        }
+      }
       else if (k === 'open') { var be = bookEntry(posKey(pos)), nm = be && (be.named || be.via); h = openingIdeaHtml(pos, be, nm); }
       else if (k === 'plan') h = planHtml(pos);
       else if (k === 'threat') h = threatsHtml(pos);
