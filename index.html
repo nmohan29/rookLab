@@ -1250,7 +1250,10 @@ var Engine = {
         (function (j) { setTimeout(function () { j.res(T.search(parseFEN(j.fen), j.depth, j.ms, j.excl)); }, 5); })(j0);
         continue;
       }
-      var w = pool.idle.pop(); if (!w) return;
+      /* keep one worker free for Strategy jobs so a long review never starves the panel */
+      if (!pool.idle.length) return;
+      if (!this.queue[0].keep && pool.workers.length >= 2 && pool.idle.length <= 1) return;
+      var w = pool.idle.pop();
       this.run(pool, w, this.queue.shift());
     }
   }
@@ -2513,14 +2516,15 @@ function coachReport(pos, side, list) {
   h += '<div class="crsec"><div class="crh">' + (you ? 'Your practical plan' : 'What ' + sideWord(col) + ' wants to do') + '</div><p>' + (tn ? 'Play the tactic first: ' : 'Next few moves: ') + '<b>' + esc(steps.join(', then ')) + '</b>.' + (tn ? ' General plans can wait until the material is collected.' : esc(longer)) + '</p>' + (phase === 'Endgame' && !tn ? endgamePlanHtml(pos) : '') + '</div>';
   return h;
 }
-function prefetchStrat(next) { if (next && playable(next)) setTimeout(function () { top2(toFEN(next), function () { }); }, 50); }
+/* warm up the next move's Strategy, but only while the user is still on the position that asked for it (never steal the slot from the one on screen) */
+function prefetchStrat(next, from) { if (next && playable(next)) setTimeout(function () { if (from && TOP2_WANT !== from + '|deep') return; top2(toFEN(next), function () { }); }, 50); }
 function stratFullHtml(pos, side, bestUci, next) {
   var fen = toFEN(pos), key = 't2-' + Math.random().toString(36).slice(2), you = side === pos.turn;
   var head = '<h3>' + (you ? 'What\'s the plan for ' : 'Watch out: what ') + sideWord(pos.turn) + (you ? '?' : ' wants') + '</h3>';
   if (!playable(pos)) return head + '<p class="muted">' + esc(gameStatus(pos)) + '.</p>';
   var c = TOP2[fen + '|deep'];
-  if (c && c.list) { prefetchStrat(next); return head + coachReport(pos, side, c.list); }
-  top2(fen, function (list) { $$('[data-t2="' + key + '"]').forEach(function (el) { el.innerHTML = coachReport(pos, side, list); }); if (list.length) prefetchStrat(next); });
+  if (c && c.list) { prefetchStrat(next, fen); return head + coachReport(pos, side, c.list); }
+  top2(fen, function (list) { $$('[data-t2="' + key + '"]').forEach(function (el) { el.innerHTML = coachReport(pos, side, list); }); if (list.length) prefetchStrat(next, fen); });
   return head + '<div data-t2="' + key + '"><p class="small muted">Asking the engine for its three best moves and their lines…</p></div>';
 }
 function strategyPlanHtml(pos, side, bestUci) { return stratFullHtml(pos, side, bestUci); }
@@ -2889,7 +2893,8 @@ var Linked = {
   prof: function () { store.profile = store.profile || {}; store.ratings = store.ratings || {}; return store.profile; },
   tcLabel: function (ctl) {
     if (!ctl || ctl === '-') return '';
-    if (ctl.indexOf('/') >= 0) { var d = Math.round(+ctl.split('/')[1] / 86400); return d + ' day' + (d === 1 ? '' : 's'); }
+    if (/^1\/\d+$/.test(ctl)) { var d = Math.round(+ctl.split('/')[1] / 86400); return d + ' day' + (d === 1 ? '' : 's'); }
+    if (!/^\d+(\+\d+)?$/.test(ctl)) return 'Classical';
     var p = ctl.split('+'), b = +p[0], inc = +p[1] || 0;
     return (b >= 60 ? Math.round(b / 60 * 10) / 10 : b + 's') + '+' + inc;
   },
