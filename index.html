@@ -506,6 +506,14 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--amber);outline-o
 .mvc[data-mv]{cursor:pointer}.mvc[data-mv]:hover{background:rgba(58,157,106,.18)}
 .mvc{font-weight:800;padding:0 1px;border-bottom:2px solid #3a9d6a;border-radius:2px;white-space:nowrap}
 .dstory p{font-size:16px;line-height:1.6;margin:0 0 10px}
+
+.elines{margin:6px 0 10px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 10px}
+.elhd{display:flex;justify-content:space-between;align-items:center;font-weight:700;font-size:13px;margin-bottom:4px}
+.eline{display:flex;gap:10px;align-items:center;padding:5px 4px;border-radius:8px;cursor:pointer;white-space:nowrap;overflow:hidden}
+.eline:hover{background:rgba(224,168,0,.14)}
+.eline .ev{flex:none;min-width:48px;text-align:center;font-weight:800;font-size:13px;border-radius:6px;padding:2px 6px}
+.eline .ev.pw{background:#f5f1ea;color:#1d1815}.eline .ev.pb{background:#1d1815;color:#f5f1ea;border:1px solid var(--line)}
+.eline .pvs{overflow:hidden;text-overflow:ellipsis;font-size:14px}
 </style>
 </head>
 <body>
@@ -2312,7 +2320,7 @@ function tacticNote(pos, m) {
    For every position the engine is asked for its best move and its best alternative (same depth),
    and each is explained: the tactic it carries, or the plan it serves in this phase of the game. */
 var TOP2 = {};
-var TOP2_WANT = null, STORY_WANT = null;
+var TOP2_WANT = null, STORY_WANT = null, LINES_WANT = null, LINES = {};
 /* Only the position on screen matters: when the user moves on, queued Strategy jobs for other positions are dropped
    and their half-finished work is forgotten (it restarts if the user comes back). */
 function top2(fen, done) {
@@ -2322,7 +2330,7 @@ function top2(fen, done) {
   if (TOP2_WANT !== ck) {
     TOP2_WANT = ck;
     var stale = {};
-    Engine.queue = Engine.queue.filter(function (j) { if (j.keep && j.keep !== ck && j.keep !== 'story:' + STORY_WANT) { stale[j.keep] = 1; return false; } return true; });
+    Engine.queue = Engine.queue.filter(function (j) { if (j.keep && j.keep !== ck && j.keep !== 'story:' + STORY_WANT && j.keep !== 'lines:' + LINES_WANT) { stale[j.keep] = 1; return false; } return true; });
     Object.keys(TOP2).forEach(function (k) { if (k !== ck && !TOP2[k].list) delete TOP2[k]; });
     c = TOP2[ck];
   }
@@ -2361,7 +2369,7 @@ function top2(fen, done) {
         var b = moveFromUciSafe(p, x.pv[0]); if (!b) return;
         var pos = makeMove(p, b), line = [b];
         for (var k = 1; k < x.pv.length && line.length < 5; k++) { var mm = moveFromUciSafe(pos, x.pv[k]); if (!mm) break; line.push(mm); pos = makeMove(pos, mm); }
-        out.push({ m: b, score: x.score, line: line });
+        out.push({ m: b, score: x.score, line: line, pv: x.pv, depth: x.depth });
       });
       return out.length ? out : null;
     });
@@ -2565,8 +2573,11 @@ function dsUciLine(pos, first, pv, max) {
 /* the line up to where the fighting stops (two quiet plies in a row) */
 function dsCut(pos, line) {
   var p = pos, quiet = 0;
-  for (var i = 0; i < line.length; i++) { p = makeMove(p, line[i]); quiet = (line[i].c || inCheck(p)) ? 0 : quiet + 1; if (quiet >= 2) return line.slice(0, i); }
-  return line;
+  var out = line;
+  for (var i = 0; i < line.length; i++) { p = makeMove(p, line[i]); quiet = (line[i].c || inCheck(p)) ? 0 : quiet + 1; if (quiet >= 2) { out = line.slice(0, i); break; } }
+  /* end on the blow, not on a quiet reply */
+  if (out.length > 2 && !out[out.length - 1].c) { var q = pos; out.slice(0, -1).forEach(function (m) { q = makeMove(q, m); }); if (!inCheck(makeMove(q, out[out.length - 1]))) out = out.slice(0, -1); }
+  return out;
 }
 /* what a line achieves for `col`, in words ('winning the queen'), or '' */
 function dsOutcome(pos, line, col, score) {
@@ -2625,6 +2636,16 @@ function dsPlaus(after, r, m) {
   if (!r.c && A[en][r.f].length && PV[r.p & 7] >= 3 && !A[en][r.t].length) sc += 1;   /* the obvious escape of an attacked piece */
   return sc;
 }
+/* a follow-up move's idea in the base form, for "allowing White to <idea> with 26.f5" */
+function dsBase(pos, m) {
+  var t = m.p & 7, col = m.p >> 3, after = makeMove(pos, m);
+  if (t === 1 && !m.c && !m.pr && !isPassed(after, m.t, col) && !attacksFrom(after.b, m.t).some(function (x) { return (after.b[x] & 7) === 1 && (after.b[x] >> 3) !== col; })) return relRank(m.t, col) >= 4 ? 'claim further space' : 'gain space';
+  var s = moveIdea(pos, m, phaseName(pos)).split(':')[0].split(',')[0], w = s.split(' ');
+  if (w[0] === 'is') { w[0] = 'make'; }
+  else if (/(sh|ch|x|ss)es$/.test(w[0])) w[0] = w[0].slice(0, -2);
+  else if (/s$/.test(w[0])) w[0] = w[0].slice(0, -1);
+  return w.join(' ').replace(/^make a pawn break.*/, 'make a pawn break');
+}
 function deepStory(before, m, names, done, opts) {
   opts = opts || {};
   var after = makeMove(before, m), col = m.p >> 3, en = 1 - col, fenA = toFEN(after), ck = fenA + '|deep', key = toFEN(before) + '|' + uci(m) + '|' + names.join('/') + '|' + (opts.cls || '');
@@ -2678,13 +2699,55 @@ function deepStory(before, m, names, done, opts) {
         var bm = best.m, retreat = !bm.c && attacksFrom(after.b, m.t).indexOf(bm.f) >= 0;
         var verb = bm.c ? 'take with ' : retreat ? 'retreat with ' : 'answer with ';
         var s2 = op + (urgent ? ' must ' + verb : '\'s best is to ' + verb) + dsLine(after, [bm]) + (bad.length ? ' instead' : '');
-        if (best.line.length >= 2) { var pb = makeMove(after, bm), f = best.line[1]; s2 += ', and then ' + dsLine(pb, [f]) + ' ' + esc(moveIdea(pb, f, phaseName(pb)).split(':')[0].split(', and')[0]); }
+        if (best.line.length >= 2) { var pb = makeMove(after, bm), f = best.line[1]; s2 += ', allowing ' + me + ' to ' + esc(dsBase(pb, f)) + ' with ' + dsLine(pb, [f]); }
         h += '<p>' + s2 + '.</p>';
       }
       var sc = -bestOpp, w = Math.abs(sc) < 40 ? 'The position stays balanced' : (sc > 0 ? me : op) + (Math.abs(sc) < 120 ? ' keeps a small edge' : Math.abs(sc) < 300 ? ' is clearly better' : ' is winning');
       h += '<p class="small muted">' + esc(w) + ' (' + evalStr(col === 0 ? sc : -sc) + ').</p>';
       DSTORY[key] = h; done(h);
     }).catch(function (e) { if (e !== 'stale') { try { console.warn('story', e); } catch (x) { } done(head); } });
+  });
+}
+
+/* ===== Engine lines: the engine's top three moves for the position on screen, like an analysis board.
+   Shown at once from the Strategy search (depth 18), then refined with a deeper search (depth 20)
+   while the user stays on the position. Hovering a line shows its first move on the board. */
+function linesRows(pos, rows) {
+  return rows.map(function (r) {
+    var p = pos, sans = [], first = null;
+    for (var k = 0; k < r.pv.length && sans.length < 10; k++) { var m = moveFromUciSafe(p, r.pv[k]); if (!m) break; if (!first) first = m; sans.push(sanOf(p, m)); p = makeMove(p, m); }
+    if (!first) return '';
+    var w = pos.turn === 0 ? r.score : -r.score;
+    return '<div class="eline" data-mv="' + first.f + ',' + first.t + '"><span class="ev ' + (w >= 0 ? 'pw' : 'pb') + '">' + esc(evalStr(w)) + '</span><span class="pvs"><b>' + esc(sans[0]) + '</b> ' + esc(sans.slice(1).join(' ')) + '</span></div>';
+  }).join('');
+}
+function engineLines(el, pos, onDeep) {
+  if (!el) return;
+  var fen = toFEN(pos), ck = fen + '|deep';
+  if (el.dataset.fen === fen && el.dataset.state) return;
+  el.dataset.fen = fen; el.dataset.state = 'wait';
+  if (!playable(pos)) { el.innerHTML = '<div class="small muted">' + esc(gameStatus(pos)) + '</div>'; return; }
+  function paint(rows, depth, deeper) { if (el.dataset.fen !== fen) return; el.dataset.state = deeper ? 'deep' : 'base'; el.innerHTML = '<div class="elhd"><span>Engine lines</span><span class="small muted">depth ' + depth + (deeper ? '' : ' · going deeper…') + '</span></div>' + linesRows(pos, rows); }
+  if (LINES[ck]) { paint(LINES[ck].rows, LINES[ck].depth, true); return; }
+  el.innerHTML = '<div class="elhd"><span>Engine lines</span><span class="small muted">thinking…</span></div>';
+  top2(fen, function (list) {
+    if (el.dataset.fen !== fen || !list || !list.length) return;
+    var rows = list.map(function (c) { return { score: c.score, pv: c.pv && c.pv.length ? c.pv : c.line.map(uci) }; }), d0 = list[0].depth || LVL.deep.d;
+    paint(rows, d0, false);
+    if (!Engine.cur || Engine.cur.kind !== 'sf') { paint(rows, d0, true); return; }
+    LINES_WANT = ck;
+    Engine.askMulti(fen, LVL.max.d - 2, 8000, Math.min(3, list.length), 'lines:' + ck).then(function (r) {
+      if (!r || !r.multi || !r.multi.length) return;
+      var deep = r.multi.filter(function (x) { return x && x.pv && x.pv.length; }).map(function (x) { return { score: x.score, pv: x.pv }; }), dd = r.multi[0].depth || r.depth;
+      if (!deep.length || dd < d0) return;
+      LINES[ck] = { rows: deep, depth: dd };
+      /* Strategy and the coach follow the deeper verdict too */
+      var lst = deep.map(function (x) { var b = moveFromUciSafe(pos, x.pv[0]); if (!b) return null; var q = makeMove(pos, b), line = [b]; for (var k = 1; k < x.pv.length && line.length < 5; k++) { var mm = moveFromUciSafe(q, x.pv[k]); if (!mm) break; line.push(mm); q = makeMove(q, mm); } return { m: b, score: x.score, line: line, pv: x.pv, depth: dd }; }).filter(Boolean);
+      var changed = TOP2[ck] && TOP2[ck].list && lst.length && uci(TOP2[ck].list[0].m) !== uci(lst[0].m);
+      if (lst.length) TOP2[ck] = { wait: [], list: lst };
+      paint(deep, dd, true);
+      if (onDeep) onDeep(changed);
+    });
   });
 }
 /* warm up the next move's Strategy, but only while the user is still on the position that asked for it (never steal the slot from the one on screen) */
@@ -2733,7 +2796,7 @@ function viewBoard(parts) {
   v.innerHTML =
     '<section class="page"><div class="row between"><h1 style="margin:0">Analysis board</h1><span class="row"><a class="btn sm" href="#/board/edit">Board editor</a><a class="btn alt sm" href="#/board">Analysis</a></span></div><p class="small muted" style="margin:4px 0 0">Set up any position with the board editor, paste a FEN or PGN, play moves for both sides and ask the engine.</p>' +
     '<div class="split split3" style="margin-top:12px"><div class="boardcol"><div class="bwrap"><div class="ebar" id="ebar"></div><div id="b"></div></div>' +
-    '<div class="engstrip" id="eng"></div><div class="layers" id="layers"></div>' +
+    '<div class="engstrip" id="eng"></div><div class="elines" id="elines"></div><div class="layers" id="layers"></div>' +
     '<div class="ctrls"><button class="b alt sm" id="first">⏮</button><button class="b alt sm" id="prev">◀</button><button class="b alt sm" id="next">▶</button><button class="b alt sm" id="last">⏭</button>' +
     '<button class="b alt sm" id="flip">Flip</button><button class="b alt sm" id="undo">Take back</button><button class="b alt sm" id="clear">Clear moves</button></div>' +
     '<p class="small muted">Drag or click pieces to move them. <span class="kbd">←</span> <span class="kbd">→</span> step through moves.</p></div>' +
@@ -2864,6 +2927,7 @@ function viewBoard(parts) {
       var pt = pvText(); if (pt) h += '<div class="pvline small muted">' + esc(pt) + '</div>';
     }
     el.innerHTML = h;
+    var le = $('#elines'); if (le) { le.hidden = !engineOn; if (engineOn) engineLines(le, pos()); }
     $('#eon').onchange = function (e) { engineOn = e.target.checked; coach(true); think(); render(); };
     $('#elv').onchange = function (e) { setEngLevel(e.target.value); level = engLevel(); ecache = {}; think(); coach(true); stratTab(); };
 
@@ -3910,7 +3974,7 @@ function analyzeGame(id, auto) {
     '<p class="small muted" style="margin:2px 0 12px">' + esc(g.source || '') + ' \u00b7 ' + esc(g.date || '') + (g.ctl ? ' \u00b7 ' + esc(Linked.tcLabel(g.ctl)) : '') + ' \u00b7 ' + esc(g.result) + '</p>' +
     '<div class="split split3"><div class="boardcol"><div class="pbar" id="ptop"></div><div class="bwrap"><div class="ebar" id="ebar"></div><div id="b"></div></div><div class="pbar" id="pbot"></div>' +
     '<div class="navbar"><button class="nb" id="flip" title="Flip board">\u21c5</button><div class="navmain"><button class="nb" id="first" title="Start">\u23ee</button><button class="nb" id="prev">\u2039</button><div class="chips" id="chips"></div><button class="nb" id="next">\u203a</button><button class="nb" id="last" title="End">\u23ed</button></div><a class="nb" href="#/settings" title="Board settings">\u2699</a></div>' +
-    '<div class="engstrip" id="eng"></div>' +
+    '<div class="engstrip" id="eng"></div><div class="elines" id="elines"></div>' +
     '<div class="layers" id="layers"></div>' +
     '<svg class="graph" id="graph" viewBox="0 0 400 80" preserveAspectRatio="none"></svg><p class="small muted">Shortcuts: <span class="kbd">\u2190</span> <span class="kbd">\u2192</span> step, <span class="kbd">Home</span> / <span class="kbd">End</span> jump. Click the graph to jump.</p></div>' +
     '<aside class="card"><div id="runbar"></div><div id="coach" class="coach"></div><div id="qbtns" class="qbtns"></div><div id="qa" class="coach qa" hidden></div><div id="rchat"></div>' +
@@ -4055,8 +4119,8 @@ function analyzeGame(id, auto) {
     function show(el) { if (!hoverBase) return; var mv = el && el.getAttribute('data-mv'); if (!mv) return; var a = mv.split(','); board.set(built.positions[cur], hoverBase.last, hoverBase.arrows.concat([{ f: +a[0], t: +a[1], color: '#e0a800' }])); }
     function hide() { if (hoverBase) board.set(built.positions[cur], hoverBase.last, hoverBase.arrows); }
     var root = $('#view').firstElementChild || $('#view');
-    root.addEventListener('mouseover', function (e) { var c = e.target.closest && e.target.closest('.mvc[data-mv]'); if (c) show(c); });
-    root.addEventListener('mouseout', function (e) { var c = e.target.closest && e.target.closest('.mvc[data-mv]'); if (c) hide(); });
+    root.addEventListener('mouseover', function (e) { var c = e.target.closest && e.target.closest('[data-mv]'); if (c) show(c); });
+    root.addEventListener('mouseout', function (e) { var c = e.target.closest && e.target.closest('[data-mv]'); if (c) hide(); });
     root.addEventListener('click', function (e) { var c = e.target.closest && e.target.closest('.mvc[data-mv]'); if (c) show(c); });
   })();
   function qaButtons() {
@@ -4118,9 +4182,16 @@ function analyzeGame(id, auto) {
   }
   function engine() {
     var el = $('#eng'); if (gated()) { el.innerHTML = '<span class="muted small">Engine suggestions after move 5 are for Pro.</span>'; return; }
-    if (!evals) { el.innerHTML = '<span class="muted small">Run the review to see engine suggestions.</span>'; return; }
+    linesNow();
+    if (!evals) { el.innerHTML = '<span class="muted small">Run the review for the move-by-move verdicts.</span>'; return; }
     var e = evals[cur], bm = e && e.b ? moveFromUciSafe(built.positions[cur], e.b) : null;
     el.innerHTML = '<span class="small muted">Engine</span> <b>' + evalStr(e.c) + '</b>' + (bm ? ' <span class="small">best here: <b>' + esc(sanOf(built.positions[cur], bm)) + '</b></span>' : '');
+  }
+  function linesNow() {
+    var el = $('#elines'); if (!el) return;
+    if (gated()) { el.hidden = true; return; } el.hidden = false;
+    var at = cur;
+    engineLines(el, built.positions[cur], function (changed) { if (at !== cur || !changed) return; try { $('#strat').innerHTML = stratFullHtml(built.positions[cur], g.me != null ? g.me : built.positions[cur].turn, evals && evals[cur] && evals[cur].b, built.positions[cur + 1]); } catch (e) { } });
   }
   function renderAll() {
     $('#runbar').innerHTML = runbarHtml(); $('#sum').innerHTML = sumHtml(); $('#graph').innerHTML = graphHtml(); layerChips(); render(); wireRun(); wireKeys();
