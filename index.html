@@ -538,6 +538,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--amber);outline-o
     <a href="#/study" data-r="study" id="navstudy" hidden>Study</a>
     <a href="#/traps" data-r="traps" id="navtraps" hidden>Traps</a>
     <a href="#/woodpecker" data-r="woodpecker" id="navwood" hidden>Woodpecker</a>
+    <a href="#/math" data-r="math" id="navmath" hidden>Math</a>
   </nav>
   <div class="right"><a class="balchip" id="balchip" href="#/woodpecker" hidden></a><span class="starchip" id="starchip" hidden></span><button class="kidsbtn" id="kidsbtn" aria-label="Beginner mode">Beginner mode</button><button class="themebtn" id="themebtn" aria-label="Toggle dark mode"></button><a href="#/settings" data-r="settings">Settings</a><a href="#/account" data-r="account" class="signin" id="signin">Sign in</a></div>
 </header>
@@ -4919,7 +4920,7 @@ function isStudyAdmin() {
   e = e.trim().toLowerCase(); if (studyAdminCache[e] != null) return Promise.resolve(studyAdminCache[e]);
   return sha256Hex(e).then(function (h) { return (studyAdminCache[e] = STUDY_ADMINS.indexOf(h) >= 0); }).catch(function () { return false; });
 }
-function paintStudyNav() { isStudyAdmin().then(function (ok) { ['#navstudy', '#navtraps', '#navwood'].forEach(function (id) { var a = $(id); if (a) a.hidden = !ok; }); }); }
+function paintStudyNav() { isStudyAdmin().then(function (ok) { ['#navstudy', '#navtraps', '#navwood', '#navmath'].forEach(function (id) { var a = $(id); if (a) a.hidden = !ok; }); }); }
 var LocalStudyDB = {
   open: function () { return new Promise(function (res, rej) { var r = indexedDB.open('rooklab-study', 1); r.onupgradeneeded = function () { r.result.createObjectStore('files'); }; r.onsuccess = function () { res(r.result); }; r.onerror = function () { rej(r.error); }; }); },
   get: function (k) { return this.open().then(function (db) { return new Promise(function (res) { var q = db.transaction('files').objectStore('files').get(k); q.onsuccess = function () { res(q.result || null); }; q.onerror = function () { res(null); }; }); }); },
@@ -5519,7 +5520,54 @@ function viewStudy(lib) {
   return function () { alive = false; etok++; };
 }
 
-var routes = { wc: viewWC, study: function () { return viewStudy('study'); }, traps: viewTraps, woodpecker: viewWoodpecker, kids: viewKids, strategy: viewStrategy, structures: viewStructures, middlegame: viewMiddlegame, endgame: viewEndgame, about: viewAbout, home: viewHome, play: viewPlay, analyze: viewAnalyze, board: viewBoard, train: viewTrain, coach: viewCoach, openings: viewOpenings, account: viewAccount, settings: viewSettings };
+/* ===== Math (admins only): the family math lab for the kids.
+   The page itself is NOT in this repository: it is read from the private Supabase bucket "math",
+   which only the admin accounts can read, and shown in a sandboxed frame. Progress is kept in the
+   signed-in account's own folder of the "study" bucket (math:progress), so it follows the account across devices. ===== */
+function viewMath() {
+  var v = $('#view'), alive = true, frame = null, upT = null, pending = null, uid = Acct.sess && Acct.sess.user ? Acct.sess.user.id : '';
+  var lkey = 'rooklab.math.' + uid;
+  v.innerHTML = '<section class="page"><p class="muted">Checking access…</p></section>';
+  function fail(msg) { if (alive) v.innerHTML = '<section class="page"><h1>Math</h1><p class="muted">' + msg + '</p><a class="btn" href="#/home">Back to RookLab</a></section>'; }
+  function local() { try { return JSON.parse(localStorage.getItem(lkey) || 'null'); } catch (e) { return null; } }
+  function push() { if (!pending) return; var d = pending; pending = null; StudyCloud.put('math:progress', d).then(cloudWarn); }
+  function onMsg(e) {
+    if (!frame || e.source !== frame.contentWindow) return;
+    var d = e.data || {};
+    if (d.type === 'mathlab:save' && d.data && typeof d.data === 'object') {
+      try { localStorage.setItem(lkey, JSON.stringify(d.data)); } catch (x) { }
+      pending = d.data; clearTimeout(upT); upT = setTimeout(push, 1500);
+    } else if (d.type === 'mathlab:ready') {
+      StudyCloud.get('math:progress').then(function (cl) {
+        var lo = local(), best = (cl && (cl.u || 0) >= ((lo && lo.u) || 0)) ? cl : lo;
+        if (alive && frame) frame.contentWindow.postMessage({ type: 'mathlab:init', data: best || null }, '*');
+      });
+    }
+  }
+  window.addEventListener('message', onMsg);
+  isStudyAdmin().then(function (ok) {
+    if (!alive) return;
+    if (!ok) { fail('This page is not available for your account.'); return; }
+    return Acct.ensure().then(function (sig) {
+      if (!sig) { fail('Please sign in again to open Math.'); return; }
+      return fetch(ACCOUNT.supabaseUrl + '/storage/v1/object/math/math.html', { headers: Acct.hdr(), cache: 'no-store' }).then(function (r) {
+        if (!r.ok) { fail('The Math page could not be loaded (' + r.status + '). Check that math.html is uploaded to the private Supabase bucket "math" and that this account is on its admin list.'); return; }
+        return r.text().then(function (html) {
+          if (!alive) return;
+          v.innerHTML = '<section class="mathwrap"></section>';
+          frame = document.createElement('iframe');
+          frame.title = 'Math'; frame.setAttribute('sandbox', 'allow-scripts allow-popups allow-popups-to-escape-sandbox');
+          frame.style.cssText = 'display:block;width:100%;height:calc(100vh - 64px);border:0;background:transparent';
+          frame.srcdoc = html;
+          v.firstChild.appendChild(frame);
+        });
+      });
+    });
+  }).catch(function () { fail('The Math page could not be loaded. Check your connection and try again.'); });
+  return function () { alive = false; window.removeEventListener('message', onMsg); clearTimeout(upT); push(); frame = null; };
+}
+
+var routes = { math: viewMath, wc: viewWC, study: function () { return viewStudy('study'); }, traps: viewTraps, woodpecker: viewWoodpecker, kids: viewKids, strategy: viewStrategy, structures: viewStructures, middlegame: viewMiddlegame, endgame: viewEndgame, about: viewAbout, home: viewHome, play: viewPlay, analyze: viewAnalyze, board: viewBoard, train: viewTrain, coach: viewCoach, openings: viewOpenings, account: viewAccount, settings: viewSettings };
 var cleanup = null;
 function route() {
   if (cleanup) { try { cleanup(); } catch (e) { } cleanup = null; }
