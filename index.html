@@ -49,6 +49,16 @@ body.wide main{max-width:1500px}
 @media(max-width:1299px){.split3{grid-template-columns:minmax(0,560px) minmax(280px,1fr)}.stratcol{position:fixed;top:0;right:0;bottom:0;width:min(380px,92vw);max-height:none;z-index:60;border-radius:14px 0 0 14px;margin:0;transform:translateX(105%);transition:transform .22s ease;box-shadow:-8px 0 30px rgba(0,0,0,.35)}.stratcol.open{transform:none}.stratcol .stratx{display:inline-flex}.stratfab{display:block;position:fixed;right:0;top:42%;z-index:59;writing-mode:vertical-rl;padding:14px 8px;border:0;border-radius:10px 0 0 10px;background:var(--accent);color:var(--accent-ink);font:600 14px Outfit,system-ui;cursor:pointer;box-shadow:-3px 3px 12px rgba(0,0,0,.3)}.stratfab.hide{display:none}}
 @media(max-width:860px){.split3{grid-template-columns:1fr}}
 @media(max-width:860px){.split{grid-template-columns:1fr}}
+.bookp .bkhead{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:end;margin-bottom:12px}.bookp .bkhead h1{margin:0}.bookp select{min-height:40px;max-width:100%}
+.bookp .boardcol{position:sticky;top:70px}.bknav{display:flex;gap:6px;justify-content:center;margin:10px 0}.bknav button{min-width:44px}
+.bkvar{background:var(--card,#fff);border-radius:12px;padding:8px 12px;margin:6px 0;font-size:14px}.bkmoves{max-height:26vh;overflow:auto;font-size:14px;line-height:1.9}
+.bktext{line-height:1.7;font-size:16px;max-height:calc(100vh - 150px);overflow:auto}.bktext h2{margin:.2em 0 .1em}.bktext p{margin:.7em 0}
+.bkph{display:block;max-width:min(100%,380px);margin:12px 0 4px;border-radius:8px;filter:grayscale(1)}.bkcap{font-style:italic;opacity:.75;font-size:14px;margin:0 0 10px}
+a.bkm,a.bkv{cursor:pointer;text-decoration:none;font-weight:600;border-radius:5px;padding:1px 3px;white-space:nowrap}a.bkm.cur,a.bkv.cur{background:#ffd75e;color:#1b1b1b}
+.bkml{font-family:inherit}a.bkm.rec{font-style:italic;opacity:.75;text-decoration:underline dotted}.bkline{color:var(--accent,#3a7d6a)}.bkdg{display:flex;flex-direction:column;align-items:center;margin:14px 0;cursor:pointer}.bkdg .bkdgb{width:min(260px,80%)}
+.bkdg .board{padding:10px 10px 12px;border-radius:12px}.bkdg .co{display:none}.bkdg span{font-size:13px;opacity:.75;margin-top:6px}
+@media(max-width:860px){.bookp .boardcol{position:static}.bktext{max-height:none}}
+
 .boardcol{min-width:0}
 .wplevels{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0}.wplv{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:10px 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:inherit;cursor:pointer;min-width:150px;text-align:left}.wplv.on{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent) inset}.wplv.locked{opacity:.5;cursor:not-allowed}.wplv span{font-size:13px;color:var(--muted)}
 .wpgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:16px;align-items:start}@media(max-width:860px){.wpgrid{grid-template-columns:1fr}}
@@ -539,6 +549,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--amber);outline-o
     <a href="#/traps" data-r="traps" id="navtraps" hidden>Traps</a>
     <a href="#/woodpecker" data-r="woodpecker" id="navwood" hidden>Woodpecker</a>
     <a href="#/math" data-r="math" id="navmath" hidden>Math</a>
+    <a href="#/books" data-r="books" id="navbooks" hidden>Books</a>
   </nav>
   <div class="right"><a class="balchip" id="balchip" href="#/woodpecker" hidden></a><span class="starchip" id="starchip" hidden></span><button class="kidsbtn" id="kidsbtn" aria-label="Beginner mode">Beginner mode</button><button class="themebtn" id="themebtn" aria-label="Toggle dark mode"></button><a href="#/settings" data-r="settings">Settings</a><a href="#/account" data-r="account" class="signin" id="signin">Sign in</a></div>
 </header>
@@ -4920,7 +4931,7 @@ function isStudyAdmin() {
   e = e.trim().toLowerCase(); if (studyAdminCache[e] != null) return Promise.resolve(studyAdminCache[e]);
   return sha256Hex(e).then(function (h) { return (studyAdminCache[e] = STUDY_ADMINS.indexOf(h) >= 0); }).catch(function () { return false; });
 }
-function paintStudyNav() { isStudyAdmin().then(function (ok) { ['#navstudy', '#navtraps', '#navwood', '#navmath'].forEach(function (id) { var a = $(id); if (a) a.hidden = !ok; }); }); }
+function paintStudyNav() { isStudyAdmin().then(function (ok) { ['#navstudy', '#navtraps', '#navwood', '#navmath', '#navbooks'].forEach(function (id) { var a = $(id); if (a) a.hidden = !ok; }); }); }
 var LocalStudyDB = {
   open: function () { return new Promise(function (res, rej) { var r = indexedDB.open('rooklab-study', 1); r.onupgradeneeded = function () { r.result.createObjectStore('files'); }; r.onsuccess = function () { res(r.result); }; r.onerror = function () { rej(r.error); }; }); },
   get: function (k) { return this.open().then(function (db) { return new Promise(function (res) { var q = db.transaction('files').objectStore('files').get(k); q.onsuccess = function () { res(q.result || null); }; q.onerror = function () { res(null); }; }); }); },
@@ -5520,6 +5531,138 @@ function viewStudy(lib) {
   return function () { alive = false; etok++; };
 }
 
+/* ===== Books (admins only): chess books you own, read with a live board.
+   The book itself is NOT in this repository: its text, games and photos are read from the private
+   Supabase bucket "books", which only the admin accounts can read. ===== */
+var BookStore = {
+  cache: {},
+  url: function (p) { return ACCOUNT.supabaseUrl + '/storage/v1/object/books/' + p; },
+  json: function (p) {
+    var self = this; if (self.cache[p]) return Promise.resolve(self.cache[p]);
+    return Acct.ensure().then(function (ok) {
+      if (!ok) throw new Error('Please sign in again.');
+      return fetch(self.url(p), { headers: Acct.hdr(), cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error('Could not load ' + p + ' (' + r.status + ')'); return r.json(); }).then(function (d) { self.cache[p] = d; return d; });
+    });
+  },
+  blob: function (p) {
+    var self = this;
+    return Acct.ensure().then(function (ok) { if (!ok) return null; return fetch(self.url(p), { headers: Acct.hdr() }).then(function (r) { return r.ok ? r.blob() : null; }); }).then(function (b) { return b ? URL.createObjectURL(b) : null; }).catch(function () { return null; });
+  }
+};
+function viewBooks() {
+  var v = $('#view'), alive = true, cat = [], book = null, bid = '', gn = 0, G = null, ply = 0, vline = null, vi = -1, board = null, urls = [];
+  var uid = Acct.sess && Acct.sess.user ? Acct.sess.user.id : '', lkey = 'rooklab.books.' + uid;
+  v.innerHTML = '<section class="page"><p class="muted">Checking access…</p></section>';
+  function fail(msg) { if (alive) v.innerHTML = '<section class="page"><h1>Books</h1><p class="muted">' + esc(msg) + '</p><a class="btn" href="#/home">Back to RookLab</a></section>'; }
+  function saved() { try { return JSON.parse(localStorage.getItem(lkey) || '{}'); } catch (e) { return {}; } }
+  function remember() { try { localStorage.setItem(lkey, JSON.stringify({ book: bid, game: gn, ply: ply })); } catch (e) { } }
+  function sqi(s) { return (8 - +s[1]) * 8 + (s.charCodeAt(0) - 97); }
+  function lastOf(uci) { return uci ? { f: sqi(uci.slice(0, 2)), t: sqi(uci.slice(2, 4)) } : null; }
+  function mlink(i) { var rec = G.moves[i].conf === 0; return '<a class="bkm' + (rec ? ' rec' : '') + '" data-p="' + (i + 1) + '"' + (rec ? ' title="Not readable in the scan: worked out from the moves around it"' : ' title="Printed: ' + esc(G.moves[i].desc || '') + '"') + '>' + esc(moveLabel(i)) + '</a> '; }
+  function moveLabel(i) { var m = G.moves[i]; return (m.w ? m.n + '.' : (i === 0 ? m.n + '...' : '')) + m.san + (m.m || ''); }
+  isStudyAdmin().then(function (ok) {
+    if (!alive) return;
+    if (!ok) { fail('This page is not available for your account.'); return; }
+    return BookStore.json('catalog.json').then(function (c) {
+      cat = c || []; if (!cat.length) { fail('No books yet. Upload catalog.json and the book folder to the private Supabase bucket "books".'); return; }
+      var s = saved(); openBook(cat.some(function (b) { return b.id === s.book; }) ? s.book : cat[0].id, s);
+    });
+  }).catch(function (e) { fail(e.message + '. Check that the private Supabase bucket "books" holds catalog.json and that this account is on its admin list.'); });
+  function openBook(id, s) {
+    BookStore.json(id + '/index.json').then(function (ix) {
+      if (!alive) return; book = ix; bid = id; shell();
+      openGame(s && s.book === id ? (s.game || 0) : 0, s && s.book === id ? s.ply : 0);
+    }).catch(function (e) { fail(e.message); });
+  }
+  function shell() {
+    v.innerHTML = '<section class="page bookp"><div class="bkhead"><div><h1>' + esc(book.title) + '</h1><p class="muted" style="margin:2px 0 0">' + esc(book.author) + (book.subtitle ? ' · ' + esc(book.subtitle) : '') + '</p></div>' +
+      (cat.length > 1 ? '<select id="bkbook" aria-label="Book">' + cat.map(function (b) { return '<option value="' + esc(b.id) + '"' + (b.id === bid ? ' selected' : '') + '>' + esc(b.title) + '</option>'; }).join('') + '</select>' : '') +
+      '<select id="bkgame" aria-label="Game"><option value="0">Introduction</option>' + book.games.map(function (g) { return '<option value="' + g.n + '">' + g.n + '. ' + esc(g.title) + ' — ' + esc(g.players) + '</option>'; }).join('') + '</select></div>' +
+      '<div class="split"><div class="boardcol"><div id="bkb"></div><div class="bknav"><button id="bk0" aria-label="Start">«</button><button id="bkp" aria-label="Back">‹</button><button id="bkn" aria-label="Forward">›</button><button id="bk9" aria-label="End">»</button><button id="bkfl" aria-label="Flip board">⇅</button></div>' +
+      '<div class="bkvar" id="bkvar" hidden></div><div class="card bkmoves" id="bkmoves"></div></div><div class="card bktext" id="bktext"></div></div></section>';
+    board = new Board($('#bkb'), { interactive: false });
+    $('#bkgame').onchange = function () { openGame(+this.value, 0); };
+    if ($('#bkbook')) $('#bkbook').onchange = function () { openBook(this.value, null); };
+    $('#bk0').onclick = function () { step(-999); }; $('#bkp').onclick = function () { step(-1); }; $('#bkn').onclick = function () { step(1); }; $('#bk9').onclick = function () { step(999); };
+    $('#bkfl').onclick = function () { board.flip = !board.flip; board.render(); };
+    $('#bktext').onclick = $('#bkmoves').onclick = function (e) {
+      var a = e.target.closest('a.bkm,a.bkv,.bkdg'); if (!a) return;
+      if (a.classList.contains('bkv')) { var k = a.dataset.v.split(':'); var seg = G.blocks[+k[0]].segs[+k[1]].line; vline = seg; vi = +k[2]; draw(); return; }
+      vline = null; goPly(+a.dataset.p);
+    };
+  }
+  function openGame(n, p) {
+    gn = n; vline = null; $('#bkgame').value = String(n);
+    urls.forEach(function (u) { URL.revokeObjectURL(u); }); urls = [];
+    if (!n) { G = null; ply = 0; introText(); draw(); remember(); return; }
+    $('#bktext').innerHTML = '<p class="muted">Loading…</p>';
+    BookStore.json(bid + '/g' + ('0' + n).slice(-2) + '.json').then(function (g) {
+      if (!alive || gn !== n) return; G = g; ply = Math.max(0, Math.min(p || 0, G.moves.length)); text(); moves(); draw(); remember();
+      if (G.photo) BookStore.blob(bid + '/' + G.photo).then(function (u) { if (!u || !alive || gn !== n) return; urls.push(u); var im = $('#bkph'); if (im) { im.src = u; im.hidden = false; } });
+    }).catch(function (e) { $('#bktext').innerHTML = '<p class="muted">' + esc(e.message) + '</p>'; });
+  }
+  function introText() {
+    $('#bkmoves').innerHTML = '<span class="muted">Choose a game above to play through it.</span>';
+    $('#bktext').innerHTML = '<h2>Introduction</h2>' + (book.intro || []).map(function (t) { return '<p>' + esc(t) + '</p>'; }).join('') +
+      '<h2>Games</h2><ol>' + book.games.map(function (g) { return '<li><a href="#/books" data-g="' + g.n + '" class="bkgl">' + esc(g.title) + '</a> <span class="muted">' + esc(g.players) + ', ' + esc(g.event) + '</span></li>'; }).join('') + '</ol>';
+    Array.prototype.forEach.call(document.querySelectorAll('.bkgl'), function (a) { a.onclick = function (e) { e.preventDefault(); openGame(+a.dataset.g, 0); }; });
+  }
+  function text() {
+    var h = '<h2>' + esc(G.title) + '</h2><p style="margin:0"><b>' + esc(G.players) + '</b></p><p class="muted" style="margin:0">' + esc(G.event + (G.opening ? ', ' + G.opening : '')) + '</p>' +
+      (G.photo ? '<img id="bkph" class="bkph" alt="' + esc(G.caption || 'Player photo') + '" hidden>' : '') + (G.caption ? '<p class="bkcap">' + esc(G.caption) + '</p>' : '');
+    G.blocks.forEach(function (b, bi) {
+      if (b.t === 'text') {
+        h += '<p>' + b.segs.map(function (s, si) {
+          if (typeof s === 'string') return esc(s);
+          return ' <span class="bkline">' + s.line.map(function (m, mi) { return '<a class="bkv" data-v="' + bi + ':' + si + ':' + mi + '">' + esc(m.l) + '</a>'; }).join(' ') + '</span>';
+        }).join('') + '</p>';
+      } else if (b.t === 'moves') {
+        var t = ''; for (var i = b.from; i < b.to; i++) t += mlink(i);
+        h += '<p class="bkml">' + t + '</p>';
+      } else if (b.t === 'diagram') {
+        h += '<div class="bkdg" data-p="' + b.ply + '"><div class="bkdgb" data-fen="' + esc(b.fen) + '"></div><span>' + (b.ply ? 'After ' + esc(moveLabel(b.ply - 1)) : 'Starting position') + ' · tap to show</span></div>';
+      }
+    });
+    $('#bktext').innerHTML = h; $('#bktext').scrollTop = 0;
+    Array.prototype.forEach.call(document.querySelectorAll('.bkdgb'), function (el) { try { new Board(el, { interactive: false }).set(parseFEN(el.dataset.fen)); } catch (e) { } });
+  }
+  function moves() {
+    var t = ''; for (var i = 0; i < G.moves.length; i++) t += mlink(i);
+    $('#bkmoves').innerHTML = t + (G.result && G.result !== '*' ? ' <b>' + esc(G.result) + '</b>' : '');
+  }
+  function goPly(p) { if (!G) return; ply = Math.max(0, Math.min(G.moves.length, p)); draw(); remember(); }
+  function step(d) {
+    if (vline) { vi = Math.max(-1, Math.min(vline.length - 1, vi + (d > 1 ? 99 : d < -1 ? -99 : d))); if (vi < 0) { vline = null; } draw(); return; }
+    goPly(d === -999 ? 0 : d === 999 ? 1e9 : ply + d);
+  }
+  function draw() {
+    if (!board) return;
+    var fen = START, last = null;
+    if (vline && vi >= 0) { fen = vline[vi].fen; last = lastOf(vline[vi].uci); }
+    else if (G && ply > 0) { fen = G.moves[ply - 1].fen; last = lastOf(G.moves[ply - 1].uci); }
+    board.set(parseFEN(fen), last);
+    Array.prototype.forEach.call(document.querySelectorAll('a.bkm.cur,a.bkv.cur'), function (a) { a.classList.remove('cur'); });
+    var bar = $('#bkvar');
+    if (vline && vi >= 0) {
+      bar.hidden = false;
+      bar.innerHTML = '<b>Note line:</b> ' + vline.map(function (m, i) { return i === vi ? '<b>' + esc(m.l) + '</b>' : esc(m.l); }).join(' ') + ' <button class="btn" id="bkback" style="margin-left:6px">Back to the game</button>';
+      $('#bkback').onclick = function () { vline = null; draw(); };
+      Array.prototype.forEach.call(document.querySelectorAll('a.bkv'), function (a) { var k = a.dataset.v.split(':'); if (G && G.blocks[+k[0]].segs[+k[1]].line === vline && +k[2] === vi) a.classList.add('cur'); });
+    } else {
+      bar.hidden = true;
+      Array.prototype.forEach.call(document.querySelectorAll('a.bkm[data-p="' + ply + '"]'), function (a) { a.classList.add('cur'); });
+      var c = $('#bkmoves a.cur'); if (c) c.scrollIntoView({ block: 'nearest' });
+    }
+  }
+  function key(e) {
+    if (/input|select|textarea/i.test(e.target.tagName)) return;
+    if (e.key === 'ArrowRight') { e.preventDefault(); step(1); } else if (e.key === 'ArrowLeft') { e.preventDefault(); step(-1); }
+    else if (e.key === 'Escape' && vline) { vline = null; draw(); }
+  }
+  document.addEventListener('keydown', key);
+  return function () { alive = false; document.removeEventListener('keydown', key); urls.forEach(function (u) { URL.revokeObjectURL(u); }); };
+}
+
 /* ===== Math (admins only): the family math lab for the kids.
    The page itself is NOT in this repository: it is read from the private Supabase bucket "math",
    which only the admin accounts can read, and shown in a sandboxed frame. Progress is kept in the
@@ -5567,7 +5710,7 @@ function viewMath() {
   return function () { alive = false; window.removeEventListener('message', onMsg); clearTimeout(upT); push(); frame = null; };
 }
 
-var routes = { math: viewMath, wc: viewWC, study: function () { return viewStudy('study'); }, traps: viewTraps, woodpecker: viewWoodpecker, kids: viewKids, strategy: viewStrategy, structures: viewStructures, middlegame: viewMiddlegame, endgame: viewEndgame, about: viewAbout, home: viewHome, play: viewPlay, analyze: viewAnalyze, board: viewBoard, train: viewTrain, coach: viewCoach, openings: viewOpenings, account: viewAccount, settings: viewSettings };
+var routes = { books: viewBooks, math: viewMath, wc: viewWC, study: function () { return viewStudy('study'); }, traps: viewTraps, woodpecker: viewWoodpecker, kids: viewKids, strategy: viewStrategy, structures: viewStructures, middlegame: viewMiddlegame, endgame: viewEndgame, about: viewAbout, home: viewHome, play: viewPlay, analyze: viewAnalyze, board: viewBoard, train: viewTrain, coach: viewCoach, openings: viewOpenings, account: viewAccount, settings: viewSettings };
 var cleanup = null;
 function route() {
   if (cleanup) { try { cleanup(); } catch (e) { } cleanup = null; }
