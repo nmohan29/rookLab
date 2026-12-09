@@ -5059,9 +5059,9 @@ var STUDY_LIBS = {
 var WP_LEVELS = [
   { key: 'easy', name: 'Easy', re: /^4\)/ },
   { key: 'int1', name: 'Intermediate I', re: /^5\./ },
-  { key: 'int2', name: 'Intermediate II', re: /^6\./ },
-  { key: 'int3', name: 'Intermediate III', re: /^7\)/ },
-  { key: 'adv', name: 'Advanced', re: /^8\)/ }
+  { key: 'int2', name: 'Intermediate II', re: /^6\./, min: 75 },
+  { key: 'int3', name: 'Intermediate III', re: /^7\)/, min: 75 },
+  { key: 'adv', name: 'Advanced', re: /^8\)/, min: 75 }
 ];
 var WP_CYCLES = 7, WP_DAYS = [28, 14, 7, 4, 2, 1, 1];
 function wpFmt(ms) {
@@ -5150,9 +5150,9 @@ function viewWoodpecker() {
     var h = '<section class="page"><div class="row between"><div><h1>Woodpecker <span class="wpcash" title="' + money(WP_PAY) + ' for every completed cycle">Balance ' + money(wpEarned(W())) + '</span></h1><p class="muted" style="max-width:760px">Solve the same set again and again. Each cycle, aim for about half the time of the one before; take at least a day off between cycles. After ' + WP_CYCLES + ' cycles the next level unlocks.</p></div><button class="b alt sm" id="wpreload">Load a different PGN</button></div>' +
       '<div class="wplevels">' + steps + '</div>';
     if (!s) {
-      var n = (puzzles[L.key] || []).length, opts = [25, 50, 100, 150, 250].filter(function (k) { return k < n; }).concat([n]);
-      h += '<div class="card" style="max-width:720px"><h2>' + esc(L.name) + ': build your set</h2><p>RookLab picks exercises at random from this level and keeps them in book order. The same set is used for all ' + WP_CYCLES + ' cycles. A working amateur might start with 25–100; pick a size you can finish in about four weeks.</p><div class="row" style="gap:8px;flex-wrap:wrap">' +
-        opts.map(function (k) { return '<button class="b' + (k === Math.min(50, n) ? '' : ' alt') + '" data-size="' + k + '">' + (k === n ? 'All ' + n : k + ' exercises') + '</button>'; }).join('') + '</div></div>';
+      var n = (puzzles[L.key] || []).length, lo = Math.min(L.min || 0, n), opts = (L.min ? [75, 100, 150, 250] : [25, 50, 100, 150, 250]).filter(function (k) { return k < n && k >= lo; }).concat([n]), dflt = Math.max(Math.min(50, n), lo);
+      h += '<div class="card" style="max-width:720px"><h2>' + esc(L.name) + ': build your set</h2><p>RookLab picks exercises at random from this level and keeps them in book order. The same set is used for all ' + WP_CYCLES + ' cycles. A working amateur might start with 25–100; pick a size you can finish in about four weeks.' + (L.min ? ' At this level a set has at least ' + L.min + ' exercises.' : '') + '</p><div class="row" style="gap:8px;flex-wrap:wrap">' +
+        opts.map(function (k) { return '<button class="b' + (k === dflt ? '' : ' alt') + '" data-size="' + k + '">' + (k === n ? 'All ' + n : k + ' exercises') + '</button>'; }).join('') + '</div></div>';
     } else {
       var cyc = s.cycles, curC = cyc[cyc.length - 1], doneN = cyc.filter(function (c) { return c.end; }).length, allDone = doneN >= WP_CYCLES;
       var prevDone = cyc.filter(function (c) { return c.end; }).slice(-1)[0];
@@ -5177,7 +5177,7 @@ function viewWoodpecker() {
     $$('.wplv').forEach(function (b) { b.onclick = function () { if (b.disabled) return; W().level = +b.dataset.i; saveWP(); home(); }; });
     $$('[data-size]').forEach(function (b) {
       b.onclick = function () {
-        var list = (puzzles[L.key] || []).slice(), k = +b.dataset.size;
+        var list = (puzzles[L.key] || []).slice(), k = Math.max(+b.dataset.size, Math.min(L.min || 0, list.length));
         for (var i = list.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = list[i]; list[i] = list[j]; list[j] = t; }
         var ids = list.slice(0, k).map(function (g) { return g.no; }).sort(function (a, b) { return a - b; });
         W().sets[L.key] = { ids: ids, created: Date.now(), cycles: [{ start: Date.now(), end: 0, ms: 0, i: 0, pts: 0, max: 0 }] }; saveWP(); home();
