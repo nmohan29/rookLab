@@ -5140,8 +5140,22 @@ function viewWoodpecker() {
   }
   function setOf(L) { return W().sets[L.key]; }
   function unlocked(i) { if (i === 0) return true; var s = setOf(WP_LEVELS[i - 1]); return !!(s && s.cycles && s.cycles.filter(function (c) { return c.end; }).length >= WP_CYCLES); }
+  /* One-time reset (Dec 2026): Intermediate II, Intermediate III and Advanced start again, so their sets are
+     built with the new 75-exercise minimum. The balance is fixed first, so it does not change. Runs once per account. */
+  function reset75() {
+    var w = W();
+    if (w.reset75) return;
+    var bal = wpEarned(w), keys = ['int2', 'int3', 'adv'], had = keys.some(function (k) { return w.sets[k]; });
+    w.earned = bal;
+    keys.forEach(function (k) { delete w.sets[k]; });
+    var i2 = WP_LEVELS.map(function (L) { return L.key; }).indexOf('int2');
+    if (w.level > i2) w.level = i2;
+    w.reset75 = Date.now();
+    saveWP();
+    if (had) toast('Intermediate II, III and Advanced were reset. Your balance is unchanged.');
+  }
   function home() {
-    stopTimer(); P = null;
+    stopTimer(); P = null; reset75();
     var w = W(), L = WP_LEVELS[w.level] || WP_LEVELS[0], s = setOf(L);
     var steps = WP_LEVELS.map(function (x, i) {
       var st = setOf(x), done = st ? st.cycles.filter(function (c) { return c.end; }).length : 0, un = unlocked(i);
