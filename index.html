@@ -5707,7 +5707,7 @@ function viewMath() {
     if (!ok) { fail('This page is not available for your account.'); return; }
     return Acct.ensure().then(function (sig) {
       if (!sig) { fail('Please sign in again to open Math.'); return; }
-      return fetch(ACCOUNT.supabaseUrl + '/storage/v1/object/math/math.html', { headers: Acct.hdr(), cache: 'no-store' }).then(function (r) {
+      return fetch(ACCOUNT.supabaseUrl + '/storage/v1/object/math/math.html?v=' + Date.now(), { headers: Acct.hdr(), cache: 'no-store' }).then(function (r) {
         if (!r.ok) { fail('The Math page could not be loaded (' + r.status + '). Check that math.html is uploaded to the private Supabase bucket "math" and that this account is on its admin list.'); return; }
         return r.text().then(function (html) {
           if (!alive) return;
