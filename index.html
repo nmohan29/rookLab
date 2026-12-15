@@ -433,6 +433,8 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--amber);outline-o
 .scm{color:var(--mute)}.svar{color:var(--mute);font-size:13px}
 @media (max-width:900px){.studywrap{grid-template-columns:1fr}.studylist{position:static;max-height:40vh}}
 /* ===== Coach chat ===== */
+.aitxt{border-left:3px solid #9b7bd4;padding:2px 0 2px 10px;margin:6px 0}.aitxt p{margin:4px 0}.aitxt ul{margin:4px 0;padding-left:18px}.aitag{font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#9b7bd4}
+.aifacts{margin:6px 0;font-size:13px}.aifacts summary{cursor:pointer;color:var(--muted,#888);font-size:12px}.aifacts[open]{border-top:1px dashed var(--line);padding-top:4px}.aibtn{margin:4px 0}
 .cch{border:1px solid var(--line);border-radius:16px;padding:12px;margin:10px 0;background:linear-gradient(160deg,rgba(91,155,213,.08),rgba(155,123,212,.06))}
 .cchd{font-weight:700;margin-bottom:6px}
 .cclog{max-height:320px;overflow:auto;display:flex;flex-direction:column;gap:8px;margin-bottom:8px}
@@ -1010,6 +1012,7 @@ var ROOKLAB_CONFIG = {
   freeUntil: '2027-01-04',  // launch offer: every feature is free for everyone until the end of this day (YYYY-MM-DD). Set '' to turn the offer off and bring back Pro
   freeReviews: 5,  // game reviews a free signed-in user gets before the Pro upgrade prompt appears
   requireLogin: true,  // true = visitors must sign in or create an account before using the site (needs Supabase above)
+  aiCoach: 'coach',  // name of the Supabase Edge Function that writes the coach's explanations with Claude, for admin accounts only (see coach-function). Set '' to turn it off
   stockfish: 'stockfish-19-lite-single.js'  // file name of Stockfish placed next to this page; set '' to always use the built-in engine
 };
 </script>
@@ -1846,7 +1849,7 @@ function coachChat(el, api) {
     if (busy) return; busy = true;
     var p = api.pos(), k0 = toFEN(p);
     msgs.push({ who: 'me', html: esc(q) }); msgs.push({ who: 'bot', html: '<span class="muted">Thinking…</span>' }); draw();
-    answer(p, q, intent).then(function (h) { if (toFEN(api.pos()) !== k0) { busy = false; return; } msgs[msgs.length - 1].html = h; busy = false; msgs = msgs.slice(-8); draw(); })
+    answerAI(p, q, intent).then(function (h) { if (toFEN(api.pos()) !== k0) { busy = false; return; } msgs[msgs.length - 1].html = h; busy = false; msgs = msgs.slice(-8); draw(); })
       .catch(function () { msgs[msgs.length - 1].html = 'Sorry, I could not analyse that. Try again.'; busy = false; draw(); });
   }
   function judge(p, m) {
@@ -1891,6 +1894,20 @@ function coachChat(el, api) {
       return h + '<div class="small muted">' + esc(evalWords(j.after.turn === 0 ? j.e1.cp : -j.e1.cp)) + '</div>';
     });
   }
+  function answerAI(p, q, intent) {
+    return answer(p, q, intent).then(function (h) {
+      return AICoach.ready().then(function (on) {
+        if (!on) return h;
+        var hist = msgs.slice(0, -2).slice(-4).map(function (m) { return (m.who === 'me' ? 'User: ' : 'Coach: ') + htmlText(m.html).slice(0, 500); });
+        return aiPack(p, api, { user: api.me ? api.me() : null }).then(function (f) {
+          var last = api.last();
+          if (last) f += '\nLast move played: ' + aiNum(last.before) + ' ' + sanOf(last.before, last.m) + ' by ' + sideWord(last.before.turn) + '.';
+          f += '\nRookLab analyser answer to this question (rule-based, built on the engine): ' + htmlText(h);
+          return AICoach.ask({ kind: 'chat', facts: f, question: q, history: hist }).then(function (t) { return t ? AICoach.wrap(t, p, h) : h; });
+        });
+      }).catch(function () { return h; });
+    });
+  }
   function answer(p, q, intent) {
     var t = (q || '').toLowerCase(), last = api.last();
     if (!intent) {
@@ -1933,6 +1950,116 @@ function coachChat(el, api) {
     });
   }
   return { sync: sync, draw: draw };
+}
+
+/* ===== AI coach: natural-language explanations, like a human coach, written by Claude.
+   RookLab still does all the chess: Stockfish finds the moves and the evaluation, and the rule-based analyser
+   names the tactics and plans. Those facts are sent to a private Supabase Edge Function ("coach"), which holds
+   the Claude API key as a secret and returns a short explanation built only on those facts. The page holds no key.
+   If the function is off, not deployed, or the account is not allowed, every panel shows the original
+   engine-and-rules text exactly as before. ===== */
+var AICoach = {
+  on: null, waiting: null, dead: '', cache: {},
+  fnUrl: function () { var f = ACCOUNT.aiCoach; return f && ACCOUNT.supabaseUrl ? ACCOUNT.supabaseUrl + '/functions/v1/' + f : ''; },
+  ready: function () {
+    var self = this;
+    if (!this.fnUrl() || this.dead || !Acct.sess || !Acct.sess.user) return Promise.resolve(false);
+    if (this.on != null) return Promise.resolve(this.on);
+    if (this.waiting) return this.waiting;
+    return (this.waiting = isStudyAdmin().then(function (ok) { self.on = !!ok; self.waiting = null; return self.on; }, function () { self.waiting = null; return false; }));
+  },
+  ask: function (req) {
+    var self = this, k = req.kind + '|' + req.facts + '|' + (req.question || '') + '|' + (req.history || []).join('|');
+    if (this.cache[k]) return Promise.resolve(this.cache[k]);
+    return this.ready().then(function (on) {
+      if (!on) return null;
+      return Acct.ensure().then(function (ok) {
+        if (!ok) return null;
+        var ctl = window.AbortController ? new AbortController() : null, t = setTimeout(function () { if (ctl) ctl.abort(); }, 25000);
+        return fetch(self.fnUrl(), { method: 'POST', headers: Acct.hdr(true), body: JSON.stringify(req), signal: ctl ? ctl.signal : undefined })
+          .then(function (r) {
+            clearTimeout(t);
+            return r.json().catch(function () { return {}; }).then(function (j) {
+              if (r.ok && j.text) return (self.cache[k] = String(j.text));
+              if (r.status === 403 || r.status === 404 || r.status === 401) { self.dead = j.error || ('error ' + r.status); self.on = false; }
+              else if (r.status === 429) toast(j.error || 'The AI coach daily limit is reached. Showing the engine notes.');
+              return null;
+            });
+          })
+          .catch(function () { clearTimeout(t); return null; });
+      });
+    });
+  },
+  /* the reply as HTML: **e4** becomes a bold move that lights up on the board where the page supports it */
+  html: function (t, pos) {
+    var legal = null; try { legal = pos ? legalMoves(pos, false) : null; } catch (e) { }
+    function mv(s) {
+      var h = esc(s), m = null;
+      try { if (legal) m = parseSAN(pos, s.replace(/^\d+\.+\s*/, '').replace(/[!?]+$/, ''), legal); } catch (e) { }
+      return m ? '<b class="mvc" data-mv="' + m.f + ',' + m.t + '">' + h + '</b>' : '<b>' + h + '</b>';
+    }
+    var out = [], list = [];
+    function flush() { if (list.length) { out.push('<ul>' + list.join('') + '</ul>'); list = []; } }
+    String(t).trim().split(/\n+/).forEach(function (ln) {
+      ln = ln.trim(); if (!ln) return;
+      var isLi = /^[-*•]\s+/.test(ln); ln = ln.replace(/^[-*•]\s+/, '').replace(/^#+\s*/, '');
+      var parts = ln.split(/\*\*(.+?)\*\*/g), h = parts.map(function (x, i) { return i % 2 ? mv(x) : esc(x); }).join('');
+      if (isLi) list.push('<li>' + h + '</li>'); else { flush(); out.push('<p>' + h + '</p>'); }
+    });
+    flush();
+    return out.join('');
+  },
+  wrap: function (t, pos, orig) {
+    return '<div class="aitxt"><div class="aitag">&#10022; Coach</div>' + this.html(t, pos) + '</div>' +
+      (orig ? '<details class="aifacts"><summary>Engine details</summary>' + orig + '</details>' : '');
+  }
+};
+function htmlText(h) { var d = document.createElement('div'); d.innerHTML = String(h || ''); $$('script,style,button', d).forEach(function (x) { x.remove(); }); return (d.textContent || '').replace(/\s+/g, ' ').trim(); }
+function aiPieces(p, c) {
+  var by = { 6: [], 5: [], 4: [], 3: [], 2: [], 1: [] };
+  p.b.forEach(function (q, s) { if (q && (q >> 3) === c) by[q & 7].push(sqName(s)); });
+  var L = ['', '', 'N', 'B', 'R', 'Q', 'K'], out = [];
+  [6, 5, 4, 3, 2].forEach(function (t) { by[t].forEach(function (s) { out.push(L[t] + s); }); });
+  if (by[1].length) out.push('pawns ' + by[1].join(' '));
+  return out.join(', ');
+}
+function aiNum(p) { return p.full + (p.turn === 0 ? '.' : '...'); }
+/* the engine's line from p starting with move m, n plies long, as SAN with move numbers */
+function aiLine(p, m, n, api) {
+  var mv = m, q = p, out = [], i = 0;
+  function step() {
+    if (!mv || i >= n) return Promise.resolve(out.join(' '));
+    out.push((q.turn === 0 || i === 0 ? aiNum(q) + ' ' : '') + sanOf(q, mv)); q = makeMove(q, mv); i++;
+    if (!playable(q)) return Promise.resolve(out.join(' '));
+    return coachEval(q, api).then(function (e) { mv = e && e.best; return step(); });
+  }
+  return step().catch(function () { return out.join(' '); });
+}
+/* what the coach is told about a position: pieces, legal moves, material, phase, opening and, if asked, the engine's view */
+function aiFacts(p, o) {
+  o = o || {};
+  var L = [], mt = material(p), legal = legalMoves(p, false);
+  L.push('Position (FEN): ' + toFEN(p));
+  L.push(sideWord(p.turn) + ' to move (move ' + p.full + '). Status: ' + gameStatus(p) + '.');
+  L.push('White: ' + aiPieces(p, 0) + '.');
+  L.push('Black: ' + aiPieces(p, 1) + '.');
+  L.push('Material: White ' + mt[0] + ', Black ' + mt[1] + ' (pawn = 1). Phase: ' + phaseName(p) + '.');
+  if (legal.length) L.push('Legal moves for ' + sideWord(p.turn) + ': ' + legal.map(function (m) { return sanOf(p, m); }).join(' ') + '.');
+  try { var be = bookEntry(posKey(p)), nm = be && (be.named || be.via); if (nm && nm.name) L.push('Opening: ' + nm.name + (nm.eco ? ' (' + nm.eco + ')' : '') + '.'); } catch (e) { }
+  if (o.user != null) L.push('The user played ' + sideWord(o.user) + '. Address the user as "you".');
+  return L.join('\n');
+}
+/* the position facts plus the engine's verdict and main line */
+function aiPack(p, api, o) {
+  var f = aiFacts(p, o);
+  if (!playable(p)) return Promise.resolve(f);
+  return coachEval(p, api).then(function (e) {
+    if (!e) return f + '\nEngine: busy, no evaluation this time.';
+    var cpW = p.turn === 0 ? e.cp : -e.cp;
+    f += '\nEngine evaluation: ' + evalWords(cpW) + ' (' + evalStr(cpW) + ' from White\'s view; ' + Math.round(wp(e.cp)) + '% winning chances for ' + sideWord(p.turn) + ').';
+    if (!e.best) return f;
+    return aiLine(p, e.best, 6, api).then(function (ln) { return f + '\nEngine best move: ' + sanOf(p, e.best) + '. Engine main line: ' + ln + '.'; });
+  }).catch(function () { return f; });
 }
 
 /* ===== Endgame recognition: name the ending and give the known plan for the side to move ===== */
@@ -2461,7 +2588,7 @@ function moveIdea(pos, m, phase) {
   if (!m.c && t >= 2 && t <= 5) { var A2 = attMap(after); if (A2[en][to].some(function (x) { return (after.b[x] & 7) === t; })) out.push('offers a trade of ' + NAMES[t] + 's'); }
   return out.join(', and ');
 }
-function evalWords(score) { var e = score / 100; return Math.abs(score) > MATE - 200 ? (score > 0 ? 'forced mate' : 'gets mated') : (e >= 0 ? '+' : '') + e.toFixed(1); }
+function evalShort(score) { var e = score / 100; return Math.abs(score) > MATE - 200 ? (score > 0 ? 'forced mate' : 'gets mated') : (e >= 0 ? '+' : '') + e.toFixed(1); }
 function lineSan(pos, line) {
   var out = [], p = pos;
   line.forEach(function (m, k) {
@@ -4073,6 +4200,7 @@ function analyzeGame(id, auto) {
     if (!d) return '<p><b>' + num + ' ' + esc(san) + '</b></p>' + story + '<p class="muted small">Run the review for a rating and engine verdict on this move.</p>';
     var before = built.positions[i - 1], after = built.positions[i], mvObj = built.moves[i - 1], bm = moveFromUciSafe(before, d.best), bsan = bm ? sanOf(before, bm) : null, side = phaseWord(d.mover);
     var h = '<div class="hd"><span class="dotc c-' + d.cls + '"></span>' + num + ' ' + esc(san) + ' – ' + CLS[d.cls][0] + '</div>';
+    if (d.cls !== 'book') h += '<div class="aimv" data-aimv="' + i + '"></div>';
     h += d.cls === 'book' ? story : '<div class="dstory" data-ds="' + i + '">' + story + '</div>';
     if (d.cls === 'book') {
       var be = bookEntry(posKey(after)), nm = be && (be.named || be.via);
@@ -4111,9 +4239,10 @@ function analyzeGame(id, auto) {
     if (gated()) arrows = [];
     board.set(built.positions[cur], last, arrows); hoverBase = { last: last, arrows: arrows };
     qaButtons();
+    if (AICoach.on == null) AICoach.ready().then(function (on) { if (on) qaButtons(); });
     setEvalBar($('#ebar'), evals ? evals[cur].c : null, board.flip);
     if (!evals && !gated() && playable(built.positions[cur])) (function (at, ps) { top2(toFEN(ps), function (l) { if (at !== cur || evals || !l || !l.length) return; setEvalBar($('#ebar'), ps.turn === 0 ? l[0].score : -l[0].score, board.flip); }); })(cur, built.positions[cur]);
-    $('#coach').innerHTML = coachHtml(); storyKick();
+    $('#coach').innerHTML = coachHtml(); storyKick(); aiMoveKick();
     bars(); badge(d); engine();
     $('#moves').innerHTML = movesHtml(built.sans, cur, dvs()); chipsRender();
     try { $('#strat').innerHTML = gated() ? proCard('Strategy notes after move 5 are for Pro members') : stratFullHtml(built.positions[cur], g.me != null ? g.me : built.positions[cur].turn, evals && evals[cur] && evals[cur].b, built.positions[cur + 1]); } catch (e) { }
@@ -4139,6 +4268,67 @@ function analyzeGame(id, auto) {
     }).join('');
     $$('[data-ly]', el).forEach(function (c) { c.onchange = function () { layers()[c.dataset.ly] = c.checked ? 1 : 0; save(); layerChips(); render(); }; });
   }
+  /* ===== AI coach in the review: a coach's explanation of the current move, and a summary of the whole game ===== */
+  function aiStore() { return (g.ai = g.ai || {}); }
+  function aiApi() { return { getEval: function (p) { if (!evals) return null; var i = built.positions.indexOf(p); if (i < 0 || !evals[i]) return null; var e = evals[i]; return { cp: p.turn === 0 ? e.c : -e.c, best: e.b ? moveFromUciSafe(p, e.b) : null }; } }; }
+  function aiMoveFacts(i) {
+    var d = dv[i], before = built.positions[i - 1], after = built.positions[i], m = built.moves[i - 1], api = aiApi();
+    var bm = d.best ? moveFromUciSafe(before, d.best) : null, rp = evals[i] && evals[i].b ? moveFromUciSafe(after, evals[i].b) : null;
+    var f = aiFacts(before, { user: g.me }), san = built.sans[i - 1];
+    f += '\nMove played: ' + aiNum(before) + ' ' + san + ' by ' + sideWord(d.mover) + (g.me != null ? (d.mover === g.me ? ' (the user)' : ' (the opponent)') : '') + '.';
+    f += '\nRookLab rating: ' + CLS[d.cls][0] + '. Winning chances for ' + sideWord(d.mover) + ': ' + Math.round(d.w0) + '% before, ' + Math.round(d.w1) + '% after.';
+    f += '\nEvaluation from White\'s view: ' + evalStr(d.e0) + ' before, ' + evalStr(d.e1) + ' after.';
+    if (d.tags && d.tags.length) f += '\nWhat went wrong (analyser): ' + d.tags.map(function (t) { return TAGTXT[t]; }).join('; ') + '.';
+    try { f += '\nAnalyser notes on the move: ' + moveStory(before, m, [built.moves[i - 2], built.moves[i - 4]]) + ' It ' + describeMove(before, m) + '.'; } catch (e) { }
+    try { var tn = tacticNote(before, m); if (tn) f += '\nTactic in the played move: ' + tn.name + '.'; } catch (e) { }
+    var jobs = [];
+    if (bm && d.cls !== 'best') jobs.push(aiLine(before, bm, 5, api).then(function (ln) { var x = '\nEngine best move instead: ' + sanOf(before, bm) + ', which ' + describeMove(before, bm) + '. Engine line: ' + ln + '.'; try { var t2 = tacticNote(before, bm); if (t2) x += ' Tactic: ' + t2.name + '.'; } catch (e) { } return x; }));
+    if (rp && playable(after)) jobs.push(aiLine(after, rp, 4, api).then(function (ln) { return '\nBest reply after ' + san + ': ' + sanOf(after, rp) + ', which ' + describeMove(after, rp) + '. Engine line: ' + ln + '.'; }));
+    return Promise.all(jobs).then(function (xs) { return f + xs.join(''); });
+  }
+  function aiMoveKick() {
+    var at = cur, el = $('[data-aimv="' + at + '"]'); if (!el || !dv || !dv[at] || gated()) return;
+    var d = dv[at], st = aiStore(), key = 'm' + at;
+    if (st[key]) { el.innerHTML = AICoach.wrap(st[key], built.positions[at - 1]); return; }
+    AICoach.ready().then(function (on) {
+      if (!on || at !== cur) return;
+      var auto = d.cls === 'inaccuracy' || d.cls === 'mistake' || d.cls === 'blunder';
+      function go() {
+        el.innerHTML = '<p class="small muted">&#10022; The coach is looking at this move…</p>';
+        aiMoveFacts(at).then(function (f) { return AICoach.ask({ kind: 'move', facts: f }); }).then(function (t) {
+          var e2 = $('[data-aimv="' + at + '"]');
+          if (!t) { if (e2) e2.innerHTML = ''; return; }
+          st[key] = t; save();
+          if (e2 && at === cur) e2.innerHTML = AICoach.wrap(t, built.positions[at - 1]);
+        });
+      }
+      if (auto) go();
+      else { el.innerHTML = '<button class="b sm alt aibtn">&#10022; Coach, explain this move</button>'; el.querySelector('button').onclick = go; }
+    });
+  }
+  function aiSummaryFacts() {
+    var L = [], sm = dv.summary || [];
+    L.push('Game: ' + (g.white || 'White') + (g.wr ? ' (' + g.wr + ')' : '') + ' vs ' + (g.black || 'Black') + (g.br ? ' (' + g.br + ')' : '') + '. Result: ' + (g.result || '*') + '. ' + built.sans.length + ' plies.');
+    if (g.me != null) L.push('The user played ' + sideWord(g.me) + '. Address the user as "you".');
+    var nm = null; for (var i = built.positions.length - 1; i >= 0 && !nm; i--) { try { var be = bookEntry(posKey(built.positions[i])); nm = be && (be.named || be.via); if (nm && !nm.name) nm = null; } catch (e) { } }
+    if (nm) L.push('Opening: ' + nm.name + (nm.eco ? ' (' + nm.eco + ')' : '') + '.');
+    [0, 1].forEach(function (c) { var x = sm[c]; if (!x) return; L.push(sideWord(c) + ' accuracy: ' + (x.acc == null ? 'n/a' : Math.round(x.acc) + '%') + '; ' + CLS_ORDER.filter(function (k) { return x.cnt[k]; }).map(function (k) { return x.cnt[k] + ' ' + CLS[k][0].toLowerCase(); }).join(', ') + '.'); });
+    var key = dv.slice(1).filter(function (d) { return d && (d.cls === 'inaccuracy' || d.cls === 'mistake' || d.cls === 'blunder'); }).sort(function (a, b) { return b.loss - a.loss; }).slice(0, 10).sort(function (a, b) { return a.i - b.i; });
+    if (key.length) L.push('Key moments:');
+    key.forEach(function (d) {
+      var before = built.positions[d.i - 1], bm = d.best ? moveFromUciSafe(before, d.best) : null;
+      L.push('- ' + aiNum(before) + ' ' + d.san + ' (' + sideWord(d.mover) + ', ' + d.phase + '): ' + CLS[d.cls][0].toLowerCase() + ', winning chances ' + Math.round(d.w0) + '% to ' + Math.round(d.w1) + '%' + (bm ? '; better was ' + sanOf(before, bm) : '') + (d.tags && d.tags.length ? '; ' + d.tags.map(function (t) { return TAGTXT[t]; }).join('; ') : '') + '.');
+    });
+    var fin = built.positions[built.positions.length - 1]; L.push('Final position: ' + toFEN(fin) + ' (' + gameStatus(fin) + ').');
+    return L.join('\n');
+  }
+  function staticSummary() {
+    var sm = dv.summary || [], h = '<ul>';
+    [0, 1].forEach(function (c) { var x = sm[c]; if (x && x.acc != null) h += '<li><b>' + sideWord(c) + '</b>: ' + Math.round(x.acc) + '% accuracy' + (x.cnt.blunder ? ', ' + x.cnt.blunder + ' blunder' + (x.cnt.blunder > 1 ? 's' : '') : '') + (x.cnt.mistake ? ', ' + x.cnt.mistake + ' mistake' + (x.cnt.mistake > 1 ? 's' : '') : '') + '.</li>'; });
+    var worst = dv.slice(1).filter(function (d) { return d && (g.me == null || d.mover === g.me) && (d.cls === 'mistake' || d.cls === 'blunder'); }).sort(function (a, b) { return b.loss - a.loss; }).slice(0, 3);
+    worst.forEach(function (d) { var before = built.positions[d.i - 1], bm = d.best ? moveFromUciSafe(before, d.best) : null; h += '<li>' + esc(aiNum(before) + ' ' + d.san) + ' was a ' + CLS[d.cls][0].toLowerCase() + (bm ? '; ' + esc(sanOf(before, bm)) + ' was better' : '') + '.</li>'; });
+    return h + '</ul>';
+  }
   function storyOpts(at) { var d = dv && dv[at]; return d ? { cls: d.cls, best: d.best } : {}; }
   function storyNames() { return [shortName(g.white, 0), shortName(g.black, 1)]; }
   function storyKick() {
@@ -4160,7 +4350,7 @@ function analyzeGame(id, auto) {
     root.addEventListener('click', function (e) { var c = e.target.closest && e.target.closest('.mvc[data-mv]'); if (c) show(c); });
   })();
   function qaButtons() {
-    if (!chat) chat = coachChat($('#rchat'), { pos: function () { return built.positions[cur]; }, getEval: function (p) { if (!evals) return null; var i = built.positions.indexOf(p); if (i < 0 || !evals[i]) return null; var e = evals[i]; return { cp: p.turn === 0 ? e.c : -e.c, best: e.b ? moveFromUciSafe(p, e.b) : null }; }, last: function () { return cur ? { before: built.positions[cur - 1], m: built.moves[cur - 1] } : null; }, locked: gated, arrow: function (m) { chatArrow = m; if (m) { board.arrows = (board.arrows || []).filter(function (a) { return a.color !== '#5B9BD5'; }).concat([{ f: m.f, t: m.t, color: '#5B9BD5' }]); board.render(); } } });
+    if (!chat) chat = coachChat($('#rchat'), { pos: function () { return built.positions[cur]; }, getEval: function (p) { if (!evals) return null; var i = built.positions.indexOf(p); if (i < 0 || !evals[i]) return null; var e = evals[i]; return { cp: p.turn === 0 ? e.c : -e.c, best: e.b ? moveFromUciSafe(p, e.b) : null }; }, last: function () { return cur ? { before: built.positions[cur - 1], m: built.moves[cur - 1] } : null; }, locked: gated, me: function () { return g.me; }, arrow: function (m) { chatArrow = m; if (m) { board.arrows = (board.arrows || []).filter(function (a) { return a.color !== '#5B9BD5'; }).concat([{ f: m.f, t: m.t, color: '#5B9BD5' }]); board.render(); } } });
     chat.sync();
     if (gated()) { $('#qbtns').innerHTML = ''; $('#qa').hidden = true; return; }
     var qs = [], pos = built.positions[cur], d = dv && dv[cur], i = cur;
@@ -4170,6 +4360,7 @@ function analyzeGame(id, auto) {
     }
     qs.push([i <= 24 ? 'open' : 'plan', i <= 24 ? 'What is the main opening idea here?' : 'What is the plan in this position?']);
     qs.push(['threat', 'What are the threats here?']);
+    if (dv && AICoach.on) qs.push(['sum', 'Summarize this game for me']);
     if (d && (d.cls === 'inaccuracy' || d.cls === 'mistake' || d.cls === 'blunder')) {
       qs.push(['why', 'Why is ' + built.sans[i - 1] + ' a ' + CLS[d.cls][0].toLowerCase() + '?']); qs.push(['better', 'What should I have played instead?']);
     }
@@ -4189,6 +4380,7 @@ function analyzeGame(id, auto) {
       }
       else if (k === 'open') { var be = bookEntry(posKey(pos)), nm = be && (be.named || be.via); h = openingIdeaHtml(pos, be, nm); }
       else if (k === 'plan') h = planHtml(pos);
+      else if (k === 'sum') h = staticSummary();
       else if (k === 'threat') h = threatsHtml(pos);
       else if (k === 'why' || k === 'better') {
         var d = dv[cur], before = built.positions[cur - 1], bm = moveFromUciSafe(before, d.best);
@@ -4200,6 +4392,36 @@ function analyzeGame(id, auto) {
       }
     } catch (e) { h = '<p class="muted">No explanation available for this position.</p>'; }
     el.innerHTML = '<div class="hd">' + esc(title) + '</div>' + h; el.hidden = false;
+    aiAnswer(k, title, h);
+  }
+  function aiAnswer(k, title, h) {
+    var at = cur, el = $('#qa'), pos = built.positions[cur], st = aiStore(), key = k === 'sum' ? 'sum' : 'q' + at + k;
+    function show(t) {
+      var hd = el.querySelector('.hd'); if (at !== cur || el.hidden || !hd || hd.textContent !== title) return;
+      var w = el.querySelector('.aiwait'); if (w) w.remove();
+      var det = document.createElement('details'); det.className = 'aifacts'; det.innerHTML = '<summary>Engine details</summary>';
+      while (hd.nextSibling) det.appendChild(hd.nextSibling);
+      hd.insertAdjacentHTML('afterend', AICoach.wrap(t, k === 'sum' ? null : pos));
+      el.appendChild(det);
+    }
+    if (st[key]) { show(st[key]); return; }
+    AICoach.ready().then(function (on) {
+      if (!on || at !== cur) return;
+      el.insertAdjacentHTML('beforeend', '<p class="small muted aiwait">&#10022; The coach is writing…</p>');
+      var facts;
+      if (k === 'sum') facts = Promise.resolve(aiSummaryFacts());
+      else if ((k === 'why' || k === 'better' || k === 'idea') && at > 0 && dv && dv[at]) facts = aiMoveFacts(at);
+      else if (k === 'idea' && at > 0) facts = Promise.resolve(aiFacts(built.positions[at - 1], { user: g.me }) + '\nMove played: ' + aiNum(built.positions[at - 1]) + ' ' + built.sans[at - 1] + '.');
+      else facts = aiPack(pos, aiApi(), { user: g.me });
+      facts.then(function (f) {
+        if (k !== 'idea') f += '\nRookLab analyser answer (rule-based): ' + htmlText(h);
+        else { try { f += '\nRookLab analyser idea: ' + htmlText(ideaOf(built.positions[at - 1], built.moves[at - 1], bestReplyInfo(), [built.moves[at - 2], built.moves[at - 4]])); } catch (e) { } }
+        return AICoach.ask({ kind: k === 'sum' ? 'summary' : 'chat', facts: f, question: title });
+      }).then(function (t) {
+        if (!t) { var w = el.querySelector('.aiwait'); if (w) w.remove(); return; }
+        st[key] = t; save(); show(t);
+      }).catch(function () { var w = el.querySelector('.aiwait'); if (w) w.remove(); });
+    });
   }
   function bars() {
     function one(c) {
@@ -4944,7 +5166,7 @@ function viewKidLesson(id) {
 /* ===== Private Study tab: open your own annotated PGN (e.g. an endgame manual you own), browse it, train on it, analyse with the engine.
    Nothing from the PGN is stored in this site's code or repository: the file is read from your computer and kept only in this browser (IndexedDB).
    The tab is shown only to the admin accounts below (stored as SHA-256 hashes, so the addresses are not published). ===== */
-var STUDY_ADMINS = ['6c2699a8c8f5525da86629d7b14c1627b2a070046e8d01f0b268bb40a994644f', 'ea1e18db0536a948820ff6ccfd48d6a1adf322ede6a189bf01a8180ca1485e0b', '7eb42720a72c1c0bc29280983da1c2f0a762227da7fd4085365f325a6f691d59', 'fb837406d8c3b1b72b5c103510c3d14b372359ee5ca2a5aa69e810e89472fb99'];
+var STUDY_ADMINS = ['6c2699a8c8f5525da86629d7b14c1627b2a070046e8d01f0b268bb40a994644f', 'ea1e18db0536a948820ff6ccfd48d6a1adf322ede6a189bf01a8180ca1485e0b', '7eb42720a72c1c0bc29280983da1c2f0a762227da7fd4085365f325a6f691d59', 'fb837406d8c3b1b72b5c103510c3d14b372359ee5ca2a5aa69e810e89472fb99', 'bf0130369cbb50ea761e3ea340c06adf3a19d9dd30853f69e47a4edad0afc6ea', '87145604a3e4a623b44623b98a20d6ccee5ba41fb7a336bedbcc07bee20ce8fc'];
 var studyAdminCache = {};
 function sha256Hex(t) { return crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)).then(function (b) { return Array.prototype.map.call(new Uint8Array(b), function (x) { return ('0' + x.toString(16)).slice(-2); }).join(''); }); }
 function isStudyAdmin() {
