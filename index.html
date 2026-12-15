@@ -1508,6 +1508,13 @@ function makePGN(h, sans, result) {
 function addGamesFromPGN(text, source, user, limit) {
   var added = [], pgs = parsePGN(text), seen = {};
   store.games.forEach(function (g) { if (g.key) seen[g.key] = 1; });
+  /* sort by when each game was played (oldest first), so the limit keeps the most recent games */
+  function when(pg) {
+    var H = pg.headers, d = (H.UTCDate || H.EndDate || H.Date || '').replace(/\./g, '-'), t = H.UTCTime || H.EndTime || H.StartTime || '12:00:00';
+    var v = /^\d{4}-\d\d-\d\d$/.test(d) ? Date.parse(d + 'T' + (/^\d\d:\d\d:\d\d$/.test(t) ? t : '12:00:00') + 'Z') : 0;
+    return isNaN(v) ? 0 : v;
+  }
+  pgs = pgs.map(function (pg, i) { return { pg: pg, w: when(pg), i: i }; }).sort(function (a, b) { return a.w - b.w || a.i - b.i; }).map(function (x) { return x.pg; });
   if (limit && pgs.length > limit) pgs = pgs.slice(-limit);
   pgs.forEach(function (pg) {
     if (!pg.sans.length) return;
@@ -3169,7 +3176,7 @@ var Linked = {
   ccPGN: function (u) {
     var self = this, base = 'https://api.chess.com/pub/player/' + encodeURIComponent(u.toLowerCase()) + '/games/';
     return fetch(base + 'archives').then(function (r) { return self.http(r, 'Chess.com').json(); }).then(function (a) {
-      var urls = (a.archives || []).slice(-2).reverse(), out = '';
+      var urls = (a.archives || []).slice(-2), out = ''; /* oldest month first, so the newest games come last */
       return urls.reduce(function (pr, url) {
         return pr.then(function () { return fetch(url + '/pgn').then(function (r) { return self.http(r, 'Chess.com').text(); }).then(function (t) { out += '\n\n' + t; }); });
       }, Promise.resolve()).then(function () { return out; });
