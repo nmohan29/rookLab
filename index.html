@@ -13,7 +13,7 @@
 :root{
   --bg:#1C1712;--card:#251F19;--ink:#F3EADF;--mute:#B5A592;--line:#3A3129;--accent:#F2E6D6;--accent-ink:#1C1712;--amber:#E0A458;--link:#E6C49A;color-scheme:dark;
   --lt:#E4EEEC;--dk:#5E8F95;--sel:rgba(214,160,80,.55);--last:rgba(232,180,80,.45);
-  --best:#2f9e6b;--excellent:#52a56e;--good:#8aa05a;--book:#7a6a55;--inaccuracy:#d6a21e;--mistake:#e07b2a;--blunder:#cc3b3b;
+  --brilliant:#1aaca8;--best:#2f9e6b;--excellent:#52a56e;--good:#8aa05a;--book:#7a6a55;--inaccuracy:#d6a21e;--mistake:#e07b2a;--blunder:#cc3b3b;
   --shadow:none;
 }
 :root[data-theme=dark]:not([data-kids]){--bg:#1C1712;--card:#251F19;--ink:#F3EADF;--mute:#B5A592;--line:#3A3129;--accent:#F2E6D6;--accent-ink:#1C1712;--amber:#E0A458;--link:#E6C49A;--shadow:none;color-scheme:dark;}
@@ -75,6 +75,8 @@ a.bkm,a.bkv{cursor:pointer;text-decoration:none;font-weight:600;border-radius:5p
 .sq{position:relative;display:flex;align-items:center;justify-content:center;container-type:size}
 .sq.lt{background:var(--lt)}.sq.dk{background:var(--dk)}
 .sq.last::before{content:"";position:absolute;inset:0;background:var(--last)}
+.sq.last.brill::before{background:rgba(26,172,168,.62)}
+.brl{border:2px solid var(--brilliant);border-radius:12px;padding:10px 12px;margin:8px 0;background:rgba(26,172,168,.08)}.brlhd{font-weight:800;color:var(--brilliant);font-size:16px;display:flex;align-items:center;gap:8px}.brlbadge{background:var(--brilliant);color:#fff;border-radius:11px;padding:0 7px;font:800 13px/22px system-ui}.brlk{font-weight:700;margin:8px 0 2px;color:var(--brilliant)}.brl p{margin:3px 0}.moves button .s-brilliant{color:var(--brilliant)}
 .sq.sel::before{content:"";position:absolute;inset:0;background:var(--sel)}
 .sq.hint::before{content:"";position:absolute;inset:0;background:rgba(14,124,134,.45)}
 .sq.chk::after{content:"";position:absolute;inset:0;background:radial-gradient(circle,rgba(220,40,40,.75) 0,rgba(220,40,40,0) 70%)}
@@ -111,7 +113,7 @@ label.f{display:block;font-size:13px;color:var(--mute);margin:10px 0 3px}
 .moves button:hover{background:var(--line)}
 .moves button.cur{background:var(--accent);color:var(--accent-ink)}
 .dotc{display:inline-block;width:9px;height:9px;border-radius:50%;flex:none}
-.c-best{background:var(--best)}.c-excellent{background:var(--excellent)}.c-good{background:var(--good)}.c-book{background:var(--book)}
+.c-brilliant{background:var(--brilliant)}.s-brilliant{color:var(--brilliant)}.c-best{background:var(--best)}.c-excellent{background:var(--excellent)}.c-good{background:var(--good)}.c-book{background:var(--book)}
 .c-inaccuracy{background:var(--inaccuracy)}.c-mistake{background:var(--mistake)}.c-blunder{background:var(--blunder)}
 .coach{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px;margin:12px 0}
 .coach .hd{display:flex;align-items:center;gap:8px;font-weight:700;margin-bottom:4px}
@@ -1322,7 +1324,7 @@ Board.prototype.render = function () {
   for (var v = 0; v < 64; v++) {
     var s = this.flip ? 63 - v : v, r = s >> 3, c = s & 7, q = p.b[s];
     var cls = 'sq ' + (((r + c) & 1) ? 'dk' : 'lt');
-    if (this.last && (s === this.last.f || s === this.last.t)) cls += ' last';
+    if (this.last && (s === this.last.f || s === this.last.t)) cls += ' last' + (this.lastCls ? ' ' + this.lastCls : '');
     if (s === this.sel) cls += ' sel';
     if (s === chk) cls += ' chk';
     if (s === this.hint) cls += ' hint';
@@ -1438,8 +1440,8 @@ function bookHas(key) { return !!BOOK.map[key]; }
 function bookEntry(key) { return BOOK.map[key]; }
 
 /* ---------- analysis maths ---------- */
-var CLS = { best: ['Best move', '★'], excellent: ['Excellent', '!'], good: ['Good', '✓'], book: ['Book move', 'B'], inaccuracy: ['Inaccuracy', '?!'], mistake: ['Mistake', '?'], blunder: ['Blunder', '??'] };
-var CLS_ORDER = ['best', 'excellent', 'good', 'book', 'inaccuracy', 'mistake', 'blunder'];
+var CLS = { brilliant: ['Brilliant', '!!'], best: ['Best move', '★'], excellent: ['Excellent', '!'], good: ['Good', '✓'], book: ['Book move', 'B'], inaccuracy: ['Inaccuracy', '?!'], mistake: ['Mistake', '?'], blunder: ['Blunder', '??'] };
+var CLS_ORDER = ['brilliant', 'best', 'excellent', 'good', 'book', 'inaccuracy', 'mistake', 'blunder'];
 var TAGTXT = {
   'missed-mate': 'Missed a forced checkmate',
   'allowed-mate': 'Allowed a forced checkmate',
@@ -1480,7 +1482,9 @@ function derive(built, evals, me) {
     else if (loss < 12) cls = 'inaccuracy';
     else if (loss < 20) cls = 'mistake';
     else cls = 'blunder';
-    var acc = cls === 'book' || isBest ? 100 : Math.max(0, Math.min(100, 103.1668 * Math.exp(-0.04354 * loss) - 3.1669));
+    var brill = null;
+    if ((cls === 'best' || cls === 'excellent') && w1 >= 50 && w0 < 97 && e1.c != null) { brill = brilliantInfo(before, m); if (brill) cls = 'brilliant'; }
+    var acc = cls === 'book' || cls === 'brilliant' || isBest ? 100 : Math.max(0, Math.min(100, 103.1668 * Math.exp(-0.04354 * loss) - 3.1669));
     var tags = [];
     if (cls === 'inaccuracy' || cls === 'mistake' || cls === 'blunder') {
       var bm = moveFromUciSafe(before, e0.b), rp = moveFromUciSafe(after, e1.b);
@@ -1491,7 +1495,7 @@ function derive(built, evals, me) {
       if (!tags.length && w0 >= 75 && w1 < 55) tags.push('threw-away');
       if (!tags.length) tags.push('positional');
     }
-    var d = { i: i, mover: mover, san: built.sans[i - 1], played: played, cls: cls, loss: loss, w0: w0, w1: w1, acc: acc, best: e0.b, tags: tags, phase: phaseOf(before, i), isMe: me == null || me === mover, e0: e0.c, e1: e1.c };
+    var d = { i: i, mover: mover, san: built.sans[i - 1], played: played, cls: cls, loss: loss, w0: w0, w1: w1, acc: acc, best: e0.b, tags: tags, phase: phaseOf(before, i), isMe: me == null || me === mover, e0: e0.c, e1: e1.c, brill: brill };
     out.push(d);
     summ[mover].acc.push(acc); summ[mover].cnt[cls] = (summ[mover].cnt[cls] || 0) + 1;
   }
@@ -1831,6 +1835,51 @@ function evalWords(cpWhite) {
   return who + ' is winning.';
 }
 function rateLoss(loss, isBest) { return isBest ? ['best', 'the engine\'s top choice'] : loss < 2 ? ['excellent', 'an excellent move'] : loss < 6 ? ['good', 'a good move'] : loss < 12 ? ['inaccuracy', 'an inaccuracy'] : loss < 20 ? ['mistake', 'a mistake'] : ['blunder', 'a blunder']; }
+/* ===== Brilliant moves (!!): a sound sacrifice. The move is the engine's choice (or as good), it gives up material
+   the opponent can really win, and the mover is still fine afterwards. ===== */
+function capQS(p, depth) {
+  var mt = material(p), best = mt[p.turn] - mt[1 - p.turn];
+  if (depth <= 0) return best;
+  var caps = legalMoves(p, true);
+  for (var i = 0; i < caps.length; i++) { var v = -capQS(makeMove(p, caps[i]), depth - 1); if (v > best) best = v; }
+  return best;
+}
+function brilliantInfo(before, m) {
+  try {
+    var mover = before.turn, mt = material(before), d0 = mt[mover] - mt[1 - mover], after = makeMove(before, m);
+    var ma = material(after), stand = ma[1 - mover] - ma[mover], caps = legalMoves(after, true), best = stand, take = null;
+    for (var i = 0; i < caps.length; i++) { var v = -capQS(makeMove(after, caps[i]), 3); if (v > best) { best = v; take = caps[i]; } }
+    var sac = d0 + best;   /* material the mover loses if the opponent takes everything it can */
+    if (!take || sac < 2) return null;
+    var pt = take.c & 7, what = pt === 5 ? 'the queen' : pt === 4 ? (sac < 3 ? 'the exchange' : 'a rook') : pt === 3 ? 'a bishop' : pt === 2 ? 'a knight' : 'material';
+    return { sac: sac, take: uci(take), what: what };
+  } catch (e) { return null; }
+}
+/* the two-part explanation of a brilliant move: why it is brilliant, and what happens next */
+function brilliantHtml(before, m, d, rsan) {
+  var after = makeMove(before, m), san = sanOf(before, m), take = moveFromUciSafe(after, d.brill.take), tsan = take ? sanOf(after, take) : '';
+  var me = sideWord(before.turn), opp = sideWord(1 - before.turn), tsq = take ? sqName(take.t) : '';
+  var h = '<div class="brl"><div class="brlhd"><span class="brlbadge">!!</span> Brilliant move</div>';
+  h += '<p class="brlk">1. Why it is brilliant</p><p>' + esc(san) + ' sacrifices ' + d.brill.what + ': ' + esc(opp) + ' can take ' + (tsq ? 'on ' + tsq + ' ' : '') + 'with <b class="mvc" data-mv="' + (take ? take.f + ',' + take.t : '') + '">' + esc(tsan) + '</b> and end up about ' + Math.round(d.brill.sac) + ' points of material ahead. ' +
+    'Even so, the engine rates it ' + (d.cls === 'brilliant' && d.loss < 0.5 ? 'as the best move' : 'as good as the best move') + ', and ' + esc(me) + ' keeps ' + Math.round(d.w1) + '% winning chances. It ' + esc(describeMove(before, m)) + '. Most players would never consider giving material away here.</p>';
+  h += '<p class="brlk">2. What happens next</p><div class="brlnext"><p>' + (rsan ? 'The engine\'s best reply for ' + esc(opp) + ' is <b>' + esc(rsan) + '</b>.' : '') + ' <span class="muted small">Working out the lines…</span></p></div></div>';
+  return h;
+}
+/* fills "What happens next" with the engine lines: if the opponent accepts, and the best reply */
+function brilliantLines(el, before, m, d, rp, api) {
+  if (!el) return;
+  var after = makeMove(before, m), take = moveFromUciSafe(after, d.brill.take), opp = sideWord(1 - before.turn), jobs = [];
+  if (take) jobs.push(aiLine(after, take, 6, api));
+  if (rp && (!take || uci(rp) !== uci(take))) jobs.push(aiLine(after, rp, 6, api)); else jobs.push(Promise.resolve(''));
+  Promise.all(jobs).then(function (ls) {
+    var h = '';
+    if (take && ls[0]) h += '<p>If ' + esc(opp) + ' accepts the sacrifice: <b>' + esc(ls[0]) + '</b>. Follow the line to see how the sacrifice pays off.</p>';
+    if (ls[1]) h += '<p>' + esc(opp) + '\'s best try is to decline: <b>' + esc(ls[1]) + '</b>.</p>';
+    else if (take && rp && uci(rp) === uci(take)) h += '<p class="muted small">The engine\'s best reply is to take, so the line above is the main line.</p>';
+    if (h && el.isConnected) el.innerHTML = h;
+    else if (el.isConnected) el.innerHTML = '<p class="muted small">The engine could not finish the lines this time.</p>';
+  });
+}
 function coachChat(el, api) {
   var msgs = [], key = null, busy = false;
   var CHIPS = [['suggest', 'Suggest a move'], ['last', 'Explain the last move'], ['plan', 'What\'s the plan?'], ['threat', 'Any threats?'], ['eval', 'Who is better?']];
@@ -1885,7 +1934,9 @@ function coachChat(el, api) {
     return judge(p, m).then(function (j) {
       var san = sanOf(p, m);
       if (!j) return '<b>' + esc(san) + '</b>: ' + esc(moveStory(p, m)) + ' <span class="muted">(The engine is busy, so no rating this time.)</span>';
-      var r = rateLoss(j.loss, j.isBest), h = (prefix || '') + '<span class="dotc c-' + r[0] + '"></span><b>' + esc(num(p) + ' ' + san) + '</b> is ' + r[1] + '. ' + esc(moveStory(p, m));
+      var r = rateLoss(j.loss, j.isBest), bi = j.loss < 2 && wp(-j.e1.cp) >= 50 && wp(j.e0.cp) < 97 ? brilliantInfo(p, m) : null;
+      if (bi) r = ['brilliant', 'a brilliant move (!!): a sound sacrifice of ' + bi.what];
+      var h = (prefix || '') + '<span class="dotc c-' + r[0] + '"></span><b>' + esc(num(p) + ' ' + san) + '</b> is ' + r[1] + '. ' + esc(moveStory(p, m));
       if (!j.isBest && j.e0.best) {
         var b = j.e0.best; api.arrow(b);
         h += '<br>The engine prefers <b>' + esc(sanOf(p, b)) + '</b>, which ' + esc(describeMove(p, b)) + '.';
@@ -2048,6 +2099,12 @@ function aiFacts(p, o) {
   try { var be = bookEntry(posKey(p)), nm = be && (be.named || be.via); if (nm && nm.name) L.push('Opening: ' + nm.name + (nm.eco ? ' (' + nm.eco + ')' : '') + '.'); } catch (e) { }
   if (o.user != null) L.push('The user played ' + sideWord(o.user) + '. Address the user as "you".');
   return L.join('\n');
+}
+/* for a brilliant move the coach answers in two parts */
+function aiBrillReq(d, f) {
+  var r = { kind: 'move', facts: f };
+  if (d && d.cls === 'brilliant') r.question = 'This move is rated Brilliant (!!): a sound sacrifice. Explain it in two short paragraphs. Start the first with "Why it is brilliant:" (what is given up and why it still works). Start the second with "What happens next:" (what happens if the opponent accepts, using the engine lines, and the lesson to remember).';
+  return r;
 }
 /* the position facts plus the engine's verdict and main line */
 function aiPack(p, api, o) {
@@ -2979,6 +3036,7 @@ function viewBoard(parts) {
     var el = $('#acoach'); if (!el) return;
     if (!chat && $('#achat')) chat = coachChat($('#achat'), { pos: pos, level: function () { return level; }, getEval: function (p) { var e = ecache[toFEN(p)]; if (!e || e.c == null) return null; return { cp: p.turn === 0 ? e.c : -e.c, best: e.b ? moveFromUciSafe(p, e.b) : null }; }, last: function () { return cur ? { before: G.positions[cur - 1], m: G.moves[cur - 1] } : null; }, arrow: function (m) { chatArrow = m; softRender(); } });
     if (chat) { $('#achat').hidden = editing; if (!editing) chat.sync(); }
+    var hadBrill = board.lastCls; board.lastCls = ''; if (hadBrill) board.render();
     if (editing) { el.hidden = true; return; }
     el.hidden = false;
     if (cur === 0) { el.innerHTML = '<div class="hd">Coach</div><p class="muted">Play a move on the board, or load a game and step through it. The coach explains each move and rates it with the engine.</p>'; return; }
@@ -3005,7 +3063,8 @@ function viewBoard(parts) {
     if (d.cls === 'book') {
       var be = bookEntry(posKey(after)), nm = be && (be.named || be.via);
       h += '<p>A known opening move' + (nm ? ': <b>' + esc(nm.name) + '</b> (' + nm.eco + ')' : '') + '.</p>' + (nm && nm.idea ? '<p class="muted">' + esc(nm.idea) + '</p>' : '');
-    } else if (d.cls === 'best') h += '<p>This is the engine\'s top choice. It ' + describeMove(before, mv) + '.</p>';
+    } else if (d.cls === 'brilliant') { var rpb = moveFromUciSafe(after, e1.b); h += '<div class="aimv"></div>' + brilliantHtml(before, mv, d, rpb ? sanOf(after, rpb) : ''); }
+    else if (d.cls === 'best') h += '<p>This is the engine\'s top choice. It ' + describeMove(before, mv) + '.</p>';
     else if (d.cls === 'excellent' || d.cls === 'good') h += '<p>A sound move.' + (bsan ? ' The engine slightly preferred <b>' + esc(bsan) + '</b>, but ' + esc(san) + ' keeps the evaluation about the same.' : '') + '</p>';
     else {
       h += '<p>This ' + CLS[d.cls][0].toLowerCase() + ' cost ' + side + ' about ' + Math.round(d.loss) + ' points of winning chances (' + Math.round(d.w0) + '% → ' + Math.round(d.w1) + '%).</p>';
@@ -3025,6 +3084,26 @@ function viewBoard(parts) {
       if (ADVICE[d.tags[0]]) h += '<p class="muted">' + esc(ADVICE[d.tags[0]]) + '</p>';
     }
     el.innerHTML = h + '<p class="small muted">Eval (White\'s view): ' + evalStr(d.e0) + ' → ' + evalStr(d.e1) + '</p>';
+    if (d.cls === 'brilliant') {
+      board.lastCls = 'brill'; board.render();
+      var bApi = { level: function () { return level; }, getEval: function (p) { var e = ecache[toFEN(p)]; if (!e || e.c == null) return null; return { cp: p.turn === 0 ? e.c : -e.c, best: e.b ? moveFromUciSafe(p, e.b) : null }; } };
+      var rpl = moveFromUciSafe(after, e1.b), at = cur;
+      brilliantLines(el.querySelector('.brlnext'), before, mv, d, rpl, bApi);
+      AICoach.ready().then(function (on) {
+        var slot = el.querySelector('.aimv'); if (!on || !slot || at !== cur) return;
+        slot.innerHTML = '<p class="small muted">&#10022; The coach is looking at this move…</p>';
+        var tk = moveFromUciSafe(after, d.brill.take);
+        var f = aiFacts(before) + '\nMove played: ' + aiNum(before) + ' ' + san + ' by ' + sideWord(d.mover) + '.\nRookLab rating: Brilliant (!!). Winning chances for ' + sideWord(d.mover) + ': ' + Math.round(d.w0) + '% before, ' + Math.round(d.w1) + '% after.' +
+          '\nSacrifice: the move gives up ' + d.brill.what + ' (about ' + Math.round(d.brill.sac) + ' points of material)' + (tk ? '; the opponent can take with ' + sanOf(after, tk) : '') + ', yet the engine rates it as the best move.';
+        try { f += '\nAnalyser notes on the move: ' + moveStory(before, mv) + ' It ' + describeMove(before, mv) + '.'; } catch (e) { }
+        var jobs = [tk ? aiLine(after, tk, 6, bApi) : Promise.resolve(''), rpl ? aiLine(after, rpl, 6, bApi) : Promise.resolve('')];
+        Promise.all(jobs).then(function (ls) {
+          if (ls[0]) f += '\nEngine line if the opponent accepts: ' + ls[0] + '.';
+          if (ls[1]) f += '\nEngine line with the best reply: ' + ls[1] + '.';
+          return AICoach.ask(aiBrillReq(d, f));
+        }).then(function (t) { var s2 = el.querySelector('.aimv'); if (s2 && at === cur) s2.innerHTML = t ? AICoach.wrap(t, before) : ''; });
+      });
+    }
   }
   function think() {
     var my = ++tok; info = null; Engine.dropQueue();
@@ -4201,11 +4280,13 @@ function analyzeGame(id, auto) {
     var before = built.positions[i - 1], after = built.positions[i], mvObj = built.moves[i - 1], bm = moveFromUciSafe(before, d.best), bsan = bm ? sanOf(before, bm) : null, side = phaseWord(d.mover);
     var h = '<div class="hd"><span class="dotc c-' + d.cls + '"></span>' + num + ' ' + esc(san) + ' – ' + CLS[d.cls][0] + '</div>';
     if (d.cls !== 'book') h += '<div class="aimv" data-aimv="' + i + '"></div>';
+    if (d.cls === 'brilliant') { var rpb = moveFromUciSafe(after, evals[i].b); h += brilliantHtml(before, mvObj, d, rpb ? sanOf(after, rpb) : ''); }
     h += d.cls === 'book' ? story : '<div class="dstory" data-ds="' + i + '">' + story + '</div>';
     if (d.cls === 'book') {
       var be = bookEntry(posKey(after)), nm = be && (be.named || be.via);
       h += '<p>A known opening move' + (nm ? ': <b>' + esc(nm.name) + '</b> (' + nm.eco + ')' : '') + '.</p>' + (nm && nm.idea ? '<p class="muted">' + esc(nm.idea) + '</p>' : '');
-    } else if (d.cls === 'best') h += '<p>This was the engine\'s top choice. It ' + describeMove(before, mvObj) + '.</p>';
+    } else if (d.cls === 'brilliant') { }
+    else if (d.cls === 'best') h += '<p>This was the engine\'s top choice. It ' + describeMove(before, mvObj) + '.</p>';
     else if (d.cls === 'excellent' || d.cls === 'good') h += '<p>A sound move. The engine slightly preferred <b>' + esc(bsan || '') + '</b>, but ' + esc(san) + ' keeps the evaluation about the same.</p>';
     else {
       h += '<p>This ' + CLS[d.cls][0].toLowerCase() + ' cost ' + side + ' about ' + Math.round(d.loss) + ' points of winning chances (' + Math.round(d.w0) + '% → ' + Math.round(d.w1) + '%).</p>';
@@ -4237,12 +4318,14 @@ function analyzeGame(id, auto) {
     if (!LY.best) arrows = [];
     arrows = insightArrows(built.positions[cur], before, cur ? built.moves[cur - 1] : null, LY).concat(arrows);
     if (gated()) arrows = [];
+    board.lastCls = d && d.cls === 'brilliant' ? 'brill' : '';
     board.set(built.positions[cur], last, arrows); hoverBase = { last: last, arrows: arrows };
     qaButtons();
     if (AICoach.on == null) AICoach.ready().then(function (on) { if (on) qaButtons(); });
     setEvalBar($('#ebar'), evals ? evals[cur].c : null, board.flip);
     if (!evals && !gated() && playable(built.positions[cur])) (function (at, ps) { top2(toFEN(ps), function (l) { if (at !== cur || evals || !l || !l.length) return; setEvalBar($('#ebar'), ps.turn === 0 ? l[0].score : -l[0].score, board.flip); }); })(cur, built.positions[cur]);
     $('#coach').innerHTML = coachHtml(); storyKick(); aiMoveKick();
+    if (d && d.cls === 'brilliant') brilliantLines($('#coach .brlnext'), built.positions[cur - 1], built.moves[cur - 1], d, evals[cur] && evals[cur].b ? moveFromUciSafe(built.positions[cur], evals[cur].b) : null, aiApi());
     bars(); badge(d); engine();
     $('#moves').innerHTML = movesHtml(built.sans, cur, dvs()); chipsRender();
     try { $('#strat').innerHTML = gated() ? proCard('Strategy notes after move 5 are for Pro members') : stratFullHtml(built.positions[cur], g.me != null ? g.me : built.positions[cur].turn, evals && evals[cur] && evals[cur].b, built.positions[cur + 1]); } catch (e) { }
@@ -4278,6 +4361,7 @@ function analyzeGame(id, auto) {
     f += '\nMove played: ' + aiNum(before) + ' ' + san + ' by ' + sideWord(d.mover) + (g.me != null ? (d.mover === g.me ? ' (the user)' : ' (the opponent)') : '') + '.';
     f += '\nRookLab rating: ' + CLS[d.cls][0] + '. Winning chances for ' + sideWord(d.mover) + ': ' + Math.round(d.w0) + '% before, ' + Math.round(d.w1) + '% after.';
     f += '\nEvaluation from White\'s view: ' + evalStr(d.e0) + ' before, ' + evalStr(d.e1) + ' after.';
+    if (d.brill) { var tk = moveFromUciSafe(after, d.brill.take); f += '\nSacrifice: the move gives up ' + d.brill.what + ' (about ' + Math.round(d.brill.sac) + ' points of material)' + (tk ? '; the opponent can take with ' + sanOf(after, tk) : '') + ', yet the engine rates it as the best move. RookLab rates it Brilliant (!!).'; }
     if (d.tags && d.tags.length) f += '\nWhat went wrong (analyser): ' + d.tags.map(function (t) { return TAGTXT[t]; }).join('; ') + '.';
     try { f += '\nAnalyser notes on the move: ' + moveStory(before, m, [built.moves[i - 2], built.moves[i - 4]]) + ' It ' + describeMove(before, m) + '.'; } catch (e) { }
     try { var tn = tacticNote(before, m); if (tn) f += '\nTactic in the played move: ' + tn.name + '.'; } catch (e) { }
@@ -4292,10 +4376,10 @@ function analyzeGame(id, auto) {
     if (st[key]) { el.innerHTML = AICoach.wrap(st[key], built.positions[at - 1]); return; }
     AICoach.ready().then(function (on) {
       if (!on || at !== cur) return;
-      var auto = d.cls === 'inaccuracy' || d.cls === 'mistake' || d.cls === 'blunder';
+      var auto = d.cls === 'inaccuracy' || d.cls === 'mistake' || d.cls === 'blunder' || d.cls === 'brilliant';
       function go() {
         el.innerHTML = '<p class="small muted">&#10022; The coach is looking at this move…</p>';
-        aiMoveFacts(at).then(function (f) { return AICoach.ask({ kind: 'move', facts: f }); }).then(function (t) {
+        aiMoveFacts(at).then(function (f) { return AICoach.ask(aiBrillReq(d, f)); }).then(function (t) {
           var e2 = $('[data-aimv="' + at + '"]');
           if (!t) { if (e2) e2.innerHTML = ''; return; }
           st[key] = t; save();
