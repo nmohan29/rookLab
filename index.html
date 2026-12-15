@@ -1483,7 +1483,8 @@ function derive(built, evals, me) {
     else if (loss < 20) cls = 'mistake';
     else cls = 'blunder';
     var brill = null;
-    if ((cls === 'best' || cls === 'excellent') && w1 >= 50 && w0 < 97 && e1.c != null) { brill = brilliantInfo(before, m); if (brill) cls = 'brilliant'; }
+    /* in a position that is already won, a sacrifice still counts if it is the engine's top move or leads to a forced mate */
+    if ((cls === 'best' || cls === 'excellent') && w1 >= 50 && e1.c != null && (w0 < 97 || isBest || moverCp1 > MATE - 100)) { brill = brilliantInfo(before, m); if (brill) cls = 'brilliant'; }
     var acc = cls === 'book' || cls === 'brilliant' || isBest ? 100 : Math.max(0, Math.min(100, 103.1668 * Math.exp(-0.04354 * loss) - 3.1669));
     var tags = [];
     if (cls === 'inaccuracy' || cls === 'mistake' || cls === 'blunder') {
@@ -1934,7 +1935,7 @@ function coachChat(el, api) {
     return judge(p, m).then(function (j) {
       var san = sanOf(p, m);
       if (!j) return '<b>' + esc(san) + '</b>: ' + esc(moveStory(p, m)) + ' <span class="muted">(The engine is busy, so no rating this time.)</span>';
-      var r = rateLoss(j.loss, j.isBest), bi = j.loss < 2 && wp(-j.e1.cp) >= 50 && wp(j.e0.cp) < 97 ? brilliantInfo(p, m) : null;
+      var r = rateLoss(j.loss, j.isBest), bi = j.loss < 2 && wp(-j.e1.cp) >= 50 && (wp(j.e0.cp) < 97 || j.isBest || -j.e1.cp > MATE - 100) ? brilliantInfo(p, m) : null;
       if (bi) r = ['brilliant', 'a brilliant move (!!): a sound sacrifice of ' + bi.what];
       var h = (prefix || '') + '<span class="dotc c-' + r[0] + '"></span><b>' + esc(num(p) + ' ' + san) + '</b> is ' + r[1] + '. ' + esc(moveStory(p, m));
       if (!j.isBest && j.e0.best) {
