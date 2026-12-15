@@ -3815,15 +3815,18 @@ function movesHtml(sans, cur, dv) {
 function phaseWord(c) { return c === 0 ? 'White' : 'Black'; }
 
 /* ---------------- PLAY ---------------- */
-function viewPlay() {
+function viewPlay(arg) {
   var G = null, board;
   $('#view').innerHTML =
     '<section class="page"><h1>Play</h1><div class="split"><div class="boardcol"><div id="b"></div><div class="status" id="pstatus"></div>' +
     '<div class="ctrls"><button class="b alt sm" id="undo">Undo</button><button class="b alt sm" id="flip">Flip</button><button class="b alt sm" id="resign">Resign</button><span id="after"></span></div></div>' +
     '<aside class="card"><h2>New game</h2>' +
+    '<div class="ctrls" style="margin:4px 0 10px"><button class="b" id="m2p">2 players on this board</button><button class="b alt" id="mbot">Play the computer</button></div>' +
     '<label class="f">Opponent</label><select id="mode"><option value="bot">Computer</option><option value="pass">Pass and play (2 players)</option></select>' +
-    '<label class="f">You play</label><select id="color"><option value="white">White</option><option value="black">Black</option><option value="random">Random</option></select>' +
-    '<label class="f">Bot level</label><select id="level">' + LV.map(function (l, i) { return '<option value="' + (i + 1) + '"' + (i === 2 ? ' selected' : '') + '>' + (i + 1) + ' – ' + l.n + '</option>'; }).join('') + '</select>' +
+    '<div id="pnames" hidden><label class="f">White player</label><input id="wname" placeholder="Player 1" maxlength="30"><label class="f">Black player</label><input id="bname" placeholder="Player 2" maxlength="30">' +
+    '<label class="f" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="autoflip"> Turn the board after each move</label></div>' +
+    '<div id="botopts"><label class="f">You play</label><select id="color"><option value="white">White</option><option value="black">Black</option><option value="random">Random</option></select>' +
+    '<label class="f">Bot level</label><select id="level">' + LV.map(function (l, i) { return '<option value="' + (i + 1) + '"' + (i === 2 ? ' selected' : '') + '>' + (i + 1) + ' – ' + l.n + '</option>'; }).join('') + '</select></div>' +
     '<div class="ctrls"><button class="b" id="start">Start game</button></div>' +
     '<p class="small muted">Games are saved automatically so you can review them afterwards.</p><div id="moves" class="moves"></div></aside></div></section>';
   board = new Board($('#b'), {
@@ -3837,7 +3840,7 @@ function viewPlay() {
     if (!G) { s.textContent = 'Choose your options and press Start.'; return; }
     if (G.over) { s.textContent = G.msg; if (G.rec) after.innerHTML = '<a class="btn sm" href="#/analyze/' + G.rec + '/go">Review this game</a>'; }
     else if (G.thinking) s.textContent = 'Bot is thinking…';
-    else s.textContent = phaseWord(G.pos.turn) + ' to move' + (inCheck(G.pos) ? ' (check)' : '');
+    else s.textContent = (G.human === null ? (G.pos.turn === 0 ? G.wn + ' (White)' : G.bn + ' (Black)') : phaseWord(G.pos.turn)) + ' to move' + (inCheck(G.pos) ? ' (check)' : '');
     $('#moves').innerHTML = movesHtml(G.hist.map(function (h) { return h.san; }), G.hist.length, null);
     var mv = $('#moves'); mv.scrollTop = mv.scrollHeight;
   }
@@ -3845,7 +3848,8 @@ function viewPlay() {
     var mode = $('#mode').value, col = $('#color').value, lvl = +$('#level').value;
     var human = mode === 'pass' ? null : col === 'white' ? 0 : col === 'black' ? 1 : Math.round(Math.random());
     var p0 = parseFEN(START);
-    G = { pos: p0, hist: [], keys: [posKey(p0)], over: false, human: human, lvl: lvl, token: (G ? G.token : 0) + 1, thinking: false, mode: mode, msg: '', rec: null };
+    G = { pos: p0, hist: [], keys: [posKey(p0)], over: false, human: human, lvl: lvl, token: (G ? G.token : 0) + 1, thinking: false, mode: mode, msg: '', rec: null,
+      wn: ($('#wname').value || '').trim() || 'Player 1', bn: ($('#bname').value || '').trim() || 'Player 2', autoFlip: mode === 'pass' && $('#autoflip').checked };
     board.flip = human === 1; board.set(p0, null, []); ui();
     if (human === 1) botTurn();
   }
@@ -3853,6 +3857,7 @@ function viewPlay() {
     var san = sanOf(G.pos, m);
     G.hist.push({ m: m, san: san, before: G.pos });
     G.pos = makeMove(G.pos, m); var k = posKey(G.pos); G.keys.push(k);
+    if (G.autoFlip) board.flip = G.pos.turn === 1;
     board.set(G.pos, m, []);
     var st = gameStatus(G.pos);
     var reps = G.keys.filter(function (x) { return x === k; }).length;
@@ -3865,7 +3870,7 @@ function viewPlay() {
     G.over = true; G.thinking = false; G.msg = msg + ' (' + result + ')';
     if (G.hist.length >= 2) {
       var bot = 'RookLab Bot (' + LV[G.lvl - 1].n + ')';
-      var white = G.human === null ? 'Player 1' : G.human === 0 ? 'You' : bot, black = G.human === null ? 'Player 2' : G.human === 1 ? 'You' : bot;
+      var white = G.human === null ? G.wn : G.human === 0 ? 'You' : bot, black = G.human === null ? G.bn : G.human === 1 ? 'You' : bot;
       var rec = { id: uid(), white: white, black: black, result: result, date: new Date().toISOString().slice(0, 10), source: 'Played here', me: G.human, analysis: null, note: '',
         pgn: makePGN({ White: white, Black: black }, G.hist.map(function (h) { return h.san; }), result) };
       store.games.unshift(rec); save(); G.rec = rec.id;
@@ -3890,6 +3895,7 @@ function viewPlay() {
     if (!G || !G.hist.length || G.over) return;
     G.token++; G.thinking = false;
     do { var h = G.hist.pop(); G.pos = h.before; G.keys.pop(); } while (G.human !== null && G.hist.length && G.pos.turn !== G.human);
+    if (G.autoFlip) board.flip = G.pos.turn === 1;
     board.set(G.pos, G.hist.length ? G.hist[G.hist.length - 1].m : null, []); ui();
     if (G.human !== null && G.pos.turn !== G.human) botTurn();
   };
@@ -3899,6 +3905,14 @@ function viewPlay() {
     finish(loser === 0 ? '0-1' : '1-0', phaseWord(loser) + ' resigned.');
   };
   $('#moves').onclick = function () { };
+  function modeUI() { var two = $('#mode').value === 'pass'; $('#pnames').hidden = !two; $('#botopts').hidden = two; $('#m2p').className = 'b' + (two ? '' : ' alt'); $('#mbot').className = 'b' + (two ? ' alt' : ''); }
+  $('#mode').onchange = modeUI;
+  $('#m2p').onclick = function () { $('#mode').value = 'pass'; modeUI(); newGame(); };
+  $('#mbot').onclick = function () { $('#mode').value = 'bot'; modeUI(); };
+  try { var pn = JSON.parse(localStorage.getItem('rooklab.2p') || '{}'); if (pn.w) $('#wname').value = pn.w; if (pn.b) $('#bname').value = pn.b; if (pn.f) $('#autoflip').checked = true; } catch (e) { }
+  ['wname', 'bname', 'autoflip'].forEach(function (id) { $('#' + id).onchange = function () { try { localStorage.setItem('rooklab.2p', JSON.stringify({ w: $('#wname').value, b: $('#bname').value, f: $('#autoflip').checked })); } catch (e) { } if (id === 'autoflip' && G && G.human === null) { G.autoFlip = this.checked; board.flip = this.checked && G.pos.turn === 1; board.render(); } }; });
+  var a0 = Array.isArray(arg) ? arg[0] : arg;
+  if (a0 === '2p' || a0 === '2players') { $('#mode').value = 'pass'; modeUI(); newGame(); } else modeUI();
   ui();
   return function () { if (G) G.token++; };
 }
