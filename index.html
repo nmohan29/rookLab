@@ -3379,13 +3379,19 @@ var Linked = {
     return fetch('https://api.chess.com/pub/player/' + encodeURIComponent(u.toLowerCase()) + '/stats').then(function (r) { return self.http(r, 'Chess.com').json(); })
       .then(function (j) { function g(k) { return j[k] && j[k].last ? j[k].last.rating : null; } return { rapid: g('chess_rapid'), blitz: g('chess_blitz'), bullet: g('chess_bullet') }; });
   },
+  GAMES: 60,  /* how many recent games are pulled from Chess.com and Lichess */
   ccPGN: function (u) {
     var self = this, base = 'https://api.chess.com/pub/player/' + encodeURIComponent(u.toLowerCase()) + '/games/';
     return fetch(base + 'archives').then(function (r) { return self.http(r, 'Chess.com').json(); }).then(function (a) {
-      var urls = (a.archives || []).slice(-2), out = ''; /* oldest month first, so the newest games come last */
-      return urls.reduce(function (pr, url) {
-        return pr.then(function () { return fetch(url + '/pgn').then(function (r) { return self.http(r, 'Chess.com').text(); }).then(function (t) { out += '\n\n' + t; }); });
-      }, Promise.resolve()).then(function () { return out; });
+      /* newest month first, going back month by month (up to 12 months) until there are at least 60 games;
+         each older month goes in front, so the newest games still come last */
+      var urls = (a.archives || []).slice(-12).reverse(), out = '', n = 0, i = 0;
+      function next() {
+        if (i >= urls.length || n >= self.GAMES) return Promise.resolve(out);
+        return fetch(urls[i++] + '/pgn').then(function (r) { return self.http(r, 'Chess.com').text(); })
+          .then(function (t) { out = t + '\n\n' + out; n += (t.match(/^\[Event /gm) || []).length; return next(); });
+      }
+      return next();
     });
   },
   liStats: function (u) {
@@ -3395,7 +3401,7 @@ var Linked = {
   },
   liPGN: function (u) {
     var self = this;
-    return fetch('https://lichess.org/api/games/user/' + encodeURIComponent(u) + '?max=30&clocks=false&evals=false&opening=true', { headers: { Accept: 'application/x-chess-pgn' } })
+    return fetch('https://lichess.org/api/games/user/' + encodeURIComponent(u) + '?max=' + this.GAMES + '&clocks=false&evals=false&opening=true', { headers: { Accept: 'application/x-chess-pgn' } })
       .then(function (r) { return self.http(r, 'Lichess').text(); });
   },
   siteName: function (site) { return site === 'chesscom' ? 'Chess.com' : 'Lichess'; },
@@ -3422,7 +3428,7 @@ var Linked = {
       /* only clear the old account's games once the new account's games have downloaded */
       if (replace) self.removeGames(site, u);
       self.prof(); store.ratings[site] = Object.assign(stats, { at: Date.now() });
-      var ids = addGamesFromPGN(txt, name, u, 30); save(); return ids.length;
+      var ids = addGamesFromPGN(txt, name, u, self.GAMES); save(); return ids.length;
     });
   },
   sync: function () {
