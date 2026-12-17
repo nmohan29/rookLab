@@ -340,6 +340,7 @@ input[type=password]{background:var(--card);color:var(--ink);border:1px solid va
 .gatecard{max-width:420px;margin:30px auto}
 
 .imbs{display:flex;flex-direction:column;gap:8px;margin:8px 0}
+.imbnew{border:2px solid var(--accent);border-radius:12px;padding:8px 10px;margin:6px 0;background:rgba(201,164,76,.07)}.imbtag{font-size:11px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--accent);margin-bottom:4px}.imbnew .imb{margin-top:6px}.imbtips{margin:4px 0 0;padding-left:18px;font-size:13px}.imbchips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0}.imbchip{font-size:12px;border:1px solid var(--line);border-radius:999px;padding:2px 9px;cursor:help}.imbchip.s0{border-color:#d9d2c3}.imbchip.s1{border-color:#555}.imbgone{color:var(--mute)}.stfull{margin-top:10px}.stfull summary{cursor:pointer;font-size:13px;color:var(--mute)}
 .imb{border:1px solid var(--line);border-radius:12px;padding:8px 12px;background:var(--card)}
 .imb p{margin:4px 0 0;font-size:14.5px}
 .imbh{display:flex;justify-content:space-between;align-items:center;gap:8px}
@@ -2250,7 +2251,7 @@ function filePawns(pos, col) { var n = [0, 0, 0, 0, 0, 0, 0, 0]; pawnsOf(pos, co
 
 function imbalances(pos) {
   var out = [], A = attMap(pos), mat = material(pos), W = 'White', B = 'Black';
-  function add(key, title, adv, text) { out.push({ key: key, title: title, adv: adv, text: text }); }
+  function add(key, title, adv, text, id) { out.push({ key: key, title: title, adv: adv, text: text, id: key + ':' + adv + (id != null ? ':' + id : '') }); }
   function name(c) { return c === 0 ? W : B; }
   var total = pawnsOf(pos, 0).length + pawnsOf(pos, 1).length;
   var fp = [filePawns(pos, 0), filePawns(pos, 1)], openFiles = [], semi = [[], []];
@@ -2258,8 +2259,8 @@ function imbalances(pos) {
     if (!fp[0][f] && !fp[1][f]) openFiles.push(f);
     else if (!fp[0][f]) semi[0].push(f); else if (!fp[1][f]) semi[1].push(f);
   }
-  /* material */
-  var d = mat[0] - mat[1];
+  /* material, after the side to move makes its best captures, so a half-finished exchange does not count */
+  var d = mat[0] - mat[1]; try { var q0 = capQS(pos, 4); d = pos.turn === 0 ? q0 : -q0; } catch (e) { }
   if (Math.abs(d) >= 2) add('material', 'Material', d > 0 ? 0 : 1, name(d > 0 ? 0 : 1) + ' is up about ' + Math.abs(d) + ' pawns of material. The side ahead should trade pieces; the side behind should look for complications.');
   /* minor pieces */
   var bish = [piecesOf(pos, 0, 3), piecesOf(pos, 1, 3)], kn = [piecesOf(pos, 0, 2), piecesOf(pos, 1, 2)];
@@ -2277,19 +2278,48 @@ function imbalances(pos) {
       var mp = pawnsOf(pos, c), own = mp.filter(function (p) { return lightSq(p) === lightSq(s); }).length;
       if (own >= 4 && own / Math.max(1, mp.length) >= 0.7 && bish[1 - c].length >= 1) add('badb', 'Bad bishop', 1 - c, name(c) + '\'s bishop on ' + sqn(s) + ' is hemmed in by its own pawns on its colour. Trade it, or free it with a pawn break.');
     });
-    kn[c].forEach(function (s) { if (isOutpost(pos, s, c)) add('outpost', 'Knight outpost', c, name(c) + ' has a knight on ' + sqn(s) + ' that no enemy pawn can chase away, and a pawn supports it.'); });
+    kn[c].forEach(function (s) { if (isOutpost(pos, s, c)) add('outpost', 'Knight outpost', c, name(c) + ' has a knight on ' + sqn(s) + ' that no enemy pawn can chase away, and a pawn supports it.', sqn(s)); });
   });
   /* pawn structure */
   [0, 1].forEach(function (c) {
     var weak = [];
     for (var x = 0; x < 8; x++) {
-      if (fp[c][x] >= 2) add('doubled', 'Doubled pawns', 1 - c, name(c) + ' has doubled pawns on the ' + String.fromCharCode(97 + x) + '-file, which are harder to defend and move.');
+      if (fp[c][x] >= 2) add('doubled', 'Doubled pawns', 1 - c, name(c) + ' has doubled pawns on the ' + String.fromCharCode(97 + x) + '-file, which are harder to defend and move.', String.fromCharCode(97 + x));
       if (fp[c][x] >= 1 && !(x > 0 && fp[c][x - 1]) && !(x < 7 && fp[c][x + 1])) weak.push(String.fromCharCode(97 + x));
     }
-    if (weak.length) add('isolated', 'Isolated pawn', 1 - c, name(c) + ' has an isolated pawn on the ' + weak.join(' and ') + '-file. It cannot be defended by another pawn, so pieces must guard it.');
+    if (weak.length) add('isolated', 'Isolated pawn', 1 - c, name(c) + ' has an isolated pawn on the ' + weak.join(' and ') + '-file. It cannot be defended by another pawn, so pieces must guard it.', weak.join(''));
     pawnsOf(pos, c).forEach(function (s) {
-      if (isPassed(pos, s, c) && relRank(s, c) >= 3) add('passed', 'Passed pawn', c, name(c) + ' has a passed pawn on ' + sqn(s) + ' with no enemy pawn able to stop it. Support it and push; the opponent should blockade it.');
+      if (isPassed(pos, s, c) && relRank(s, c) >= 3) add('passed', 'Passed pawn', c, name(c) + ' has a passed pawn on ' + sqn(s) + ' with no enemy pawn able to stop it. Support it and push; the opponent should blockade it.', String.fromCharCode(97 + (s & 7)));
     });
+  });
+  /* backward pawns: left behind by their neighbours, the square in front is covered by an enemy pawn, and the file is half-open for the enemy */
+  [0, 1].forEach(function (c) {
+    var e = 1 - c, fwd = c === 0 ? -8 : 8, bw = [];
+    pawnsOf(pos, c).forEach(function (s) {
+      var f = s & 7, r = relRank(s, c), mates = pawnsOf(pos, c).filter(function (q) { return Math.abs((q & 7) - f) === 1; });
+      if (!mates.length || mates.some(function (q) { return relRank(q, c) <= r; }) || fp[e][f]) return;
+      var t = s + fwd; if (t < 0 || t > 63) return;
+      var hit = pawnsOf(pos, e).some(function (q) { return Math.abs((q & 7) - (t & 7)) === 1 && (q >> 3) === (t >> 3) + (c === 0 ? -1 : 1); });
+      if (hit) bw.push(s);
+    });
+    if (bw.length) add('backward', 'Backward pawn', e, name(c) + ' has a backward pawn on ' + bw.map(sqn).join(' and ') + '. It cannot advance safely, no pawn can defend it, and it sits on a half-open file: a fixed target, with a strong square in front of it for the opponent.', bw.map(function (q) { return String.fromCharCode(97 + (q & 7)); }).join(''));
+  });
+  /* holes: squares in the enemy half that no enemy pawn can ever attack, which this side already eyes */
+  [0, 1].forEach(function (c) {
+    var e = 1 - c, holes = [];
+    for (var t = 0; t < 64; t++) {
+      var rr = relRank(t, c), tf = t & 7; if (rr < 4 || rr > 5 || tf < 2 || tf > 5) continue;
+      if (pos.b[t] && (pos.b[t] & 7) === 1) continue;
+      var guard = pawnsOf(pos, e).some(function (q) { return Math.abs((q & 7) - tf) === 1 && relRank(q, e) < relRank(t, e); });
+      if (guard) continue;
+      if (A[c][t].length && !(pos.b[t] && (pos.b[t] >> 3) === c && (pos.b[t] & 7) === 2 && isOutpost(pos, t, c))) holes.push(t);
+    }
+    if (holes.length) add('hole', 'Weak square', c, name(e) + ' can no longer cover ' + holes.slice(0, 3).map(sqn).join(', ') + ' with a pawn. ' + name(c) + ' already eyes ' + (holes.length > 1 ? 'these squares' : 'it') + ': a knight planted there would be very hard to remove.', holes.slice(0, 3).map(sqn).join(''));
+  });
+  /* rook on the seventh rank */
+  [0, 1].forEach(function (c) {
+    var e = 1 - c, on7 = piecesOf(pos, c, 4).filter(function (s) { return relRank(s, c) === 6; });
+    if (on7.length && (relRank(pos.k[e], c) === 7 || pawnsOf(pos, e).some(function (q) { return relRank(q, c) === 6; }))) add('seventh', 'Rook on the seventh', c, name(c) + '\'s rook on ' + sqn(on7[0]) + ' has reached the seventh rank, where it attacks pawns from the side and hems in the enemy king.');
   });
   /* files */
   var heavy = [piecesOf(pos, 0, 4).length + piecesOf(pos, 0, 5).length, piecesOf(pos, 1, 4).length + piecesOf(pos, 1, 5).length];
@@ -2301,7 +2331,7 @@ function imbalances(pos) {
     if (best) { var ow = best[0] > best[1] ? 0 : 1, n = Math.max(best[0], best[1]); txt += name(ow) + ' controls the ' + String.fromCharCode(97 + best[2]) + '-file with ' + (n >= 2 ? 'two heavy pieces' : 'a ' + (piecesOf(pos, ow, 4).some(function (s2) { return (s2 & 7) === best[2]; }) ? 'rook' : 'queen')) + '.'; }
     else if (rk.some(function (x) { return x[0] && x[1]; })) { var cf = rk.filter(function (x) { return x[0] && x[1]; })[0]; txt += 'Both sides have heavy pieces on the ' + String.fromCharCode(97 + cf[2]) + '-file, so it is contested.'; }
     else txt += 'Neither side controls ' + (openFiles.length > 1 ? 'them' : 'it') + ' yet, so the first rook or queen to arrive gains an entry route.';
-    add('files', 'Open files', best ? (best[0] > best[1] ? 0 : 1) : -1, txt);
+    add('files', 'Open files', best ? (best[0] > best[1] ? 0 : 1) : -1, txt, names);
   }
   [0, 1].forEach(function (c) { if (semi[c].length && !openFiles.length && heavy[c]) add('semi', 'Half-open file', c, name(c) + ' has a half-open file (' + semi[c].map(function (x) { return String.fromCharCode(97 + x); }).join(', ') + ') to press the opponent\'s pawns.'); });
   /* space and centre */
@@ -2309,7 +2339,7 @@ function imbalances(pos) {
   var sp = [space(0), space(1)];
   if (Math.abs(sp[0] - sp[1]) >= 3) { var sc = sp[0] > sp[1] ? 0 : 1; add('space', 'Space', sc, name(sc) + ' controls more squares in the middle with pawns. Avoid trading pieces; the cramped side wants exchanges.'); }
   var cen = [0, 0]; [27, 28, 35, 36].forEach(function (s) { cen[0] += A[0][s].length; cen[1] += A[1][s].length; });
-  if (Math.abs(cen[0] - cen[1]) >= 2) add('centre', 'Centre control', cen[0] > cen[1] ? 0 : 1, name(cen[0] > cen[1] ? 0 : 1) + ' has more pieces and pawns eyeing d4, e4, d5 and e5.');
+  if (Math.abs(cen[0] - cen[1]) >= 3) add('centre', 'Centre control', cen[0] > cen[1] ? 0 : 1, name(cen[0] > cen[1] ? 0 : 1) + ' has more pieces and pawns eyeing d4, e4, d5 and e5.');
   /* development */
   if (pos.full <= 18) {
     var u = [undeveloped(pos, 0), undeveloped(pos, 1)];
@@ -2332,6 +2362,89 @@ function imbalancesHtml(pos) {
     return '<div class="imb"><div class="imbh"><b>' + esc(x.title) + '</b>' + (x.adv >= 0 ? '<span class="side s' + x.adv + '">' + (x.adv ? 'Black' : 'White') + '</span>' : '<span class="side">Both</span>') + '</div><p>' + esc(x.text) + '</p></div>';
   }).join('') + '</div>';
 }
+/* ===== Imbalances that change: instead of a full strategy report on every move, show an imbalance only when a move creates
+   or removes one. Claude explains it for accounts with the AI coach; everyone else gets RookLab's own explanation and plan. ===== */
+/* a capture was just made and the other side can take back on the same square */
+function midExchange(now, prev) {
+  if (!prev) return false;
+  var n0 = prev.b.filter(Boolean).length, n1 = now.b.filter(Boolean).length; if (n1 >= n0) return false;
+  var mover = 1 - now.turn, to = -1;
+  for (var s = 0; s < 64; s++) if (now.b[s] && (now.b[s] >> 3) === mover && now.b[s] !== prev.b[s]) { to = s; break; }
+  if (to < 0) return false;
+  /* only when taking back on that square actually wins the material back */
+  var mt = material(now), stand = mt[now.turn] - mt[1 - now.turn];
+  return legalMoves(now, true).some(function (m) { return m.t === to && -capQS(makeMove(now, m), 3) >= stand + 1; });
+}
+function imbDiff(now, prev, prev2) {
+  if (midExchange(now, prev)) return { pending: true, all: [], fresh: [], gone: [], standing: imbalances(prev) };
+  /* right after an exchange, compare with the position before it began */
+  if (prev && prev2 && midExchange(prev, prev2)) { prev = prev2; prev2 = null; }
+  var A = imbalances(now), P = prev ? imbalances(prev) : [], Q = prev2 ? imbalances(prev2) : [];
+  function has(L, id) { return L.some(function (x) { return x.id === id; }); }
+  /* a new imbalance must be absent for the last two positions, so a one-move flicker is not reported twice */
+  var fresh = prev ? A.filter(function (x) { return !has(P, x.id) && (!prev2 || !has(Q, x.id)); }) : [];
+  var gone = prev ? P.filter(function (x) { return !has(A, x.id) && (!prev2 || has(Q, x.id)); }) : [];
+  return { all: A, fresh: fresh, gone: gone, standing: A.filter(function (x) { return fresh.indexOf(x) < 0; }) };
+}
+var IMB_UI = { open: false, cache: {}, wait: {}, admin: null };
+function imbSide(c) { return c === 0 ? 'White' : c === 1 ? 'Black' : 'Both'; }
+function imbPanelHtml(o) {
+  var D = o.diff, h = '';
+  if (!o.prev) h += '<p class="small muted">Step through the moves: an imbalance appears here when a move creates one.</p>';
+  if (D.pending) h += '<p class="small muted">Exchange in progress after ' + esc(o.san || 'this capture') + ': the imbalances settle once the piece is taken back.</p>';
+  if (D.fresh.length) {
+    h += '<div class="imbnew"><div class="imbtag">' + (o.san ? 'New after ' + esc(o.san) : 'New imbalance') + '</div><div class="aiimb"></div>' + D.fresh.map(function (x) {
+      var tips = '';
+      if (x.adv >= 0) [x.adv, 1 - x.adv].forEach(function (c) { var t = null; try { t = planTip(x.key, o.pos, c, x); } catch (e) { } if (t) tips += '<li><b>' + imbSide(c) + ':</b> ' + esc(t) + '</li>'; });
+      return '<div class="imb"><div class="imbh"><b>' + esc(x.title) + '</b><span class="side' + (x.adv >= 0 ? ' s' + x.adv : '') + '">' + (x.adv >= 0 ? 'favours ' : '') + imbSide(x.adv) + '</span></div><p>' + esc(x.text) + '</p>' + (tips ? '<ul class="imbtips">' + tips + '</ul>' : '') + '</div>';
+    }).join('') + '</div>';
+  }
+  if (D.gone.length) h += '<p class="small imbgone"><b>No longer on the board:</b> ' + D.gone.map(function (x) { return esc(x.title) + (x.adv >= 0 ? ' (' + imbSide(x.adv) + ')' : ''); }).join(', ') + '</p>';
+  if (o.prev && !D.pending && !D.fresh.length && !D.gone.length) h += '<p class="small muted">No new imbalance after ' + (o.san ? esc(o.san) : 'this move') + '.</p>';
+  if (D.standing.length) h += '<div class="imbchips"><span class="small muted">On the board:</span> ' + D.standing.map(function (x) { return '<span class="imbchip' + (x.adv >= 0 ? ' s' + x.adv : '') + '" title="' + esc(x.text) + '">' + esc(x.title) + (x.adv >= 0 ? ' · good for ' + imbSide(x.adv) : '') + '</span>'; }).join('') + '</div>';
+  else if (!D.fresh.length) h += '<p class="small muted">No strong imbalance stands out: the position is balanced.</p>';
+  return h + '<details class="stfull"><summary>Full strategy notes</summary><div class="stfullbody"></div></details>';
+}
+/* admins get the imbalance panel; everyone else keeps the full strategy notes */
+function stratOrImb(el, o) {
+  if (!el) return;
+  function old() { try { el.innerHTML = stratFullHtml(o.pos, o.side, o.best, o.next); } catch (e) { el.innerHTML = '<p class="muted">No strategy notes for this position.</p>'; } }
+  function imb() {
+    var h = $('#stratcol .sthd h3'), fab = $('#stratfab'); if (h) h.innerHTML = '&#9819; Imbalances'; if (fab) fab.innerHTML = '&#9819; Imbalances';
+    imbPanel(el, o);
+  }
+  var who = (typeof Acct !== 'undefined' && Acct.sess && Acct.sess.user && Acct.sess.user.email) || '';
+  if (IMB_UI.who !== who) { IMB_UI.who = who; IMB_UI.admin = null; }
+  if (IMB_UI.admin === true) return imb();
+  old();
+  if (IMB_UI.admin == null) isStudyAdmin().then(function (ok) { IMB_UI.admin = !!ok; if (ok && el.isConnected) imb(); }, function () { IMB_UI.admin = false; });
+}
+/* o: { pos, prev, prev2, san, side, best (uci), next, store (object to keep Claude's answer), key } */
+function imbPanel(el, o) {
+  if (!el) return;
+  o.diff = imbDiff(o.pos, o.prev, o.prev2);
+  el.innerHTML = imbPanelHtml(o);
+  var det = el.querySelector('.stfull');
+  if (det) det.addEventListener('toggle', function () { IMB_UI.open = det.open; if (det.open) { var b = det.querySelector('.stfullbody'); try { b.innerHTML = stratFullHtml(o.pos, o.side, o.best, o.next); } catch (e) { b.innerHTML = '<p class="muted">No strategy notes for this position.</p>'; } } });
+  if (det && IMB_UI.open) det.open = true;
+  var slot = el.querySelector('.aiimb'); if (!slot || !o.diff.fresh.length) return;
+  var fen = toFEN(o.pos), sk = o.key || ('imb:' + fen), store = o.store || IMB_UI.cache;
+  if (store[sk]) { slot.innerHTML = AICoach.wrap(store[sk], o.pos); return; }
+  if (IMB_UI.wait[sk]) { slot.innerHTML = '<p class="small muted">&#10022; The coach is looking at the imbalance…</p>'; IMB_UI.wait[sk].then(function (t) { if (slot.isConnected) slot.innerHTML = t ? AICoach.wrap(t, o.pos) : ''; }); return; }
+  AICoach.ready().then(function (on) {
+    if (!on || !slot.isConnected) return;
+    slot.innerHTML = '<p class="small muted">&#10022; The coach is looking at the imbalance…</p>';
+    var D = o.diff, line = function (x) { return '- ' + x.title + ' (' + (x.adv >= 0 ? 'favours ' + imbSide(x.adv) : 'both sides') + '): ' + x.text; };
+    var f = aiFacts(o.pos, { user: o.user });
+    if (o.san) f += '\nMove just played: ' + o.san + ' by ' + sideWord(1 - o.pos.turn) + '.';
+    f += '\nNew imbalances created by this move (RookLab analyser):\n' + D.fresh.map(line).join('\n');
+    if (D.gone.length) f += '\nImbalances that disappeared with this move:\n' + D.gone.map(line).join('\n');
+    if (D.standing.length) f += '\nImbalances still on the board:\n' + D.standing.map(line).join('\n');
+    try { var bm = o.best ? moveFromUciSafe(o.pos, o.best) : null; if (bm) f += '\nEngine best move now: ' + sanOf(o.pos, bm) + '.'; } catch (e) { }
+    IMB_UI.wait[sk] = AICoach.ask({ kind: 'chat', facts: f, question: 'Explain the strategic imbalance that this move just created' + (D.gone.length ? ' (and the one it removed)' : '') + ': what changed on the board, which side it favours and why, and the plan it suggests for each side. Use only the facts given. Keep it to 3 or 4 sentences.' })
+      .then(function (t) { delete IMB_UI.wait[sk]; if (t) { store[sk] = t; if (o.save) o.save(); } if (slot.isConnected) slot.innerHTML = t ? AICoach.wrap(t, o.pos) : ''; return t; });
+  });
+}
 var PLANTIPS = {
   material: ['Simplify: trade pieces, not pawns, and avoid risks.', 'Behind in material: keep pieces on, create threats and complications.'],
   pair: ['Open the position with pawn breaks and avoid giving up a bishop cheaply.', 'Against the bishop pair: close the position, or trade one of the bishops.'],
@@ -2341,6 +2454,9 @@ var PLANTIPS = {
   doubled: ['Attack the doubled pawns, they are slow and easy targets.', 'Use the half-open file doubled pawns give you, and keep them protected.'],
   isolated: ['Pile pressure on the isolated pawn and blockade the square in front of it.', 'Compensate with active pieces and a quick pawn break, or trade pieces to ease the burden.'],
   passed: ['Push the passed pawn with support, and trade pieces to bring the endgame closer.', 'Blockade the passed pawn with a knight or king and keep pieces behind it.'],
+  backward: ['Pile up on the backward pawn and put a piece on the square in front of it.', 'Defend the backward pawn with pieces, or prepare to push it with support to get rid of it.'],
+  hole: ['Bring a knight to the weak square and keep it there.', 'Cover the weak square with a piece, or trade off the piece that wants to use it.'],
+  seventh: ['Double rooks on the seventh and go after the pawns.', 'Drive the rook off the seventh, or cover the pawns and give your king air.'],
   files: ['Double rooks on the open file and invade the seventh rank.', 'Contest the file with your own rook, or cover the entry squares.'],
   semi: ['Place a rook on the half-open file and press the weak pawn.', 'Protect the pawn on the file, or trade the rook that attacks it.'],
   space: ['Keep pieces on and restrict the opponent; avoid unnecessary trades.', 'Trade pieces to ease the cramp and prepare a pawn break.'],
@@ -3239,7 +3355,7 @@ function viewBoard(parts) {
   function stratTab() {
     var el = $('#t-str'); if (!el) return; if (editing) { el.innerHTML = '<p class="small muted">Finish editing the position to see strategy notes.</p>'; return; }
     var p = pos();
-    try { el.innerHTML = stratFullHtml(p, p.turn, (ecache[toFEN(p)] || {}).b, G.positions[cur + 1]); } catch (e) { el.innerHTML = '<p class="muted">No strategy notes for this position.</p>'; }
+    try { stratOrImb(el, { pos: p, prev: cur > 0 ? G.positions[cur - 1] : null, prev2: cur > 1 ? G.positions[cur - 2] : null, san: cur > 0 ? G.sans[cur - 1] : '', side: p.turn, best: (ecache[toFEN(p)] || {}).b, next: G.positions[cur + 1] }); } catch (e) { el.innerHTML = '<p class="muted">No imbalance notes for this position.</p>'; }
   }
   function showTab(k) {
     tabNow = k;
@@ -4337,7 +4453,7 @@ function analyzeGame(id, auto) {
     if (d && d.cls === 'brilliant') brilliantLines($('#coach .brlnext'), built.positions[cur - 1], built.moves[cur - 1], d, evals[cur] && evals[cur].b ? moveFromUciSafe(built.positions[cur], evals[cur].b) : null, aiApi());
     bars(); badge(d); engine();
     $('#moves').innerHTML = movesHtml(built.sans, cur, dvs()); chipsRender();
-    try { $('#strat').innerHTML = gated() ? proCard('Strategy notes after move 5 are for Pro members') : stratFullHtml(built.positions[cur], g.me != null ? g.me : built.positions[cur].turn, evals && evals[cur] && evals[cur].b, built.positions[cur + 1]); } catch (e) { }
+    try { if (gated()) $('#strat').innerHTML = proCard('Strategy notes after move 5 are for Pro members'); else stratOrImb($('#strat'), { pos: built.positions[cur], prev: cur > 0 ? built.positions[cur - 1] : null, prev2: cur > 1 ? built.positions[cur - 2] : null, san: cur > 0 ? built.sans[cur - 1] : '', side: g.me != null ? g.me : built.positions[cur].turn, user: g.me, best: evals && evals[cur] && evals[cur].b, next: built.positions[cur + 1], store: aiStore(), key: 'imb' + cur, save: save }); } catch (e) { }
     var curBtn = $('#moves .cur'); if (curBtn) curBtn.scrollIntoView({ block: 'nearest' });
     var gc = $('#gcur'); if (gc && evals) { var x = cur / (evals.length - 1 || 1) * 400; gc.setAttribute('x1', x); gc.setAttribute('x2', x); }
   }
@@ -4542,7 +4658,7 @@ function analyzeGame(id, auto) {
     var el = $('#elines'); if (!el) return;
     if (gated()) { el.hidden = true; return; } el.hidden = false;
     var at = cur;
-    engineLines(el, built.positions[cur], function (changed) { if (at !== cur || !changed) return; try { $('#strat').innerHTML = stratFullHtml(built.positions[cur], g.me != null ? g.me : built.positions[cur].turn, evals && evals[cur] && evals[cur].b, built.positions[cur + 1]); } catch (e) { } });
+    engineLines(el, built.positions[cur], function (changed) { if (at !== cur || !changed) return; var fb = IMB_UI.admin ? $('#strat .stfull[open] .stfullbody') : $('#strat'); if (fb) { try { fb.innerHTML = stratFullHtml(built.positions[cur], g.me != null ? g.me : built.positions[cur].turn, evals && evals[cur] && evals[cur].b, built.positions[cur + 1]); } catch (e) { } } });
   }
   function renderAll() {
     $('#runbar').innerHTML = runbarHtml(); $('#sum').innerHTML = sumHtml(); $('#graph').innerHTML = graphHtml(); layerChips(); render(); wireRun(); wireKeys();
