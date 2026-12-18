@@ -5375,7 +5375,7 @@ function viewKidLesson(id) {
 /* ===== Private Study tab: open your own annotated PGN (e.g. an endgame manual you own), browse it, train on it, analyse with the engine.
    Nothing from the PGN is stored in this site's code or repository: the file is read from your computer and kept only in this browser (IndexedDB).
    The tab is shown only to the admin accounts below (stored as SHA-256 hashes, so the addresses are not published). ===== */
-var STUDY_ADMINS = ['6c2699a8c8f5525da86629d7b14c1627b2a070046e8d01f0b268bb40a994644f', 'ea1e18db0536a948820ff6ccfd48d6a1adf322ede6a189bf01a8180ca1485e0b', '7eb42720a72c1c0bc29280983da1c2f0a762227da7fd4085365f325a6f691d59', 'fb837406d8c3b1b72b5c103510c3d14b372359ee5ca2a5aa69e810e89472fb99', 'bf0130369cbb50ea761e3ea340c06adf3a19d9dd30853f69e47a4edad0afc6ea', '87145604a3e4a623b44623b98a20d6ccee5ba41fb7a336bedbcc07bee20ce8fc'];
+var STUDY_ADMINS = ['6c2699a8c8f5525da86629d7b14c1627b2a070046e8d01f0b268bb40a994644f', 'ea1e18db0536a948820ff6ccfd48d6a1adf322ede6a189bf01a8180ca1485e0b', '7eb42720a72c1c0bc29280983da1c2f0a762227da7fd4085365f325a6f691d59', 'fb837406d8c3b1b72b5c103510c3d14b372359ee5ca2a5aa69e810e89472fb99', 'bf0130369cbb50ea761e3ea340c06adf3a19d9dd30853f69e47a4edad0afc6ea', '87145604a3e4a623b44623b98a20d6ccee5ba41fb7a336bedbcc07bee20ce8fc', '30bc883609797463ec3963945b276830db952b4bc1b7b19c39d3a78626c5c69f', 'ceaf971b7aae698660b6bd928113e95b6edaab254c186c4e6195dac127ff63f7'];
 var studyAdminCache = {};
 function sha256Hex(t) { return crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)).then(function (b) { return Array.prototype.map.call(new Uint8Array(b), function (x) { return ('0' + x.toString(16)).slice(-2); }).join(''); }); }
 function isStudyAdmin() {
