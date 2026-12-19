@@ -556,6 +556,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--amber);outline-o
     <a href="#/traps" data-r="traps" id="navtraps" hidden>Traps</a>
     <a href="#/woodpecker" data-r="woodpecker" id="navwood" hidden>Woodpecker</a>
     <a href="#/math" data-r="math" id="navmath" hidden>Math</a>
+    <a href="#/code" data-r="code" id="navcode" hidden>Code</a>
     <a href="#/books" data-r="books" id="navbooks" hidden>Books</a>
   </nav>
   <div class="right"><a class="balchip" id="balchip" href="#/woodpecker" hidden></a><span class="starchip" id="starchip" hidden></span><button class="kidsbtn" id="kidsbtn" aria-label="Beginner mode">Beginner mode</button><button class="themebtn" id="themebtn" aria-label="Toggle dark mode"></button><a href="#/settings" data-r="settings">Settings</a><a href="#/account" data-r="account" class="signin" id="signin">Sign in</a></div>
@@ -5378,12 +5379,19 @@ function viewKidLesson(id) {
 var STUDY_ADMINS = ['6c2699a8c8f5525da86629d7b14c1627b2a070046e8d01f0b268bb40a994644f', 'ea1e18db0536a948820ff6ccfd48d6a1adf322ede6a189bf01a8180ca1485e0b', '7eb42720a72c1c0bc29280983da1c2f0a762227da7fd4085365f325a6f691d59', 'fb837406d8c3b1b72b5c103510c3d14b372359ee5ca2a5aa69e810e89472fb99', 'bf0130369cbb50ea761e3ea340c06adf3a19d9dd30853f69e47a4edad0afc6ea', '87145604a3e4a623b44623b98a20d6ccee5ba41fb7a336bedbcc07bee20ce8fc', '30bc883609797463ec3963945b276830db952b4bc1b7b19c39d3a78626c5c69f', 'ceaf971b7aae698660b6bd928113e95b6edaab254c186c4e6195dac127ff63f7'];
 var studyAdminCache = {};
 function sha256Hex(t) { return crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)).then(function (b) { return Array.prototype.map.call(new Uint8Array(b), function (x) { return ('0' + x.toString(16)).slice(-2); }).join(''); }); }
+/* the Code tab is only for these two accounts (SHA-256 of the lower-case email) */
+var CODE_USERS = ['fb837406d8c3b1b72b5c103510c3d14b372359ee5ca2a5aa69e810e89472fb99', '6c2699a8c8f5525da86629d7b14c1627b2a070046e8d01f0b268bb40a994644f'], codeUserCache = {};
+function isCodeUser() {
+  var e = Acct.sess && Acct.sess.user && Acct.sess.user.email; if (!e || !window.crypto || !crypto.subtle) return Promise.resolve(false);
+  e = e.trim().toLowerCase(); if (codeUserCache[e] != null) return Promise.resolve(codeUserCache[e]);
+  return sha256Hex(e).then(function (h) { return (codeUserCache[e] = CODE_USERS.indexOf(h) >= 0); }).catch(function () { return false; });
+}
 function isStudyAdmin() {
   var e = Acct.sess && Acct.sess.user && Acct.sess.user.email; if (!e || !window.crypto || !crypto.subtle) return Promise.resolve(false);
   e = e.trim().toLowerCase(); if (studyAdminCache[e] != null) return Promise.resolve(studyAdminCache[e]);
   return sha256Hex(e).then(function (h) { return (studyAdminCache[e] = STUDY_ADMINS.indexOf(h) >= 0); }).catch(function () { return false; });
 }
-function paintStudyNav() { isStudyAdmin().then(function (ok) { ['#navstudy', '#navtraps', '#navwood', '#navmath', '#navbooks'].forEach(function (id) { var a = $(id); if (a) a.hidden = !ok; }); }); }
+function paintStudyNav() { isCodeUser().then(function (ok) { var a = $('#navcode'); if (a) a.hidden = !ok; }); isStudyAdmin().then(function (ok) { ['#navstudy', '#navtraps', '#navwood', '#navmath', '#navbooks'].forEach(function (id) { var a = $(id); if (a) a.hidden = !ok; }); }); }
 var LocalStudyDB = {
   open: function () { return new Promise(function (res, rej) { var r = indexedDB.open('rooklab-study', 1); r.onupgradeneeded = function () { r.result.createObjectStore('files'); }; r.onsuccess = function () { res(r.result); }; r.onerror = function () { rej(r.error); }; }); },
   get: function (k) { return this.open().then(function (db) { return new Promise(function (res) { var q = db.transaction('files').objectStore('files').get(k); q.onsuccess = function () { res(q.result || null); }; q.onerror = function () { res(null); }; }); }); },
@@ -6372,7 +6380,54 @@ function viewMath() {
   return function () { alive = false; window.removeEventListener('message', onMsg); clearTimeout(upT); push(); frame = null; };
 }
 
-var routes = { books: viewBooks, math: viewMath, wc: viewWC, top10: viewTop10, study: function () { return viewStudy('study'); }, traps: viewTraps, woodpecker: viewWoodpecker, kids: viewKids, strategy: viewStrategy, structures: viewStructures, middlegame: viewMiddlegame, endgame: viewEndgame, about: viewAbout, home: viewHome, play: viewPlay, analyze: viewAnalyze, board: viewBoard, train: viewTrain, coach: viewCoach, openings: viewOpenings, account: viewAccount, settings: viewSettings };
+/* ===== Code (two family accounts only): Code Quest, a coding course for grades 2–10.
+   Like Math, the page is NOT in this repository: it is read from the private Supabase bucket "code",
+   which only the two family accounts can read, and shown in a sandboxed frame. Progress is kept in the
+   signed-in account's own folder of the "study" bucket (code:progress). ===== */
+function viewCode() {
+  var v = $('#view'), alive = true, frame = null, upT = null, pending = null, uid = Acct.sess && Acct.sess.user ? Acct.sess.user.id : '';
+  var lkey = 'rooklab.code.' + uid;
+  v.innerHTML = '<section class="page"><p class="muted">Checking access…</p></section>';
+  function fail(msg) { if (alive) v.innerHTML = '<section class="page"><h1>Code</h1><p class="muted">' + msg + '</p><a class="btn" href="#/home">Back to RookLab</a></section>'; }
+  function local() { try { return JSON.parse(localStorage.getItem(lkey) || 'null'); } catch (e) { return null; } }
+  function push() { if (!pending) return; var d = pending; pending = null; StudyCloud.put('code:progress', d).then(cloudWarn); }
+  function onMsg(e) {
+    if (!frame || e.source !== frame.contentWindow) return;
+    var d = e.data || {};
+    if (d.type === 'codequest:save' && d.data && typeof d.data === 'object') {
+      try { localStorage.setItem(lkey, JSON.stringify(d.data)); } catch (x) { }
+      pending = d.data; clearTimeout(upT); upT = setTimeout(push, 1500);
+    } else if (d.type === 'codequest:ready') {
+      StudyCloud.get('code:progress').then(function (cl) {
+        var lo = local(), best = (cl && (cl.u || 0) >= ((lo && lo.u) || 0)) ? cl : lo;
+        if (alive && frame) frame.contentWindow.postMessage({ type: 'codequest:init', data: best || null }, '*');
+      });
+    }
+  }
+  window.addEventListener('message', onMsg);
+  isCodeUser().then(function (ok) {
+    if (!alive) return;
+    if (!ok) { fail('This page is not available for your account.'); return; }
+    return Acct.ensure().then(function (sig) {
+      if (!sig) { fail('Please sign in again to open Code.'); return; }
+      return fetch(ACCOUNT.supabaseUrl + '/storage/v1/object/code/code.html?v=' + Date.now(), { headers: Acct.hdr(), cache: 'no-store' }).then(function (r) {
+        if (!r.ok) { fail('The Code page could not be loaded (' + r.status + '). Check that code.html is uploaded to the private Supabase bucket "code" and that code-setup.sql has been run.'); return; }
+        return r.text().then(function (html) {
+          if (!alive) return;
+          v.innerHTML = '<section class="mathwrap"></section>';
+          frame = document.createElement('iframe');
+          frame.title = 'Code'; frame.setAttribute('sandbox', 'allow-scripts allow-modals');
+          frame.style.cssText = 'display:block;width:100%;height:calc(100vh - 64px);border:0;background:transparent';
+          frame.srcdoc = html;
+          v.firstChild.appendChild(frame);
+        });
+      });
+    });
+  }).catch(function () { fail('The Code page could not be loaded. Check your connection and try again.'); });
+  return function () { alive = false; window.removeEventListener('message', onMsg); clearTimeout(upT); push(); frame = null; };
+}
+
+var routes = { books: viewBooks, math: viewMath, code: viewCode, wc: viewWC, top10: viewTop10, study: function () { return viewStudy('study'); }, traps: viewTraps, woodpecker: viewWoodpecker, kids: viewKids, strategy: viewStrategy, structures: viewStructures, middlegame: viewMiddlegame, endgame: viewEndgame, about: viewAbout, home: viewHome, play: viewPlay, analyze: viewAnalyze, board: viewBoard, train: viewTrain, coach: viewCoach, openings: viewOpenings, account: viewAccount, settings: viewSettings };
 var cleanup = null;
 function route() {
   if (cleanup) { try { cleanup(); } catch (e) { } cleanup = null; }
