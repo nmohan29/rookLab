@@ -6416,7 +6416,7 @@ function viewCode() {
           if (!alive) return;
           v.innerHTML = '<section class="mathwrap"></section>';
           frame = document.createElement('iframe');
-          frame.title = 'Code'; frame.setAttribute('sandbox', 'allow-scripts allow-modals');
+          frame.title = 'Code'; frame.setAttribute('sandbox', 'allow-scripts allow-modals allow-downloads');
           frame.style.cssText = 'display:block;width:100%;height:calc(100vh - 64px);border:0;background:transparent';
           frame.srcdoc = html;
           v.firstChild.appendChild(frame);
